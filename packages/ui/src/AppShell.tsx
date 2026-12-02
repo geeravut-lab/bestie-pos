@@ -1,5 +1,5 @@
 import { InstallAppButton } from './InstallApp';
-import { useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@bestie/i18n';
 import { Icon } from './Icons';
@@ -238,7 +238,7 @@ export function AppShell({
                 <Icon name="close" />
               </button>
             </div>
-            <div className="sheet-list">
+            <MoreList>
               {more.map((id) =>
                 link(id, 'sheet-item', (n) => (
                   <>
@@ -250,9 +250,82 @@ export function AppShell({
                   </>
                 )),
               )}
-            </div>
+            </MoreList>
           </div>
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The scrolling list of the "More" sheet. When it opens it scrolls the page the person is on into view, and while items are hidden
+ * above or below it shows a tappable ↑ / ↓ hint at that edge, so nobody thinks the list ends where the screen does.
+ */
+function MoreList({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ up: false, down: false });
+
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const up = el.scrollTop > 4;
+    const down = el.scrollTop + el.clientHeight < el.scrollHeight - 4;
+    setEdges((e) => (e.up === up && e.down === down ? e : { up, down }));
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && current) {
+      // centre the current page in the list (no smooth scroll: the sheet should open already showing it)
+      const top = current.offsetTop - el.offsetTop - (el.clientHeight - current.offsetHeight) / 2;
+      el.scrollTop = Math.max(0, top);
+    }
+    measure();
+  }, [measure]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
+  }, [measure]);
+
+  const page = (dir: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    const by = dir * el.clientHeight * 0.7;
+    if (typeof el.scrollBy === 'function') el.scrollBy({ top: by, behavior: 'smooth' });
+    else el.scrollTop += by;
+  };
+
+  return (
+    <div
+      className="sheet-scroll"
+      data-up={edges.up || undefined}
+      data-down={edges.down || undefined}
+    >
+      <div ref={ref} className="sheet-list">
+        {children}
+      </div>
+      {edges.up ? (
+        <button type="button" className="sheet-more-hint is-up" onClick={() => page(-1)}>
+          <span aria-hidden="true">↑</span> {t.navMoreAbove}
+        </button>
+      ) : null}
+      {edges.down ? (
+        <button type="button" className="sheet-more-hint is-down" onClick={() => page(1)}>
+          <span aria-hidden="true">↓</span> {t.navMoreBelow}
+        </button>
       ) : null}
     </div>
   );

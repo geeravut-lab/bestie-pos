@@ -108,6 +108,38 @@ test.describe('shell layout', () => {
     expect(fits).toBe(true);
   });
 
+  test('"More" sheet: opens scrolled to the current page and shows ↑ / ↓ hints while items are hidden', async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info.project.name));
+    await page.setViewportSize({ width: 390, height: 600 }); // short screen: the list cannot show every item
+    await open(page);
+    await page.getByRole('button', { name: 'เพิ่มเติม' }).click();
+    const list = page.locator('.sheet-list');
+    const overflows = await list.evaluate((el) => el.scrollHeight > el.clientHeight + 4);
+    test.skip(!overflows, 'this role has too few "More" items to scroll');
+    await expect(page.getByRole('button', { name: /มีเมนูด้านล่าง/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /มีเมนูด้านบน/ })).toHaveCount(0);
+    // the ↓ hint scrolls the list, after which the ↑ hint appears
+    await page.getByRole('button', { name: /มีเมนูด้านล่าง/ }).click();
+    await expect(page.getByRole('button', { name: /มีเมนูด้านบน/ })).toBeVisible();
+    // the last enabled item: open it, then open the sheet again — it is in view without scrolling
+    const last = page.locator('.sheet-list .sheet-item:not(.is-disabled)').last();
+    const href = (await last.getAttribute('href'))!;
+    await page.keyboard.press('Escape');
+    await open(page, 'th', href);
+    await page.getByRole('button', { name: 'เพิ่มเติม' }).click();
+    const current = page.locator('.sheet-list [aria-current="page"]');
+    await expect(current).toBeVisible();
+    const inView = await current.evaluate((el) => {
+      const l = el.closest('.sheet-list')!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return r.top >= l.top - 1 && r.bottom <= l.bottom + 1;
+    });
+    expect(inView).toBe(true);
+    await expect(page.getByRole('button', { name: /มีเมนูด้านบน/ })).toBeVisible();
+  });
+
   test('top bar never widens the page, even on a 320 px phone with the sync pill, bell and account in it', async ({
     page,
   }, info) => {

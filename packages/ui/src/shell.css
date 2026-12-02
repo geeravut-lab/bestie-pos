@@ -258,6 +258,65 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.sheet-scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* the list scrolls inside the sheet's flex column */
+}
+.sheet-scroll .sheet-list {
+  flex: 1 1 auto;
+}
+/* a soft fade on the edge where items are hidden, plus a tappable hint */
+.sheet-scroll::before,
+.sheet-scroll::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.sheet-scroll::before {
+  top: 0;
+  background: linear-gradient(var(--bp-surface), transparent);
+}
+.sheet-scroll::after {
+  bottom: 0;
+  background: linear-gradient(transparent, var(--bp-surface));
+}
+.sheet-scroll[data-up]::before,
+.sheet-scroll[data-down]::after {
+  opacity: 1;
+}
+.sheet-more-hint {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-sun);
+  color: var(--bp-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  box-shadow: var(--bp-shadow-lift);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.sheet-more-hint.is-up {
+  top: 0.25rem;
+}
+.sheet-more-hint.is-down {
+  bottom: 0.5rem;
+}
 .sheet-item {
   display: flex;
   align-items: center;

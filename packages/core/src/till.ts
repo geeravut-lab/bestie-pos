@@ -193,7 +193,13 @@ export function defaultBox(seats: number): Pick<TableBox, 'w' | 'h' | 'shape'> {
   return { w: 300, h: 130, shape: 'rect' };
 }
 
-export type PlacedTable = { id: string; seats: number; box: TableBox | null };
+export type PlacedTable = {
+  id: string;
+  seats: number;
+  box: TableBox | null;
+  /** A first size other than the one for its seats (a room is bigger than a table). */
+  size?: Pick<TableBox, 'w' | 'h' | 'shape'>;
+};
 
 /**
  * Positions for every table of a zone: a table with a saved box keeps it; the others are put on free spots of a
@@ -217,11 +223,14 @@ export function layoutZone(tables: readonly PlacedTable[]): Map<string, TableBox
     );
   const COLS = 3;
   const CELL_W = PLAN_W / COLS;
-  const CELL_H = 210;
+  const CELL_H = Math.max(
+    210,
+    ...tables.filter((t) => !t.box && t.size).map((t) => (t.size?.h ?? 0) + 80),
+  );
   let cell = 0;
   for (const t of tables) {
     if (t.box) continue;
-    const d = defaultBox(t.seats);
+    const d = t.size ?? defaultBox(t.seats);
     let box: TableBox;
     do {
       const col = cell % COLS;

@@ -1,21 +1,11 @@
 import { GuestCalls } from './GuestCalls';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  KeyboardEvent as ReactKeyboardEvent,
-  PointerEvent as ReactPointerEvent,
-  ReactNode,
-} from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  PLAN_W,
   formatTHB,
   itemCount,
-  layoutZone,
   liveLines,
   minutesSeated,
   orderBill,
-  planHeight,
-  seatDots,
-  snapBox,
   tableStatus,
 } from '@bestie/core';
 import type { OrderDoc, TableBox, TableShape, TableStatus } from '@bestie/core';
@@ -23,13 +13,14 @@ import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner, useAsyncAction } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
+import { PlanCanvas, PlanEditor, PlanSeats, drawnBox } from '@bestie/admin-ui';
 import type { PageContext } from '@bestie/auth';
 import { useOnline, useOpenOrders } from '@bestie/offline';
 import { billConfigFor, usePosData, usePosStore } from './posData';
 import type { PosConfig, PosTable } from './posData';
 import { openOrder } from './orderActions';
 import { setTillIntent } from './OrderPage';
-import { LoadFailed, Loading, NeedsDevice, Page } from './PosBits';
+import { LoadFailed, Loading, NeedsDevice, Page, seatedText } from './PosBits';
 import { TableManager } from './TableManager';
 import { TableQr } from './TableQr';
 import { ManagerCancelBill } from './ManagerCancelBill';
@@ -53,10 +44,6 @@ function firstView(): View {
 
 const statusText = (t: Dict, s: TableStatus) =>
   (t as Record<string, string>)[`planStatus_${s}`] ?? s;
-
-/** The box as drawn: a table turned by 90° / 270° swaps its width and height. */
-const drawn = (b: TableBox): TableBox =>
-  b.rotation === 90 || b.rotation === 270 ? { ...b, w: b.h, h: b.w } : b;
 
 /**
  * The floor plan (owner order 2 Dec 2026): each zone a tab, tables where they really stand, a colour + word for every state
@@ -206,10 +193,18 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
       {view === 'plan' && tables.length > 0 ? (
         editing ? (
           <PlanEditor
-            ctx={ctx}
-            tables={zones.get(currentZone) ?? []}
+            things={zones.get(currentZone) ?? []}
+            texts={{
+              title: t.planEdit,
+              hint: t.planEditHint,
+              selected: t.planSelected,
+              keys: t.planMoveKeys,
+            }}
+            shapes={SHAPES}
+            rotate
             draft={draft}
             setDraft={setDraft}
+            onSave={(changed) => savePlan(ctx, changed)}
             onDone={(saved) => {
               setEditing(false);
               setDraft(new Map());
@@ -219,7 +214,7 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
         ) : (
           <section className="card admin-card plan-card" aria-label={zoneName(currentZone)}>
             <h2 className="visually-hidden">{zoneName(currentZone)}</h2>
-            <PlanCanvas tables={zones.get(currentZone) ?? []} render={tableCard} />
+            <PlanCanvas things={zones.get(currentZone) ?? []} render={tableCard} />
           </section>
         )
       ) : null}
@@ -281,58 +276,6 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   );
 }
 
-/** The zone drawn to scale: every table at its saved spot (or a free one), the canvas as tall as the tables need. */
-function PlanCanvas({
-  tables,
-  render,
-  boxes,
-}: {
-  tables: PosTable[];
-  render: (tb: PosTable, box: TableBox) => ReactNode;
-  boxes?: Map<string, TableBox>;
-}) {
-  const placed = boxes ?? layoutZone(tables.map((x) => ({ id: x.id, seats: x.seats, box: x.box })));
-  const height = planHeight([...placed.values()].map(drawn));
-  return (
-    <div className="plan-canvas" style={{ aspectRatio: `${PLAN_W} / ${height}` }}>
-      {tables.map((tb) => {
-        const b = placed.get(tb.id);
-        if (!b) return null;
-        const d = drawn(b);
-        return (
-          <div
-            key={tb.id}
-            className="plan-slot"
-            style={{
-              left: `${(d.x / PLAN_W) * 100}%`,
-              top: `${(d.y / height) * 100}%`,
-              width: `${(d.w / PLAN_W) * 100}%`,
-              height: `${(d.h / height) * 100}%`,
-            }}
-          >
-            {render(tb, d)}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function Seats({ box, seats }: { box: TableBox; seats: number }) {
-  return (
-    <>
-      {seatDots(box, seats).map((p, i) => (
-        <span
-          key={i}
-          className="plan-seat"
-          aria-hidden="true"
-          style={{ left: `${(p.x / box.w) * 100}%`, top: `${(p.y / box.h) * 100}%` }}
-        />
-      ))}
-    </>
-  );
-}
-
 function TableCard({
   table,
   orders,
@@ -367,7 +310,7 @@ function TableCard({
         : busy
           ? [
               covers > 0 ? fmt(t.tillGuests, { n: covers }) : null,
-              minutes !== null ? fmt(t.tillMinutes, { n: minutes }) : null,
+              minutes !== null ? seatedText(t, minutes) : null,
             ]
               .filter(Boolean)
               .join(' · ')
@@ -384,7 +327,7 @@ function TableCard({
       disabled={!busy && !canOpen}
       onClick={onTap}
     >
-      {table.box ? <Seats box={drawn(table.box)} seats={table.seats} /> : null}
+      {table.box ? <PlanSeats box={drawnBox(table.box)} seats={table.seats} /> : null}
       <strong>{table.name}</strong>
       {tag ? <span className="plan-tag">{tag}</span> : null}
       <span className="plan-state">
@@ -595,220 +538,24 @@ function TableSheet({
   );
 }
 
-/**
- * Arranging one zone (owner / manager, online): drag a table to where it stands, tap to pick it and change its shape, size or
- * rotation (arrow keys move it too), then save. Only changed tables are written; nothing is saved until "Save the plan".
- */
-function PlanEditor({
-  ctx,
-  tables,
-  draft,
-  setDraft,
-  onDone,
-}: {
-  ctx: PageContext;
-  tables: PosTable[];
-  draft: Map<string, TableBox>;
-  setDraft: (m: Map<string, TableBox>) => void;
-  onDone: (saved: boolean) => void;
-}) {
-  const { t } = useI18n();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [error, setError] = useState<ErrorKey | null>(null);
-  const canvas = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: string; x: number; y: number; box: TableBox } | null>(null);
-  const base = layoutZone(tables.map((x) => ({ id: x.id, seats: x.seats, box: x.box })));
-  const boxes = new Map(base);
-  for (const [id, b] of draft) boxes.set(id, b);
-  const sel = selected ? (boxes.get(selected) ?? null) : null;
-  const selTable = tables.find((x) => x.id === selected) ?? null;
-
-  const put = (id: string, b: TableBox) => {
-    const next = new Map(draft);
-    next.set(id, snapBox(b));
-    setDraft(next);
-  };
-  const scale = () => PLAN_W / (canvas.current?.clientWidth || PLAN_W);
-
-  const onDown = (id: string) => (e: ReactPointerEvent) => {
-    setSelected(id);
-    const b = boxes.get(id);
-    if (!b) return;
-    drag.current = { id, x: e.clientX, y: e.clientY, box: b };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  };
-  const onMove = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    const k = scale();
-    const next = new Map(draft);
-    next.set(d.id, {
-      ...d.box,
-      x: d.box.x + (e.clientX - d.x) * k,
-      y: d.box.y + (e.clientY - d.y) * k,
-    });
-    setDraft(next);
-  };
-  const onUp = () => {
-    const d = drag.current;
-    drag.current = null;
-    if (d) {
-      const b = draft.get(d.id);
-      if (b) put(d.id, b);
-    }
-  };
-  const onKey = (id: string) => (e: ReactKeyboardEvent) => {
-    const b = boxes.get(id);
-    if (!b) return;
-    const step = e.shiftKey ? 50 : 10;
-    const moves: Record<string, [number, number]> = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
-    };
-    const m = moves[e.key];
-    if (!m) return;
-    e.preventDefault();
-    setSelected(id);
-    put(id, { ...b, x: b.x + m[0], y: b.y + m[1] });
-  };
-
-  const save = async () => {
-    setError(null);
-    for (const [id, b0] of draft) {
-      const b = snapBox(b0);
-      const { error: err } = await ctx.client
-        .from('dining_tables')
-        .update({
-          pos_x: b.x,
-          pos_y: b.y,
-          width: b.w,
-          height: b.h,
-          shape: b.shape,
-          rotation: b.rotation,
-        })
-        .eq('id', id);
-      if (err) return setError(err.code === '42501' ? 'err_forbidden' : 'err_save_failed');
-    }
-    onDone(true);
-  };
-
-  return (
-    <section className="card admin-card plan-card" aria-label={t.planEdit}>
-      <h2>{t.planEdit}</h2>
-      <p className="muted">{t.planEditHint}</p>
-      <p className="visually-hidden">{t.planMoveKeys}</p>
-      <div
-        className="plan-editor"
-        ref={canvas}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      >
-        <PlanCanvas
-          tables={tables}
-          boxes={boxes}
-          render={(tb, d) => (
-            <button
-              type="button"
-              className="plan-table plan-edit-table"
-              data-shape={boxes.get(tb.id)?.shape ?? 'rect'}
-              aria-pressed={selected === tb.id}
-              aria-label={fmt(t.planSelected, { name: tb.name })}
-              onPointerDown={onDown(tb.id)}
-              onKeyDown={onKey(tb.id)}
-              onClick={() => setSelected(tb.id)}
-            >
-              <Seats box={d} seats={tb.seats} />
-              <strong>{tb.name}</strong>
-            </button>
-          )}
-        />
-      </div>
-      {sel && selTable ? (
-        <div
-          className="plan-tools"
-          role="group"
-          aria-label={fmt(t.planSelected, { name: selTable.name })}
-        >
-          <div className="chips" role="group" aria-label={t.planShape}>
-            {SHAPES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="chip"
-                aria-pressed={sel.shape === s}
-                onClick={() => put(selTable.id, { ...sel, shape: s })}
-              >
-                {(t as Record<string, string>)[`planShape_${s}`]}
-              </button>
-            ))}
-          </div>
-          <div className="actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => put(selTable.id, { ...sel, w: sel.w + 20 })}
-            >
-              {t.planWider}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => put(selTable.id, { ...sel, w: sel.w - 20 })}
-            >
-              {t.planNarrower}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => put(selTable.id, { ...sel, h: sel.h + 20 })}
-            >
-              {t.planTaller}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => put(selTable.id, { ...sel, h: sel.h - 20 })}
-            >
-              {t.planShorter}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() =>
-                put(selTable.id, {
-                  ...sel,
-                  rotation: ((sel.rotation + 90) % 360) as TableBox['rotation'],
-                })
-              }
-            >
-              {t.planRotate}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {draft.size > 0 ? <Notice kind="info">{t.planUnsaved}</Notice> : null}
-      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
-      <div className="actions">
-        <AsyncButton disabled={draft.size === 0} onClick={save}>
-          {t.planSave}
-        </AsyncButton>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => {
-            const fresh = layoutZone(tables.map((x) => ({ id: x.id, seats: x.seats, box: null })));
-            setDraft(new Map(fresh));
-          }}
-        >
-          {t.planAuto}
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={() => onDone(false)}>
-          {t.planCancelEdit}
-        </button>
-      </div>
-    </section>
-  );
+/** Save the changed table positions of one zone (owner / manager, online; RLS decides who may). */
+async function savePlan(
+  ctx: PageContext,
+  changed: Map<string, TableBox>,
+): Promise<ErrorKey | null> {
+  for (const [id, b] of changed) {
+    const { error: err } = await ctx.client
+      .from('dining_tables')
+      .update({
+        pos_x: b.x,
+        pos_y: b.y,
+        width: b.w,
+        height: b.h,
+        shape: b.shape,
+        rotation: b.rotation,
+      })
+      .eq('id', id);
+    if (err) return err.code === '42501' ? 'err_forbidden' : 'err_save_failed';
+  }
+  return null;
 }

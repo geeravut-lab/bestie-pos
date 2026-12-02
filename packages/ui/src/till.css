@@ -37,8 +37,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: calc(0.5rem + env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.5rem
-    max(0.75rem, env(safe-area-inset-left));
+  padding: calc(0.3rem + env(safe-area-inset-top)) max(0.6rem, env(safe-area-inset-right)) 0.3rem
+    max(0.6rem, env(safe-area-inset-left));
   background: var(--bp-ink);
   color: var(--bp-on-primary);
 }
@@ -48,7 +48,7 @@
   flex-direction: column;
   min-width: 0;
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1rem;
   line-height: 1.2;
 }
 .till-chip-main,
@@ -74,11 +74,11 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--bp-touch);
-  height: var(--bp-touch);
+  width: 2.6rem;
+  height: 2.6rem;
   flex: none;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--bp-on-primary) 14%, transparent);
   color: inherit;
   cursor: pointer;
@@ -111,8 +111,12 @@
 }
 .till-notes {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem 0;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem 0;
+}
+.till-notes .notice {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
 }
 
 /* ── sections + the "Items N" counter ───────────────────────────────────── */
@@ -132,10 +136,10 @@
 }
 .till-tab {
   flex: none;
-  min-height: var(--bp-touch);
-  padding: 0 1rem;
+  min-height: 2.6rem;
+  padding: 0 0.85rem;
   border: 0;
-  border-radius: 12px 12px 0 0;
+  border-radius: 10px 10px 0 0;
   background: transparent;
   color: var(--bp-on-primary);
   font: inherit;
@@ -153,8 +157,8 @@
   flex: none;
   align-content: center;
   justify-items: center;
-  width: 6.75rem;
-  padding: 0.3rem 0.25rem;
+  width: 5.5rem;
+  padding: 0.2rem 0.25rem;
   border: 0;
   border-radius: 14px 0 0 0;
   background: var(--bp-accent);
@@ -169,14 +173,14 @@
   line-height: 1.2;
 }
 .till-count-n {
-  font-size: 1.7rem;
+  font-size: 1.35rem;
   font-weight: 800;
   line-height: 1.05;
 }
 .till-cats {
   display: flex;
-  gap: 0.6rem;
-  padding: 0.6rem 0.75rem;
+  gap: 0.45rem;
+  padding: 0.4rem 0.6rem;
   overflow-x: auto;
   border-bottom: 1px solid var(--bp-line);
   background: var(--bp-surface);
@@ -187,7 +191,7 @@
   flex: none;
   gap: 0.25rem;
   justify-items: center;
-  width: 5.25rem;
+  width: 4.25rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -202,10 +206,10 @@
 .till-cat-pic {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
-  border: 3px solid transparent;
-  border-radius: 12px;
+  border: 2px solid transparent;
+  border-radius: 8px;
   background: var(--bp-mint);
 }
 .till-cat-pic img {
@@ -231,11 +235,11 @@
 }
 .till-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr));
   grid-auto-rows: max-content; /* a scrolling grid must not squeeze its rows to fit its height */
-  gap: 0.6rem;
+  gap: 0.45rem;
   align-content: start;
-  padding: 0.6rem max(0.6rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom))
+  padding: 0.45rem max(0.6rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom))
     max(0.6rem, env(safe-area-inset-left));
   overflow-y: auto;
 }
@@ -244,10 +248,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 0 0 0.55rem;
+  padding: 0 0 0.4rem;
   overflow: hidden;
   border: 1px solid var(--bp-line);
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--bp-surface);
   color: var(--bp-ink);
   font: inherit;
@@ -271,7 +275,7 @@
   background: var(--bp-mint);
 }
 .till-tile-pic {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
 }
 /* a tile's parts never shrink (a short grid row would squash the picture) */
 .till-tile > * {
@@ -306,23 +310,23 @@
   opacity: 0.5;
 }
 .till-tile-name {
-  padding: 0.45rem 0.6rem 0;
-  font-size: 1rem;
+  padding: 0.3rem 0.5rem 0;
+  font-size: 0.95rem;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 .till-tile-en {
-  padding: 0.1rem 0.6rem 0;
+  padding: 0 0.5rem;
   overflow: hidden;
   color: var(--bp-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .till-tile-price {
   margin-top: auto;
-  padding: 0.3rem 0.6rem 0;
-  font-size: 1.35rem;
+  padding: 0.15rem 0.5rem 0;
+  font-size: 1.1rem;
   font-weight: 800;
   text-align: right;
 }
@@ -352,7 +356,7 @@
   inset: 0 0 auto;
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
   background: color-mix(in srgb, var(--bp-disabled-bg) 82%, transparent);
   color: var(--bp-ink);
   font-weight: 800;
@@ -396,30 +400,32 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.75rem 1rem 0.25rem;
+  padding: 0.5rem 0.75rem 0.15rem;
 }
 .till-panel-head h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
 }
 .till-panel-body {
   flex: 1;
   min-height: 0;
-  padding: 0 1rem 0.5rem;
+  padding: 0 0.75rem 0.4rem;
   overflow-y: auto;
 }
 .till-panel-foot {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--bp-line);
 }
 .till-panel-foot .preview-list {
   margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
 }
 .till-total dt,
 .till-total dd {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
 }
 .till-actions {
   display: grid;
@@ -427,11 +433,11 @@
   gap: 0.5rem;
 }
 .till-actions .btn {
-  min-height: 3.25rem;
-  font-size: 1.05rem;
+  min-height: 2.8rem;
+  font-size: 1rem;
 }
 .till-group {
-  margin: 0.9rem 0 0.3rem;
+  margin: 0.5rem 0 0.25rem;
   color: var(--bp-muted);
   font-size: 0.75rem;
   letter-spacing: 0.06em;
@@ -451,9 +457,9 @@
 }
 .till-line {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 12px;
+  gap: 0.25rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
   background: var(--bp-bg);
   touch-action: pan-y;
   transition: transform 0.12s ease;
@@ -474,10 +480,62 @@
   font-size: 0.8rem;
 }
 .till-line .field {
-  min-height: 2.5rem;
+  min-height: 2.2rem;
 }
 .till-line p {
   margin: 0;
+}
+.till-line .till-line-head {
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+}
+.till-line-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.till-line-qty {
+  min-width: 1.6rem;
+  font-weight: 800;
+}
+.till-line-seat {
+  color: var(--bp-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.till-line-head .line-total {
+  font-weight: 700;
+}
+.till-line-toggle {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--bp-line);
+  border-radius: 8px;
+  background: var(--bp-surface);
+  color: var(--bp-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.till-line-mods {
+  padding-left: 1.95rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+/* a line is one compact row (quantity, name, price); its seat / quantity / note / cancel controls open with the ▾ button */
+.till-line:not([data-open]) .till-line-more {
+  display: none;
+}
+.till-line-more {
+  display: grid;
+  gap: 0.3rem;
+  padding-top: 0.2rem;
 }
 .till-line-tag {
   padding: 0.05rem 0.55rem;
@@ -498,11 +556,41 @@
   color: var(--bp-success-fg);
 }
 
+/* Landscape (a laptop, an iPad on its side): the bill is a full-height column on the right, from under the top bar to
+   the bottom — never squeezed under the section tabs and category pictures (owner report 2 Dec 2026). */
 @media (orientation: landscape) and (min-width: 900px) {
+  .till {
+    display: grid;
+    grid-template:
+      'bar bar' auto
+      'notes panel' auto
+      'tabs panel' auto
+      'cats panel' auto
+      'main panel' minmax(0, 1fr)
+      / minmax(0, 1fr) minmax(19rem, 24rem);
+  }
+  .till-bar {
+    grid-area: bar;
+  }
+  .till-notes {
+    grid-area: notes;
+  }
+  .till-tabsrow {
+    grid-area: tabs;
+  }
+  .till-cats {
+    grid-area: cats;
+  }
   .till-main {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+    display: contents;
+  }
+  .till-grid,
+  .till-list {
+    grid-area: main;
+    min-height: 0;
   }
   .till-panel {
+    grid-area: panel;
     position: static;
     max-height: none;
     min-height: 0;
@@ -669,7 +757,9 @@
 }
 .plan-canvas {
   position: relative;
-  width: 100%;
+  /* the whole plan fits the screen's height (a laptop / an iPad on its side), never wider than the card */
+  width: min(100%, calc((100dvh - 12rem) * 1000 / var(--plan-h, 1400)));
+  margin: 0 auto;
   border-radius: 12px;
   background:
     linear-gradient(var(--bp-plan-grid) 1px, transparent 1px) 0 0 / 5% 5%,

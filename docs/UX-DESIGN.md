@@ -147,3 +147,14 @@ Island Breeze look (no copy of their brand, colours or icons):
 - **Cash with a keypad.** Big method buttons, the amount due big, quick amounts, a keypad, the change on a yellow band.
 - **Other roles use the same parts:** guest table / kiosk / online-order pages use the same photo tiles; the kitchen display has a
   dark screen option; the waiter phone has the bottom bar; retail gets rows.
+
+## 10. Density (owner order 2 Dec 2026: "everything smaller so every part shows, like Wongnai")
+
+- **One root size sets the scale**: the app is written in `rem`, and `html` is 14 px on tablets / computers, 15 px on phones
+  (`packages/ui/src/styles.css`). Tap targets are 40 px (`--bp-touch`), corners 14 / 10 px. Fields stay 16 px on iOS only, so
+  Safari never zooms into a field.
+- **The till in landscape** (a laptop, an iPad on its side) is a grid: the bill is a full-height right column from under the top bar
+  to the bottom, never squeezed under the section tabs and category pictures. Tiles are smaller (8.25 rem, pictures 16:10).
+- **A bill line is one row** — quantity, name, status, price and a ▾ button; seat, quantity, note and cancel open under it.
+- **Plans fit the screen height** (tables and rooms): a laptop shows the whole zone without scrolling.
+- Seated time reads "25 นาที", "2 ชม. 5 นาที", "9 วัน 20 ชม." (a bill left open for days stays readable).

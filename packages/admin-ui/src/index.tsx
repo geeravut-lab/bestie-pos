@@ -21,6 +21,18 @@ export { explainShift, translateText } from './aiApi';
 export type { ShiftExplained } from './aiApi';
 export { PrintPortal } from './PrintPortal';
 export { loadMenu } from './menuData';
+export {
+  PlanCanvas,
+  PlanEditor,
+  PlanSeats,
+  RoomPlan,
+  ROOM_SIZE,
+  drawnBox,
+  placeAll,
+  roomBox,
+  saveRoomLayout,
+} from './PlanBoard';
+export type { PlanEditorTexts, PlanThing, RoomPlanItem } from './PlanBoard';
 export type { Cat, Group, Item, Menu, Opt } from './menuData';
 import type { ReactNode } from 'react';
 import { karaokePlayerRoomFromPath } from '@bestie/core';

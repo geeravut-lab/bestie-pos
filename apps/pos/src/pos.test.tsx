@@ -487,9 +487,10 @@ describe('<OrderPage>', () => {
     await seed({}, 1);
     mount({ permissions: ['report.view'] });
     expect(await screen.findByText('You can only view this order.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Pad Thai/ }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    const tile = screen
+      .getAllByRole('button', { name: /Pad Thai/ })
+      .find((b) => b.classList.contains('till-tile')) as HTMLButtonElement;
+    expect(tile.disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'Send to kitchen / bar' })).toBeNull();
   });
 
@@ -498,9 +499,10 @@ describe('<OrderPage>', () => {
     await seed({ status: 'paid' }, 1);
     mount();
     expect(await screen.findByText('This bill is closed.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Pad Thai/ }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    const tile = screen
+      .getAllByRole('button', { name: /Pad Thai/ })
+      .find((b) => b.classList.contains('till-tile')) as HTMLButtonElement;
+    expect(tile.disabled).toBe(true);
   });
 
   it('moves the bill to a free table only', async () => {

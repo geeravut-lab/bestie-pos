@@ -178,4 +178,17 @@ describe('floor-plan layout', () => {
     expect(seatDots({ w: 120, h: 120, shape: 'round' }, 6)).toHaveLength(6);
     expect(seatDots({ w: 300, h: 60, shape: 'bar' }, 6)).toHaveLength(0);
   });
+
+  it('places rooms with their own (bigger) first size without overlapping', () => {
+    const size = { w: 280, h: 180, shape: 'rect' as const };
+    const m = layoutZone(['a', 'b', 'c', 'd'].map((id) => ({ id, seats: 0, box: null, size })));
+    const boxes = [...m.values()];
+    expect(boxes.every((b) => b.w === 280 && b.h === 180)).toBe(true);
+    for (const p of boxes)
+      for (const q of boxes)
+        if (p !== q)
+          expect(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y).toBe(
+            true,
+          );
+  });
 });

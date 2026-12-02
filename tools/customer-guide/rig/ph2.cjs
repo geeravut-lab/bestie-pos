@@ -57,7 +57,10 @@ const step = async (name, fn) => {
     await page.waitForTimeout(500);
   });
   await step('pay', async () => {
-    await page.getByRole('button', { name: 'รับเงิน' }).click();
+    // on a phone the bill is a bottom sheet: open it with the "Items N" counter first
+    if (await page.locator('.till-count').isVisible()) await page.locator('.till-count').click();
+    await page.waitForTimeout(700);
+    await page.locator('.till-panel').getByRole('button', { name: 'รับเงิน' }).click();
     await page.waitForTimeout(2000);
     await shot(page, 'y05-pay');
     await page.getByText('แยกจ่าย', { exact: true }).last().click();

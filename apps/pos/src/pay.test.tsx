@@ -74,6 +74,25 @@ describe('taking cash', () => {
     expect(confirm.disabled).toBe(false);
   });
 
+  it('the keypad types the cash received (digits, 00, delete one, clear) and shows the change', async () => {
+    bindTablet();
+    await seed(); // ฿160.00
+    mountOrder();
+    const sheet = await openPay();
+    const keys = within(sheet).getByRole('group', { name: 'Keypad' });
+    const box = within(sheet).getByLabelText('Cash received (baht)') as HTMLInputElement;
+    for (const k of ['1', '7', '00'])
+      await userEvent.click(within(keys).getByRole('button', { name: k }));
+    expect(box.value).toBe('1700');
+    await userEvent.click(within(keys).getByRole('button', { name: 'Delete one digit' }));
+    await userEvent.click(within(keys).getByRole('button', { name: 'Delete one digit' }));
+    expect(box.value).toBe('17');
+    await userEvent.click(within(keys).getByRole('button', { name: '5' }));
+    expect(within(sheet).getByText(/Change: ฿15/)).toBeTruthy();
+    await userEvent.click(within(keys).getByRole('button', { name: 'Clear' }));
+    expect(box.value).toBe('');
+  });
+
   it('pays: the bill is closed on the tablet, one close_order call is queued, and the receipt opens', async () => {
     bindTablet();
     await seed({ sent: true });

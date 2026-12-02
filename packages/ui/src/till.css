@@ -870,3 +870,86 @@
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
+
+/* ── taking payment: big method buttons, the cash keypad ───────────────── */
+.sheet.pay-sheet {
+  width: min(100%, 46rem);
+}
+.pay-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.pay-methods .tab {
+  min-height: 3rem;
+  border: 2px solid var(--bp-field-border);
+  border-radius: 12px;
+  background: var(--bp-surface);
+  color: var(--bp-ink);
+  font-weight: 800;
+}
+.pay-methods .tab[aria-selected='true'] {
+  border-color: var(--bp-ink);
+  background: var(--bp-ink);
+  color: var(--bp-on-primary);
+}
+.pay-cash {
+  display: grid;
+  gap: 0.75rem;
+}
+@media (min-width: 40rem) {
+  .pay-cash {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .pay-cash-foot {
+    grid-column: 1 / -1;
+  }
+}
+.pay-due dt,
+.pay-due dd {
+  font-size: 1.5rem;
+}
+.pay-quick .chip {
+  min-height: 3rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.pay-received {
+  min-height: 3.25rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-align: right;
+}
+.pay-change {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: var(--bp-sun);
+  color: var(--bp-ink);
+  font-size: 1.25rem;
+}
+.pay-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  align-content: start;
+}
+.pay-key {
+  min-height: 3.4rem;
+  border: 1px solid var(--bp-line);
+  border-radius: 12px;
+  background: var(--bp-surface);
+  color: var(--bp-ink);
+  font: inherit;
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pay-key:active {
+  background: var(--bp-mint);
+}
+.pay-key-wide {
+  grid-column: 1 / -1;
+  min-height: 2.75rem;
+  font-size: 1rem;
+}

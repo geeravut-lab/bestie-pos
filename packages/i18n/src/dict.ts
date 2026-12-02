@@ -3886,6 +3886,13 @@ const th = {
   tillViewTiles: 'รูปภาพ',
   tillViewList: 'รายการ (ร้านค้าปลีก)',
   tillSeatN: 'ที่นั่ง {n}',
+  cancelBill: 'ยกเลิกโต๊ะ (ใช้ PIN)',
+  cancelBillTitle: 'ยกเลิกบิล {number} ทั้งบิล',
+  cancelBillHint: 'ผู้จัดการหรือเจ้าของใส่ PIN เพื่ออนุมัติ บิลและทุกรายการจะถูกยกเลิก โต๊ะว่าง และระบบบันทึกว่าใครอนุมัติ',
+  cancelBillConfirm: 'อนุมัติและยกเลิกบิล',
+  cancelBillDone: 'ยกเลิกบิลแล้ว โต๊ะว่าง',
+  cancelBillHeld: 'บิลนี้มีเงินที่รับไว้แล้ว (มัดจำ / จ่ายบางส่วน) หรือมีการจ่ายเงินที่รออยู่ ต้องจัดการเงินก่อน',
+  cancelBillPaid: 'บิลที่จ่ายแล้วใช้การคืนสินค้า ไม่ใช่การยกเลิก',
 };
 
 export type Dict = { [K in keyof typeof th]: string };
@@ -7861,6 +7868,13 @@ const en = {
   tillViewTiles: 'Pictures',
   tillViewList: 'A list (retail)',
   tillSeatN: 'Seat {n}',
+  cancelBill: 'Cancel the table (PIN)',
+  cancelBillTitle: 'Cancel the whole bill {number}',
+  cancelBillHint: 'A manager or the owner types their PIN to approve. The bill and every line are cancelled, the table becomes free, and the approver is recorded.',
+  cancelBillConfirm: 'Approve and cancel the bill',
+  cancelBillDone: 'Bill cancelled. The table is free.',
+  cancelBillHeld: 'This bill already holds money (a deposit or a part payment) or has a payment waiting: settle the money first.',
+  cancelBillPaid: 'A paid bill is returned, not cancelled.',
 } satisfies Dict;
 
 /** A guest language only overrides what it translates; every other key falls back to English (never to a blank). */

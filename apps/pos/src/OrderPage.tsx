@@ -18,7 +18,6 @@ import {
   parsePassScan,
   resolveScan,
   buildSections,
-  markBillPrinted,
   minutesSeated,
   searchMenu,
   validateSelection,
@@ -50,11 +49,7 @@ import {
   useSwipeRemove,
 } from './Till';
 import type { TillTool } from './Till';
-import { buildCheckRows } from './printing/checkRows';
-import { browserDeps } from './printing/browser';
-import { printPicture } from './printing/print';
-import { printErrorKey } from './printing/PrintButton';
-import { billPrinterNow } from './printing/usePrinters';
+import { printBillCheck } from './checkPrint';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { useOnline, useOpenOrders, useOpenShift, useOrder, useOutboxCounts } from '@bestie/offline';
@@ -416,25 +411,19 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   const printCheck = async () => {
     setCheckNote(null);
     setPrintingCheck(true);
-    try {
-      const p = await billPrinterNow(ctx.client, order.storeId);
-      const now = await printCheckOn(p, {
-        order,
-        bill,
-        sellerName: config.sellerName,
-        tableName: tableName ?? null,
-        lang: config.defaultLang,
-      });
-      await apply((o) => markBillPrinted(o, now));
-      setCheckNote({
-        kind: 'success',
-        text: p.kind === 'pdf' ? t.tillCheckPdf : t.tillCheckPrinted,
-      });
-    } catch (e) {
-      setCheckNote({ kind: 'error', text: errorText(printErrorKey(e), t) });
-    } finally {
-      setPrintingCheck(false);
-    }
+    const r = await printBillCheck({
+      ctx,
+      order,
+      config,
+      tableName: tableName ?? null,
+      lang: config.defaultLang,
+    });
+    setPrintingCheck(false);
+    setCheckNote(
+      r.ok
+        ? { kind: 'success', text: r.pdf ? t.tillCheckPdf : t.tillCheckPrinted }
+        : { kind: 'error', text: errorText(r.error, t) },
+    );
   };
 
   const visibleCats: TillCategory[] = cats.map((c) => ({
@@ -1147,16 +1136,6 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
 function ScannerWedge({ onCode }: { onCode: (code: string) => void }) {
   useScannerWedge(onCode, true);
   return null;
-}
-
-/** Draw and print the check; returns the time it was printed (the floor plan's "waiting to pay" starts then). */
-async function printCheckOn(
-  printer: Parameters<typeof printPicture>[0],
-  p: Omit<Parameters<typeof buildCheckRows>[0], 'now'>,
-): Promise<number> {
-  const now = Date.now();
-  await printPicture(printer, `bill-${p.order.number}`, browserDeps(buildCheckRows({ ...p, now })));
-  return now;
 }
 
 function LineRow({

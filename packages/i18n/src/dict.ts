@@ -3422,7 +3422,7 @@ const th = {
   mergeConfirm: 'รวมบิล',
   mergeNote: 'รายการทั้งหมดของบิลนี้จะย้ายไปบิลที่เลือก และบิลนี้จะถูกปิด',
   orderSeat: 'ที่นั่ง {name}',
-  orderSeatNone: 'ไม่ระบุ',
+  orderSeatNone: 'ที่นั่ง: ไม่ระบุ',
   tablesBills: '{n} บิล',
   err_split_failed: 'แยกหรือรวมบิลไม่สำเร็จ ตรวจรายการที่เลือกแล้วลองใหม่',
   shiftTitle: 'กะและเงินในลิ้นชัก',
@@ -3885,6 +3885,7 @@ const th = {
   tillView: 'แสดงเมนูเป็น',
   tillViewTiles: 'รูปภาพ',
   tillViewList: 'รายการ (ร้านค้าปลีก)',
+  tillSeatN: 'ที่นั่ง {n}',
 };
 
 export type Dict = { [K in keyof typeof th]: string };
@@ -7383,7 +7384,7 @@ const en = {
   mergeConfirm: 'Merge bills',
   mergeNote: 'Every item on this bill moves to the chosen bill, and this bill is closed.',
   orderSeat: 'Seat for {name}',
-  orderSeatNone: 'Not set',
+  orderSeatNone: 'Seat: not set',
   tablesBills: '{n} bills',
   err_split_failed: "The bill couldn't be split or merged. Check the selection and try again.",
   shiftTitle: 'Shift & cash drawer',
@@ -7859,6 +7860,7 @@ const en = {
   tillView: 'Show the menu as',
   tillViewTiles: 'Pictures',
   tillViewList: 'A list (retail)',
+  tillSeatN: 'Seat {n}',
 } satisfies Dict;
 
 /** A guest language only overrides what it translates; every other key falls back to English (never to a blank). */

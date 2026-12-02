@@ -377,12 +377,13 @@ function TableCard({
       data-state={busy ? 'busy' : 'free'}
       data-status={status}
       data-shape={shape}
+      data-bills={orders.length > 1 || undefined}
       disabled={!busy && !canOpen}
       onClick={onTap}
     >
       {table.box ? <Seats box={drawn(table.box)} seats={table.seats} /> : null}
-      {tag ? <span className="plan-tag">{tag}</span> : null}
       <strong>{table.name}</strong>
+      {tag ? <span className="plan-tag">{tag}</span> : null}
       <span className="plan-state">
         {orders.length > 1
           ? fmt(t.tablesBills, { n: orders.length })

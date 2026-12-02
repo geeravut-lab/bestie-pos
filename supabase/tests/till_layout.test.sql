@@ -49,6 +49,11 @@ begin
   exception when check_violation then ok := true; end;
   if not ok then raise exception 'FAIL the table accepted a bad section'; end if;
   raise notice 'PASS the section shape guard ({th, en?})';
+  if not has_function_privilege('authenticated', 'public.menu_schedule_ok(jsonb)', 'execute')
+     or not has_function_privilege('authenticated', 'public.menu_section_ok(jsonb)', 'execute') then
+    raise exception 'FAIL the menu editor cannot run the category checks';
+  end if;
+  raise notice 'PASS the menu editor may run the category checks (CHECK constraints run as the writer)';
 end $$;
 
 -- the guest menu returns the section and schedule of each category

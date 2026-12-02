@@ -122,3 +122,28 @@ in the header, language switch one tap away, errors in plain Thai/English with a
 
 390×844 and 1280×800 in both languages; axe no serious violations; `scrollWidth <= clientWidth`; all targets ≥ 44 px (POS targets 56 px);
 inputs ≥ 16 px; status not by colour alone; visible focus ring (3 px primary); works with the keyboard; Playwright covers shell + home.
+
+## 9. The till (owner order 2 Dec 2026, after the investor's staff praised Wongnai POS)
+
+Principles taken from Wongnai POS (its cashier screens and the LINE MAN Merchant Center usage guide), drawn in Bestie's own
+Island Breeze look (no copy of their brand, colours or icons):
+
+- **One screen, one job.** `/order/<id>` takes the whole screen (`isFocusPath`: no sidebar / top bar / bottom bar). A navy bar
+  holds back, the table, bill number, guests and minutes seated, and icon tools (search, customer + points, discounts, print
+  the bill, more). Less frequent tools open in drawers that stay mounted (their data loads once).
+- **Pictures first, big price.** Tiles show the photo, the Thai name, the English name under it (owner's choice), the price big,
+  `×N` once on the bill, "Options" when a choice will be asked, "Sold out" when off.
+- **The count is always in sight.** The coral "Items N · N not sent" button opens the bill: a bottom sheet in portrait (the
+  iPad on its stand, the default), the right column in landscape (≥ 900 px wide). On a phone a bottom bar adds "Bill" and
+  "Send (N)" within thumb reach. Unsent lines can be swiped left to remove.
+- **Two-level menu.** Sections (Food / Drinks / Desserts) on top, categories with a picture under them, categories hidden
+  outside their display hours (`menu_categories.section`, `.schedule`). A shop that sells mostly scanned products sees rows.
+- **Search and scan everywhere.** One full-screen search for Thai / English names, barcodes and SKUs; a handheld scanner works
+  on the order screen without opening it.
+- **The floor plan is the shop.** Zones are tabs; tables stand where the owner put them (drag, shape, size, rotation, arrow
+  keys) with seat dots. One status language, colour + word: free · seated · waiting for food · all served · bill printed,
+  waiting to pay (coral) · guest QR order (blue) · calling (red ring). A free table asks "how many guests?" and opens the bill
+  (two taps); a busy table opens one sheet (order more, take payment, move / merge / split, table QR, another bill).
+- **Cash with a keypad.** Big method buttons, the amount due big, quick amounts, a keypad, the change on a yellow band.
+- **Other roles use the same parts:** guest table / kiosk / online-order pages use the same photo tiles; the kitchen display has a
+  dark screen option; the waiter phone has the bottom bar; retail gets rows.

@@ -1229,7 +1229,7 @@ function LineRow({
             <option value="">{t.orderSeatNone}</option>
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
               <option key={n} value={n}>
-                {n}
+                {fmt(t.tillSeatN, { n })}
               </option>
             ))}
           </select>

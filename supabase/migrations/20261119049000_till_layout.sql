@@ -52,6 +52,9 @@ begin
   return true;
 end $$;
 
+-- the CHECK constraints below run these as the person who writes the row (the menu editor), so they need EXECUTE
+grant execute on function public.menu_section_ok(jsonb), public.menu_schedule_ok(jsonb) to authenticated, service_role;
+
 alter table public.menu_categories
   add column section jsonb check (public.menu_section_ok(section)),
   add column schedule jsonb check (public.menu_schedule_ok(schedule));

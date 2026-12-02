@@ -99,7 +99,13 @@ async function find(terms) {
     const m = ii?.extmetadata ?? {};
     const licence = strip(m.LicenseShortName?.value);
     if (ii?.mime !== 'image/jpeg' || !OK_LICENCE.test(licence)) continue;
-    if (ii.width < 600 || ii.height < 400 || ii.width / ii.height > 2.2 || ii.height / ii.width > 1.6) continue;
+    if (
+      ii.width < 600 ||
+      ii.height < 400 ||
+      ii.width / ii.height > 2.2 ||
+      ii.height / ii.width > 1.6
+    )
+      continue;
     // a 500 px thumbnail on upload.wikimedia.org (Commons serves standard thumbnail widths only)
     const path = new URL(ii.url).pathname.replace('/wikipedia/commons/', '');
     const name = path.split('/').pop();
@@ -127,7 +133,9 @@ for (const [store, item, terms] of ITEMS) {
   if (cache[file] && existsSync(join(out, file))) {
     const hit = cache[file];
     manifest.push({ store, item, file });
-    credits.push(`| ${file} | ${store} · ${item} | ${hit.title} | ${hit.author} | ${hit.licence} | ${hit.page} |`);
+    credits.push(
+      `| ${file} | ${store} · ${item} | ${hit.title} | ${hit.author} | ${hit.licence} | ${hit.page} |`,
+    );
     continue;
   }
   const hit = await find(terms);
@@ -146,7 +154,9 @@ for (const [store, item, terms] of ITEMS) {
   writeFileSync(cacheFile, `${JSON.stringify(cache, null, 2)}\n`);
   await sleep(3000);
   manifest.push({ store, item, file });
-  credits.push(`| ${file} | ${store} · ${item} | ${hit.title} | ${hit.author} | ${hit.licence} | ${hit.page} |`);
+  credits.push(
+    `| ${file} | ${store} · ${item} | ${hit.title} | ${hit.author} | ${hit.licence} | ${hit.page} |`,
+  );
   console.log(`✓ ${file} ${item} ← ${hit.title} (${hit.licence})`);
 }
 writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

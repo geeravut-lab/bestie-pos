@@ -153,7 +153,7 @@ describe('<FolioPage>', () => {
         ctx={ctx(db2.client, { isOwner: false, permissions: ['order.create', 'payment.take'] })}
       />,
     );
-    (await screen.findAllByText('Anna'))[0];
+    await screen.findAllByText('Anna');
     expect(screen.queryByRole('button', { name: 'Take the charge off' })).toBeNull();
   });
 

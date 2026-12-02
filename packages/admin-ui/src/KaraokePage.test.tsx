@@ -186,7 +186,7 @@ describe('<KaraokePage>', () => {
   it('hides start and stop from a person who may not take orders', async () => {
     const db = liveDb({ karaoke_rooms: [room('r1', 'VIP 1')] });
     wrap(<KaraokePage ctx={ctx(db.client, { permissions: [], isOwner: false })} />);
-    (await screen.findAllByText('VIP 1'))[0];
+    await screen.findAllByText('VIP 1');
     expect(screen.queryByRole('button', { name: 'Start the timer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a room' })).toBeNull();
   });

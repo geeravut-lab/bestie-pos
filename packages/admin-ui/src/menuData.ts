@@ -69,7 +69,8 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** Reads one shop's live (not deleted) menu. A bad row is skipped, never allowed to break the screen. */
 export async function loadMenu(client: SupabaseClient, storeId: string): Promise<Menu> {
-  const q = (table: string, cols: string) =>
+  // async: a client that throws (no network) becomes a rejection Promise.all sees, never an unhandled one
+  const q = async (table: string, cols: string) =>
     client
       .from(table)
       .select(cols)

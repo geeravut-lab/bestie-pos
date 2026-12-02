@@ -640,100 +640,113 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
       {d && columns.length === 0 ? <Notice kind="info">{t.calEmpty}</Notice> : null}
 
       {d && columns.length > 0 ? (
-        <div className="cal" role="group" aria-label={t.calTitle}>
-          <div className="cal-axis" style={{ height: heightPx }} aria-hidden="true">
-            {hourMarks.map((m) => (
-              <span key={m} style={{ top: ((m - startMin) / (endMin - startMin)) * 100 + '%' }}>
-                {timeLabel(m)}
-              </span>
-            ))}
-          </div>
-          {columns.map((c) => {
-            const items = all.filter((a) => key(a) === c.id);
-            const placed = layoutColumn(items, date, startMin, endMin);
-            return (
-              <section key={c.id ?? 'none'} className="cal-col" aria-label={c.name}>
-                <header className="cal-head">
-                  <strong>{c.name}</strong>
-                  {canBook && !c.inactive ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary cal-add"
-                      aria-label={`${t.calNew}: ${c.name}`}
-                      onClick={() => newDraft(c.id)}
-                    >
-                      +
-                    </button>
-                  ) : null}
-                </header>
-                <div
-                  className="cal-body"
-                  style={{ height: heightPx }}
-                  onClick={(e) => {
-                    if (!canBook || c.inactive || e.target !== e.currentTarget) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const frac = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0;
-                    newDraft(c.id, startMin + Math.floor(((endMin - startMin) * frac) / 15) * 15);
-                  }}
-                >
-                  {hourMarks.map((m) => (
-                    <i
-                      key={m}
-                      className="cal-line"
-                      style={{ top: ((m - startMin) / (endMin - startMin)) * 100 + '%' }}
-                    />
-                  ))}
-                  {(d.blocks ?? [])
-                    .filter((b) => b.resourceId === c.id)
-                    .map((b, i) => {
-                      const span = bounds ? blockSpan(b, bounds.from, startMin, endMin) : null;
-                      return span ? (
-                        <div
-                          key={`block-${i}`}
-                          className="cal-block"
-                          role="img"
-                          aria-label={`${t.calOff}${b.reason ? `: ${b.reason}` : ''}`}
-                          style={{ top: `${span.topPct}%`, height: `${span.heightPct}%` }}
-                        >
-                          <span>
-                            {t.calOff}
-                            {b.reason ? ` · ${b.reason}` : ''}
-                          </span>
-                        </div>
-                      ) : null;
-                    })}
-                  {placed.map((p) => {
-                    const a = items.find((x) => x.id === p.id)!;
-                    return (
+        <>
+          <ul className="cal-legend" aria-label={t.planLegend}>
+            {(['booked', 'confirmed', 'arrived', 'in_service', 'done', 'no_show'] as const).map(
+              (st) => (
+                <li key={st}>
+                  <span className={`cal-appt cal-${st}`} aria-hidden="true" />
+                  {tx(t, `calStatus_${st}`)}
+                </li>
+              ),
+            )}
+          </ul>
+          <div className="cal" role="group" aria-label={t.calTitle}>
+            <div className="cal-axis" style={{ height: heightPx }} aria-hidden="true">
+              {hourMarks.map((m) => (
+                <span key={m} style={{ top: ((m - startMin) / (endMin - startMin)) * 100 + '%' }}>
+                  {timeLabel(m)}
+                </span>
+              ))}
+            </div>
+            {columns.map((c) => {
+              const items = all.filter((a) => key(a) === c.id);
+              const placed = layoutColumn(items, date, startMin, endMin);
+              return (
+                <section key={c.id ?? 'none'} className="cal-col" aria-label={c.name}>
+                  <header className="cal-head">
+                    <strong>{c.name}</strong>
+                    {canBook && !c.inactive ? (
                       <button
-                        key={a.id}
                         type="button"
-                        className={`cal-appt cal-${a.status}`}
-                        aria-pressed={selected === a.id}
-                        style={{
-                          top: `${p.topPct}%`,
-                          height: `${p.heightPct}%`,
-                          left: `${(p.lane / p.lanes) * 100}%`,
-                          width: `${100 / p.lanes}%`,
-                        }}
-                        onClick={() => {
-                          setSelected(a.id);
-                          setMoving(null);
-                          setDraft(null);
-                        }}
+                        className="btn btn-secondary cal-add"
+                        aria-label={`${t.calNew}: ${c.name}`}
+                        onClick={() => newDraft(c.id)}
                       >
-                        <strong>
-                          {timeLabel(bangkokParts(a.startsAt).minutes)} {a.guestName}
-                        </strong>
-                        <span>{localizedName(a.serviceName, lang)}</span>
+                        +
                       </button>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+                    ) : null}
+                  </header>
+                  <div
+                    className="cal-body"
+                    style={{ height: heightPx }}
+                    onClick={(e) => {
+                      if (!canBook || c.inactive || e.target !== e.currentTarget) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const frac = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0;
+                      newDraft(c.id, startMin + Math.floor(((endMin - startMin) * frac) / 15) * 15);
+                    }}
+                  >
+                    {hourMarks.map((m) => (
+                      <i
+                        key={m}
+                        className="cal-line"
+                        style={{ top: ((m - startMin) / (endMin - startMin)) * 100 + '%' }}
+                      />
+                    ))}
+                    {(d.blocks ?? [])
+                      .filter((b) => b.resourceId === c.id)
+                      .map((b, i) => {
+                        const span = bounds ? blockSpan(b, bounds.from, startMin, endMin) : null;
+                        return span ? (
+                          <div
+                            key={`block-${i}`}
+                            className="cal-block"
+                            role="img"
+                            aria-label={`${t.calOff}${b.reason ? `: ${b.reason}` : ''}`}
+                            style={{ top: `${span.topPct}%`, height: `${span.heightPct}%` }}
+                          >
+                            <span>
+                              {t.calOff}
+                              {b.reason ? ` · ${b.reason}` : ''}
+                            </span>
+                          </div>
+                        ) : null;
+                      })}
+                    {placed.map((p) => {
+                      const a = items.find((x) => x.id === p.id)!;
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          className={`cal-appt cal-${a.status}`}
+                          aria-pressed={selected === a.id}
+                          style={{
+                            top: `${p.topPct}%`,
+                            height: `${p.heightPct}%`,
+                            left: `${(p.lane / p.lanes) * 100}%`,
+                            width: `${100 / p.lanes}%`,
+                          }}
+                          onClick={() => {
+                            setSelected(a.id);
+                            setMoving(null);
+                            setDraft(null);
+                          }}
+                        >
+                          <strong>
+                            {timeLabel(bangkokParts(a.startsAt).minutes)} {a.guestName}
+                          </strong>
+                          <span>{localizedName(a.serviceName, lang)}</span>
+                          <span className="cal-word">{tx(t, `calStatus_${a.status}`)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </>
       ) : null}
 
       {sel ? (

@@ -86,10 +86,21 @@ const tables = () => ({
 });
 
 describe('<FolioPage>', () => {
+  it('draws the rooms like the floor plan: an occupied room shows the guest, a free one says Vacant', async () => {
+    const db = liveDb(tables());
+    wrap(<FolioPage ctx={ctx(db.client)} />);
+    const board = await screen.findByRole('group', { name: 'Rooms at a glance' });
+    const busy = within(board)
+      .getAllByRole('button')
+      .find((b) => b.textContent?.includes('Anna'));
+    expect(busy?.getAttribute('data-status')).toMatch(/served|waiting|bill/);
+    expect(within(board).getAllByText('Vacant').length).toBeGreaterThan(0);
+  });
+
   it('shows the guests in the house with the balance and the charges (a taken-off one struck through)', async () => {
     const db = liveDb(tables());
     wrap(<FolioPage ctx={ctx(db.client)} />);
-    expect(await screen.findByText('Anna')).toBeTruthy();
+    expect((await screen.findAllByText('Anna'))[0]).toBeTruthy();
     expect(screen.getByText(/Balance: .*210/)).toBeTruthy();
     expect(screen.getByText(/Pool Bar · A\+000001/)).toBeTruthy();
     expect(screen.getByText(/Taken off: wrong room/)).toBeTruthy();
@@ -142,7 +153,7 @@ describe('<FolioPage>', () => {
         ctx={ctx(db2.client, { isOwner: false, permissions: ['order.create', 'payment.take'] })}
       />,
     );
-    await screen.findByText('Anna');
+    (await screen.findAllByText('Anna'))[0];
     expect(screen.queryByRole('button', { name: 'Take the charge off' })).toBeNull();
   });
 

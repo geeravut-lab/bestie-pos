@@ -3893,6 +3893,12 @@ const th = {
   cancelBillDone: 'ยกเลิกบิลแล้ว โต๊ะว่าง',
   cancelBillHeld: 'บิลนี้มีเงินที่รับไว้แล้ว (มัดจำ / จ่ายบางส่วน) หรือมีการจ่ายเงินที่รออยู่ ต้องจัดการเงินก่อน',
   cancelBillPaid: 'บิลที่จ่ายแล้วใช้การคืนสินค้า ไม่ใช่การยกเลิก',
+  karMapTitle: 'ผังห้องคาราโอเกะ',
+  foMapTitle: 'ผังห้องพัก',
+  foVacant: 'ว่าง',
+  foOccupied: 'มีแขก',
+  foOutToday: 'ออกวันนี้',
+  foOverdue: 'เลยวันออกแล้ว',
 };
 
 export type Dict = { [K in keyof typeof th]: string };
@@ -7875,6 +7881,12 @@ const en = {
   cancelBillDone: 'Bill cancelled. The table is free.',
   cancelBillHeld: 'This bill already holds money (a deposit or a part payment) or has a payment waiting: settle the money first.',
   cancelBillPaid: 'A paid bill is returned, not cancelled.',
+  karMapTitle: 'Karaoke rooms at a glance',
+  foMapTitle: 'Rooms at a glance',
+  foVacant: 'Vacant',
+  foOccupied: 'Guest in',
+  foOutToday: 'Leaves today',
+  foOverdue: 'Past check-out',
 } satisfies Dict;
 
 /** A guest language only overrides what it translates; every other key falls back to English (never to a blank). */

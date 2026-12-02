@@ -51,10 +51,18 @@ const room = (id: string, name: string) => ({
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 describe('<KaraokePage>', () => {
+  it('draws the rooms like the floor plan: a free room says Free', async () => {
+    const db = liveDb({ karaoke_rooms: [room('r1', 'VIP 1')], devices: [{ id: 'd1' }] });
+    wrap(<KaraokePage ctx={ctx(db.client)} />);
+    const board = await screen.findByRole('group', { name: 'Karaoke rooms at a glance' });
+    const tile = within(board).getByRole('button', { name: /VIP 1/ });
+    expect(tile.getAttribute('data-status')).toBe('free');
+  });
+
   it('starts a free room with the number of guests', async () => {
     const db = liveDb({ karaoke_rooms: [room('r1', 'VIP 1')], devices: [{ id: 'd1' }] });
     wrap(<KaraokePage ctx={ctx(db.client)} />);
-    expect(await screen.findByText('VIP 1')).toBeTruthy();
+    expect((await screen.findAllByText('VIP 1'))[0]).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Guests (optional)'), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
     await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'karaoke_start')).toBe(true));
@@ -85,7 +93,7 @@ describe('<KaraokePage>', () => {
       ],
     });
     wrap(<KaraokePage ctx={ctx(db.client)} />);
-    expect(await screen.findByText(/1:10:0\d/)).toBeTruthy();
+    expect((await screen.findAllByText(/1:10:0\d/)).length).toBeGreaterThan(0);
     // 70 minutes at 300 baht an hour, rounded up to 75 minutes = 375 baht
     expect(screen.getByText(/Billed 75 minutes/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Stop and bill' }));
@@ -178,7 +186,7 @@ describe('<KaraokePage>', () => {
   it('hides start and stop from a person who may not take orders', async () => {
     const db = liveDb({ karaoke_rooms: [room('r1', 'VIP 1')] });
     wrap(<KaraokePage ctx={ctx(db.client, { permissions: [], isOwner: false })} />);
-    await screen.findByText('VIP 1');
+    (await screen.findAllByText('VIP 1'))[0];
     expect(screen.queryByRole('button', { name: 'Start the timer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a room' })).toBeNull();
   });

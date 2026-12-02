@@ -2,11 +2,19 @@ import { localizedName, parseLocalizedText } from './menuAdmin';
 import type { LocalizedText } from './types';
 import type { Satang } from './money';
 import { parseFood } from './dietary';
+import { parseSchedule, parseSection } from './till';
+import type { CategorySchedule } from './till';
 import type { ItemFood } from './dietary';
 
 /** What the guest page shows: the table's menu (prices already the dine-in prices, computed by the server). */
 export type GuestMenu = {
-  categories: { id: string; name: LocalizedText }[];
+  /** In the shop's order; `section` / `schedule` are the two-level menu and the display hours (till redesign). */
+  categories: {
+    id: string;
+    name: LocalizedText;
+    section?: LocalizedText | null;
+    schedule?: CategorySchedule | null;
+  }[];
   items: {
     id: string;
     categoryId: string;
@@ -43,7 +51,12 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export function parseGuestMenu(raw: unknown): GuestMenu {
   const r = obj(raw);
   return {
-    categories: arr(r.categories).map((c) => ({ id: str(c.id), name: parseLocalizedText(c.name) })),
+    categories: arr(r.categories).map((c) => ({
+      id: str(c.id),
+      name: parseLocalizedText(c.name),
+      section: parseSection(c.section),
+      schedule: parseSchedule(c.schedule),
+    })),
     items: arr(r.items).map((i) => ({
       id: str(i.id),
       categoryId: str(i.category_id),

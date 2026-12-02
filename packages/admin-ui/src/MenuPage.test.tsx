@@ -129,6 +129,50 @@ describe('<MenuPage> items', () => {
     expect(typeof (db.writes[0]!.values as { id: string }).id).toBe('string');
   });
 
+  it('puts a category in a menu section and gives it display hours (till and guest pages read them)', async () => {
+    const db = fakeDb(tables());
+    mount(ctx(db.client));
+    await ready();
+    const row = screen
+      .getAllByRole('listitem')
+      .find((li) => li.querySelector('strong')?.textContent === 'One dish')!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    await userEvent.type(within(row).getByLabelText('Menu section (top row)'), 'อาหาร');
+    await userEvent.type(within(row).getByLabelText('Menu section in English'), 'Food');
+    await userEvent.click(within(row).getByLabelText('Show only on some days and times'));
+    const days = within(row).getByRole('group', { name: 'Days' });
+    await userEvent.click(within(days).getByRole('button', { name: 'Sat' }));
+    await userEvent.click(within(days).getByRole('button', { name: 'Sun' }));
+    const saves = within(row).getAllByRole('button', { name: 'Save' });
+    await userEvent.click(saves.at(-1)!);
+    await waitFor(() => expect(db.writes).toHaveLength(1));
+    expect(db.writes[0]).toMatchObject({
+      table: 'menu_categories',
+      op: 'update',
+      values: {
+        section: { th: 'อาหาร', en: 'Food' },
+        schedule: { days: [1, 2, 3, 4, 5], from: '07:00', to: '11:00' },
+      },
+    });
+  });
+
+  it('refuses a schedule with no day before it reaches the server', async () => {
+    const db = fakeDb(tables());
+    mount(ctx(db.client));
+    await ready();
+    const row = screen
+      .getAllByRole('listitem')
+      .find((li) => li.querySelector('strong')?.textContent === 'One dish')!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    await userEvent.click(within(row).getByLabelText('Show only on some days and times'));
+    const days = within(row).getByRole('group', { name: 'Days' });
+    for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+      await userEvent.click(within(days).getByRole('button', { name: d }));
+    await userEvent.click(within(row).getAllByRole('button', { name: 'Save' }).at(-1)!);
+    expect(await within(row).findByText(/Pick at least one day/)).toBeTruthy();
+    expect(db.writes).toHaveLength(0);
+  });
+
   it('adds an item; an override equal to the main price is not stored, an empty one is skipped', async () => {
     const db = fakeDb(tables());
     mount(ctx(db.client));

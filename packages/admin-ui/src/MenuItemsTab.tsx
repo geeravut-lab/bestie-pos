@@ -26,6 +26,7 @@ import type { Cat, Item, Menu } from './menuData';
 import { ItemPhoto } from './ItemPhoto';
 import { CodeFields, ConfirmDelete, NameFields, NameForm } from './MenuParts';
 import { FoodInfoFields } from './FoodInfoFields';
+import { CategoryDisplayForm, CategoryDisplayInfo } from './CategoryDisplay';
 
 const tx = (t: Dict, key: string): string => (t as Record<string, string>)[key] ?? key;
 export const channelLabel = (t: Dict, c: Channel): string =>
@@ -160,6 +161,12 @@ function CategoriesCard({ ctx, storeId, menu, canEdit, onChanged }: Props) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [error, setError] = useState<ErrorKey | null>(null);
+  const [now] = useState(() => Date.now());
+  const sections = [
+    ...new Map(
+      menu.cats.flatMap((c) => (c.section ? [[c.section.th, c.section] as const] : [])),
+    ).values(),
+  ];
 
   const rename = (c: Cat) => async (name: Cat['name']) => {
     const err = await saveRow(ctx.client, 'menu_categories', c.id, { name });
@@ -211,14 +218,32 @@ function CategoriesCard({ ctx, storeId, menu, canEdit, onChanged }: Props) {
                 </>
               ) : null}
             </div>
+            <CategoryDisplayInfo
+              section={c.section ?? null}
+              schedule={c.schedule ?? null}
+              now={now}
+            />
             {editing === c.id ? (
-              <NameForm
-                idPrefix={`cat-${c.id}`}
-                initial={c.name}
-                submitLabel={t.menuSave}
-                onSave={rename(c)}
-                onCancel={() => setEditing(null)}
-              />
+              <>
+                <NameForm
+                  idPrefix={`cat-${c.id}`}
+                  initial={c.name}
+                  submitLabel={t.menuSave}
+                  onSave={rename(c)}
+                  onCancel={() => setEditing(null)}
+                />
+                <CategoryDisplayForm
+                  idPrefix={`catd-${c.id}`}
+                  section={c.section ?? null}
+                  schedule={c.schedule ?? null}
+                  sections={sections}
+                  onSave={async (v) => {
+                    const err = await saveRow(ctx.client, 'menu_categories', c.id, v);
+                    if (!err) onChanged();
+                    return err;
+                  }}
+                />
+              </>
             ) : null}
             {blocked === c.id ? <Notice kind="error">{t.menuCategoryBlocked}</Notice> : null}
             {confirm === c.id ? (

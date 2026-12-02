@@ -3,6 +3,7 @@ import {
   EMPTY_FILTER,
   addToGuestCart,
   applyFilter,
+  buildSections,
   cartCount,
   cartTotal,
   formatTHB,
@@ -214,10 +215,34 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
     };
   }, [token, chargeId]);
 
-  const inCat = useMemo(
-    () => menu.items.filter((i) => !cat || i.categoryId === cat),
-    [menu.items, cat],
+  // the shop's sections (two-level menu) and display hours: a category outside its hours is not shown at all
+  const [section, setSection] = useState('');
+  const [nowMs] = useState(() => Date.now());
+  const sections = useMemo(
+    () =>
+      buildSections(
+        menu.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          section: c.section ?? null,
+          schedule: c.schedule ?? null,
+        })),
+        nowMs,
+      ),
+    [menu.categories, nowMs],
   );
+  const twoLevel = sections.length > 1 || (sections[0]?.label ?? null) !== null;
+  const shownCats = useMemo(() => {
+    const ids = new Set(
+      (sections.find((x) => (x.key || '-') === section)?.categoryIds ??
+        sections.flatMap((x) => x.categoryIds)) as string[],
+    );
+    return menu.categories.filter((c) => ids.has(c.id));
+  }, [sections, section, menu.categories]);
+  const inCat = useMemo(() => {
+    const ids = new Set(shownCats.map((c) => c.id));
+    return menu.items.filter((i) => ids.has(i.categoryId) && (!cat || i.categoryId === cat));
+  }, [menu.items, cat, shownCats]);
   // the food filter is plain code over what the shop said (packages/core/src/dietary.ts); no AI is involved here
   const found = useMemo(
     () =>
@@ -312,7 +337,36 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
         </section>
       ) : null}
 
-      {infoOnly ? null : menu.categories.length > 1 ? (
+      {infoOnly || !twoLevel ? null : (
+        <div className="chips guest-sections" role="group" aria-label={t.tillSections}>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={section === ''}
+            onClick={() => {
+              setSection('');
+              setCat('');
+            }}
+          >
+            {t.gsAll}
+          </button>
+          {sections.map((x) => (
+            <button
+              key={x.key || '-'}
+              type="button"
+              className="chip"
+              aria-pressed={section === (x.key || '-')}
+              onClick={() => {
+                setSection(x.key || '-');
+                setCat('');
+              }}
+            >
+              {x.label ? guestName(x.label, lang) : t.tillOther}
+            </button>
+          ))}
+        </div>
+      )}
+      {infoOnly ? null : shownCats.length > 1 ? (
         <div className="chips" role="group" aria-label={t.menuItemCategory}>
           <button
             type="button"
@@ -322,7 +376,7 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
           >
             {t.gsAll}
           </button>
-          {menu.categories.map((c) => (
+          {shownCats.map((c) => (
             <button
               key={c.id}
               type="button"

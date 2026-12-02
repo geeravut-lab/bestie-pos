@@ -446,3 +446,33 @@ describe('<GuestTablePage> pay at the table', () => {
     expect(within(region).getByText('฿198')).toBeTruthy();
   });
 });
+
+describe('sections and display hours on the guest page', () => {
+  it('shows the shop sections on top and leaves out a category outside its hours', async () => {
+    const menu = structuredClone(MENU) as typeof MENU & { menu: { categories: unknown[] } };
+    menu.menu.categories = [
+      { id: 'c1', name: { th: 'จานหลัก', en: 'Mains' }, section: { th: 'อาหาร', en: 'Food' } },
+      { id: 'c2', name: { th: 'เครื่องดื่ม', en: 'Drinks' }, section: { th: 'ดื่ม', en: 'Drink' } },
+      {
+        id: 'c3',
+        name: { th: 'เช้า', en: 'Breakfast' },
+        // Sunday 00:00–00:01 only: practically never open in a test
+        schedule: { days: [7], from: '00:00', to: '00:01' },
+      },
+    ];
+    menu.menu.items.push({
+      id: 'i3',
+      category_id: 'c3',
+      name: { th: 'โจ๊ก', en: 'Congee' },
+      price: 5000,
+      group_ids: [],
+    } as (typeof menu.menu.items)[number]);
+    stubFetch({ menu: () => json(menu) });
+    mount();
+    const sections = await screen.findByRole('group', { name: 'Menu sections' });
+    await userEvent.click(within(sections).getByRole('button', { name: 'Drink' }));
+    expect(await screen.findByText('Water')).toBeTruthy();
+    expect(screen.queryByText('Pad Thai')).toBeNull();
+    expect(screen.queryByText('Congee')).toBeNull();
+  });
+});

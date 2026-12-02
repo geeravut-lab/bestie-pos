@@ -355,6 +355,7 @@ a.nav-card[aria-busy='true'] {
 .card-art {
   position: relative;
   display: block;
+  overflow: hidden; /* without it the drawing's own height stretches the box past its aspect ratio */
   aspect-ratio: 16 / 8;
   background: var(--bp-mint);
 }

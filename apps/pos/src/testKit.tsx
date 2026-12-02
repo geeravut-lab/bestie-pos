@@ -9,7 +9,7 @@ import { setDeviceBinding } from '@bestie/offline';
 export function posClient(tables: Record<string, unknown[]>) {
   const from = (table: string) => {
     const c: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'is', 'or', 'in', 'order', 'limit']) c[m] = () => c;
+    for (const m of ['select', 'eq', 'neq', 'is', 'or', 'in', 'order', 'limit']) c[m] = () => c;
     const rows = tables[table] ?? [];
     c.maybeSingle = async () => ({ data: rows[0] ?? null, error: null });
     c.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>

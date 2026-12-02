@@ -118,6 +118,37 @@ describe('<FloorPlanPage>', () => {
     ]);
   });
 
+  it('on a phone that is not set up as a device yet, a free table asks which device it is, then opens', async () => {
+    const tables = {
+      ...baseTables(),
+      devices: [
+        {
+          id: 'dev-9',
+          store_id: STORE,
+          name: 'Waiter phone',
+          code: 'W',
+          role: 'staff',
+          station: null,
+          revenue_pos_id: null,
+          reader_id: null,
+        },
+      ],
+    };
+    const ctx = pageCtx(posClient(tables));
+    mountEn(<FloorPlanPage ctx={ctx} />);
+    const t1 = await screen.findByRole('button', { name: /T1/ });
+    expect((t1 as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(t1);
+    const pick = await screen.findByRole('dialog', {
+      name: 'First choose which shop device this is',
+    });
+    await userEvent.click(
+      await within(pick).findByRole('button', { name: 'Use this device as "Waiter phone"' }),
+    );
+    // the device is remembered and the table opens as usual
+    expect(await screen.findByRole('dialog', { name: 'Open T1 · 4 seats' })).toBeTruthy();
+  });
+
   it('a busy table shows its bill and continues the same order instead of opening a second one', async () => {
     bindTablet();
     await seed({}, 1);
@@ -242,11 +273,17 @@ describe('<FloorPlanPage>', () => {
     await waitFor(() => expect(card.textContent).toContain('2 bills'));
   });
 
-  it('a tablet that is not set up as a device cannot open bills (numbers would clash) and says what to do', async () => {
+  it('a tablet that is not set up as a device opens no bill (numbers would clash): a tap asks which device it is', async () => {
     mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
     await screen.findByRole('heading', { name: 'Terrace' });
     expect(screen.getByText(/Set this tablet up first/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /T1/ }) as HTMLButtonElement).disabled).toBe(true);
+    // a tap asks which shop device this is (no bill is opened without one); no device registered = it says so
+    await userEvent.click(screen.getByRole('button', { name: /T1/ }));
+    const pick = await screen.findByRole('dialog', {
+      name: 'First choose which shop device this is',
+    });
+    expect(await within(pick).findByText(/no registered device yet/)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: /Open T1/ })).toBeNull();
   });
 
   it('opens with no signal from the last saved copy', async () => {

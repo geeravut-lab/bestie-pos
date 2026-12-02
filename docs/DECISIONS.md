@@ -215,6 +215,8 @@
 
 - 2026-12-02 — **Density** (owner report: on a laptop the bill list of the order screen was a few pixels tall, and "make every page smaller like Wongnai"). The whole app scales from one root font size (14 px; 15 px on phones) instead of page-by-page edits, so every screen became denser at once and stays consistent; tap targets 40 px (still above WCAG 2.5.8's 24 px), iOS fields kept at 16 px to avoid Safari's zoom. The order screen in landscape is a CSS grid whose bill column spans the full height; a bill line is one row with its controls behind a ▾ button (the controls stay in the page for keyboards and screen readers, CSS hides them). UX-DESIGN §10.
 
+- 2026-12-02 — **Every table answers a tap** (owner report from a phone). A bill still needs a device (its letter keeps bill numbers apart), but a phone that is not set up no longer shows dead tables: a tap offers the shop's active non-kitchen devices and binds this browser to the chosen one (local only, the same as *Use this tablet as this device*); the tapped table is kept in sessionStorage because the bound device then asks *Who's working?*, and the floor plan opens it after the PIN. Table text on the plan scales with the table through CSS container queries; a small table shows only its name and tag, the status word stays for screen readers.
+
 ## Proposed (confirm)
 - Live sync = Supabase Realtime "ping" topics + refetch, per docs/LIVE-SYNC-KNOWLEDGE.md (adapted from Next.js `router.refresh()` to React Query/refetch).
 - Vercel layout: ONE Vercel project rooted at `apps/pos` serves `bestie-pos.vercel.app` (login, role home, POS, SSO callback). `apps/admin` and `apps/guest` get their own Vercel projects/URLs later (or are folded in as routes) — see Open questions.

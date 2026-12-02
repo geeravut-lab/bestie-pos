@@ -1449,6 +1449,12 @@ const th = {
   // ── POS: floor plan, new order, order screen ──────────────────────────────
   posNeedsDevice: 'ตั้งค่าเครื่องนี้ก่อน เลือกเครื่องที่หน้า "เครื่องของร้าน" เพื่อให้เลขออเดอร์ไม่ซ้ำกันระหว่างเครื่อง',
   posGoDevices: 'ไปหน้าเครื่องของร้าน',
+  planPickTitle: 'เลือกก่อนว่าเครื่องนี้คือเครื่องไหนของร้าน',
+  planPickIntro:
+    'เครื่องนี้ยังไม่ได้ตั้งเป็นเครื่องของร้าน (ใช้แยกเลขบิลไม่ให้ซ้ำกันระหว่างเครื่อง) เลือกครั้งเดียว เครื่องจะจำไว้ ถ้าระบบถามว่าใครกำลังใช้งาน ให้แตะชื่อตัวเองและใส่ PIN แล้วโต๊ะ {table} จะเปิดต่อให้เอง',
+  planPickUse: 'ใช้เครื่องนี้เป็น "{name}"',
+  planPickNone: 'ร้านนี้ยังไม่มีเครื่องที่ลงทะเบียนไว้ ให้เจ้าของหรือผู้จัดการเพิ่มที่หน้าเครื่องของร้าน',
+  planPickFailed: 'โหลดรายชื่อเครื่องไม่ได้ (ต้องต่ออินเทอร์เน็ต) ลองใหม่ หรือไปที่หน้าเครื่องของร้าน',
   posNoShop: 'ยังไม่พบร้านของคุณ',
   tablesTitle: 'ผังโต๊ะ',
   tablesFree: 'ว่าง',
@@ -5372,6 +5378,14 @@ const en = {
   posNeedsDevice:
     'Set this tablet up first: choose its device on the "Shop devices" page so order numbers never clash between devices.',
   posGoDevices: 'Open Shop devices',
+  planPickTitle: 'First choose which shop device this is',
+  planPickIntro:
+    'This phone / tablet is not set up as one of the shop devices yet (it keeps bill numbers apart between devices). Choose once — it is remembered. If it asks who is working, tap your name and type your PIN; table {table} then opens by itself.',
+  planPickUse: 'Use this device as "{name}"',
+  planPickNone:
+    'This shop has no registered device yet. The owner or a manager adds one on the Shop devices page.',
+  planPickFailed:
+    'Could not load the devices (needs the internet). Try again, or open Shop devices.',
   posNoShop: "We couldn't find your shop yet.",
   tablesTitle: 'Floor plan',
   tablesFree: 'Free',

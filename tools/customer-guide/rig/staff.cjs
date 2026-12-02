@@ -10,7 +10,8 @@ const sign = (p) => {
     .update(h + '.' + pl)
     .digest('base64url')}`;
 };
-exports.staffPage = async ({ uid, email, device, viewport }) => {
+exports.staffPage = async ({ uid: uid0, email, device, viewport }) => {
+  const uid = (email && q(`select id from auth.users where email = '${email}'`)) || uid0;
   const o = await open(viewport ? { viewport } : {});
   const exp = 4102444800;
   const token = sign({
@@ -48,27 +49,38 @@ exports.staffPage = async ({ uid, email, device, viewport }) => {
   );
   return o;
 };
+// Devices and accounts are looked up by name in the local demo database (its ids change on every rebuild).
+const { execFileSync } = require('child_process');
+const q = (sql) =>
+  execFileSync(
+    'psql',
+    ['-h', '/tmp/devpg', '-p', '54998', '-U', 'postgres', '-d', 'demo', '-At', '-F|', '-c', sql],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
+exports.q = q;
+const dev = (shop, name) => {
+  const d = q(
+    `select d.id, d.org_id, d.store_id, d.name, d.code, d.role, coalesce(d.station, '') from devices d join stores s on s.id = d.store_id where s.name = '${shop}' and d.name = '${name}'`,
+  ).split('|');
+  return {
+    deviceId: d[0],
+    orgId: d[1],
+    storeId: d[2],
+    name: d[3],
+    code: d[4],
+    role: d[5],
+    reader: false,
+    station: d[6] || null,
+    posId: null,
+  };
+};
 exports.DEV = {
-  cafe: {
-    deviceId: 'f1f97682-5eea-4f83-897d-960a6d32a86e',
-    orgId: '9dbd7a0f-4cc2-4bb1-8a15-8b6703f369c0',
-    storeId: '940ae8f9-862f-4ae7-8df4-5558c294fd18',
-    name: 'Café counter',
-    code: 'A',
-    role: 'cashier',
-    reader: false,
-    station: null,
-    posId: null,
+  get cafe() {
+    return dev('Breeze Café', 'Café counter');
   },
-  kitchen: {
-    deviceId: '94c3df75-b5da-4265-9160-0c2acc5f3918',
-    orgId: '9dbd7a0f-4cc2-4bb1-8a15-8b6703f369c0',
-    storeId: 'f9bf298b-9ffa-4aa2-9d01-c003e9114604',
-    name: 'Counter 1',
-    code: 'A',
-    role: 'cashier',
-    reader: false,
-    station: null,
-    posId: null,
+  get kitchen() {
+    return dev('Island Kitchen', 'Counter 1');
   },
 };

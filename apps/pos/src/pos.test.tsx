@@ -56,12 +56,28 @@ const seed = async (over: Partial<OrderDoc> = {}, lines = 0): Promise<OrderDoc> 
 const ID = '11111111-1111-4111-8111-111111111111';
 
 describe('<FloorPlanPage>', () => {
-  it('shows the tables grouped by zone, free ones marked free', async () => {
+  it('shows the tables of a zone on the plan, each zone a tab, free ones marked free', async () => {
     bindTablet();
     mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
     await screen.findByRole('heading', { name: 'Terrace' });
-    expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy(); // the table without a zone
+    const zones = screen.getByRole('group', { name: 'Zones' });
+    expect(within(zones).getByRole('button', { name: 'General' })).toBeTruthy(); // the table without a zone
     expect(screen.getByRole('button', { name: /T1/ }).textContent).toContain('Free');
+    expect(screen.queryByRole('button', { name: /Bar 1/ })).toBeNull(); // another zone
+    await userEvent.click(within(zones).getByRole('button', { name: 'General' }));
+    expect(await screen.findByRole('button', { name: /Bar 1/ })).toBeTruthy();
+  });
+
+  it('the list view shows every zone as its own section (and is remembered on this device)', async () => {
+    bindTablet();
+    mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
+    await screen.findByRole('heading', { name: 'Terrace' });
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Show as' })).getByRole('button', { name: 'List' }),
+    );
+    expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Bar 1/ })).toBeTruthy();
+    expect(localStorage.getItem('bestie-floor-view')).toBe('list');
   });
 
   it('tapping a free table opens a numbered order on it — saved on the tablet first — and goes to it', async () => {
@@ -69,12 +85,17 @@ describe('<FloorPlanPage>', () => {
     const ctx = pageCtx(posClient(baseTables()));
     mountEn(<FloorPlanPage ctx={ctx} />);
     await userEvent.click(await screen.findByRole('button', { name: /T1/ }));
+    // how many guests, then straight into ordering
+    const sheet = await screen.findByRole('dialog', { name: 'Open T1 · 4 seats' });
+    await userEvent.click(within(sheet).getByRole('button', { name: '3' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Start ordering' }));
     await waitFor(() => expect(ctx.navigate).toHaveBeenCalledTimes(1));
     const [o] = await listOpenOrders(STORE);
     expect(o).toMatchObject({
       number: 'A001',
       tableId: 't1',
       channel: 'dine-in',
+      covers: 3,
       deviceId: 'dev-1',
       openedBy: 'staff-1',
     });
@@ -93,8 +114,80 @@ describe('<FloorPlanPage>', () => {
     await waitFor(() => expect(card.textContent).toContain('Open bill'));
     expect(card.textContent).toContain('฿'); // item count and total
     await userEvent.click(card);
+    const sheet = await screen.findByRole('dialog', { name: 'Table T1' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Order more' }));
     expect(ctx.navigate).toHaveBeenCalledWith(`/order/${ID}`);
     expect(await listOpenOrders(STORE)).toHaveLength(1);
+  });
+
+  it('the table sheet sends "Take payment" and the bill tools to the order screen', async () => {
+    bindTablet();
+    await seed({}, 1);
+    const ctx = pageCtx(posClient(baseTables()));
+    mountEn(<FloorPlanPage ctx={ctx} />);
+    await userEvent.click(await screen.findByRole('button', { name: /T1/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Table T1' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Take payment' }));
+    expect(ctx.navigate).toHaveBeenCalledWith(`/order/${ID}`);
+    expect(JSON.parse(sessionStorage.getItem('bestie-till-intent') ?? '{}')).toEqual({
+      orderId: ID,
+      tool: 'pay',
+    });
+  });
+
+  it('a table shows its state on the plan: waiting for food once something is ordered, bill printed after the check', async () => {
+    bindTablet();
+    const seeded = await seed({}, 1);
+    const o = sendNew(seeded, Date.now()).order; // sent to the kitchen, not served yet
+    await saveOrder(seeded, o);
+    mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
+    const card = await screen.findByRole('button', { name: /T1/ });
+    await waitFor(() => expect(card.getAttribute('data-status')).toBe('waiting'));
+    expect(card.textContent).toContain('Waiting for food');
+    cleanup();
+    await saveOrder(o, { ...o, billPrintedAt: new Date().toISOString() });
+    mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
+    const again = await screen.findByRole('button', { name: /T1/ });
+    await waitFor(() => expect(again.getAttribute('data-status')).toBe('bill'));
+    expect(again.textContent).toContain('Bill printed, waiting to pay');
+  });
+
+  it('a table placed by the owner is drawn where it was put; the owner can arrange and save the plan', async () => {
+    bindTablet();
+    const t = baseTables();
+    Object.assign(t.dining_tables[0] as Record<string, unknown>, {
+      pos_x: 500,
+      pos_y: 300,
+      width: 200,
+      height: 100,
+      shape: 'round',
+      rotation: 0,
+    });
+    const client = posClient(t);
+    const updates: unknown[] = [];
+    const from = client.from;
+    client.from = (table: string) => {
+      const q = from(table) as Record<string, unknown>;
+      if (table === 'dining_tables')
+        q.update = (v: unknown) => {
+          updates.push(v);
+          return q;
+        };
+      return q;
+    };
+    mountEn(<FloorPlanPage ctx={pageCtx(client, { permissions: ['menu.edit'] })} />);
+    const card = await screen.findByRole('button', { name: /T1/ });
+    const slot = card.parentElement as HTMLElement;
+    expect(slot.style.left).toBe('50%');
+    expect(card.getAttribute('data-shape')).toBe('round');
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange tables' }));
+    const t1 = screen.getByRole('button', { name: 'Selected T1' });
+    t1.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.click(screen.getByRole('button', { name: 'Rectangle' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save the plan' }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ pos_x: 510, pos_y: 300, shape: 'rect', width: 200 });
   });
 
   it('a table with several bills (after a split) says how many', async () => {
@@ -214,7 +307,7 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed();
     mount();
-    const box = await screen.findByLabelText('Scan a barcode');
+    const box = await screen.findByLabelText('Search the menu or scan a barcode');
     await userEvent.type(box, 'pad-0001{Enter}');
     await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(1));
     expect(await screen.findByText('Added: Pad Thai')).toBeTruthy();
@@ -228,7 +321,10 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed();
     mount();
-    await userEvent.type(await screen.findByLabelText('Scan a barcode'), 'EGG-0001{Enter}');
+    await userEvent.type(
+      await screen.findByLabelText('Search the menu or scan a barcode'),
+      'EGG-0001{Enter}',
+    );
     await waitFor(async () =>
       expect((await getOrder(ID))?.lines[0]).toMatchObject({
         unitPrice: 7000,
@@ -242,7 +338,7 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed();
     mount();
-    const box = await screen.findByLabelText('Scan a barcode');
+    const box = await screen.findByLabelText('Search the menu or scan a barcode');
     await userEvent.type(box, 'NOPE-9999{Enter}');
     expect(await screen.findByText('No item has this barcode.')).toBeTruthy();
     await userEvent.type(box, 'TOM-0001{Enter}');
@@ -258,9 +354,7 @@ describe('<OrderPage>', () => {
       4;
     mountEn(<OrderPage ctx={pageCtx(posClient(tables), { path: `/order/${ID}` })} orderId={ID} />);
     const padThai = await screen.findByRole('button', { name: /Pad Thai/ });
-    expect(padThai.querySelector('img.item-pic')?.getAttribute('src')).toBe(
-      '/api/menu-image?i=i1&v=4',
-    );
+    expect(padThai.querySelector('img')?.getAttribute('src')).toBe('/api/menu-image?i=i1&v=4');
     expect(
       (await screen.findByRole('button', { name: /Fried rice/ })).querySelector('img'),
     ).toBeNull();

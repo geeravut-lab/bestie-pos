@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { parseBillOptions, parseRoundingConfig, roundingFor } from '@bestie/core';
-import type { BillConfig, Channel, Lang, RoundingRule } from '@bestie/core';
+import type { BillConfig, Channel, Lang, RoundingRule, TableBox } from '@bestie/core';
 import { loadMenu, useRemote } from '@bestie/admin-ui';
 import type { Menu } from '@bestie/admin-ui';
 import { useLiveSync } from '@bestie/auth';
@@ -14,7 +14,15 @@ import {
 } from '@bestie/offline';
 import type { DeviceBinding } from '@bestie/offline';
 
-export type PosTable = { id: string; name: string; zone: string; seats: number; sort: number };
+export type PosTable = {
+  id: string;
+  name: string;
+  zone: string;
+  seats: number;
+  sort: number;
+  /** Where the table stands on the zone's floor plan; null = not placed yet (the plan places it on a free spot). */
+  box: TableBox | null;
+};
 export type PosConfig = {
   name: string;
   /** The legal entity that issues receipts (company name + tax id), and this shop's branch. */
@@ -36,14 +44,20 @@ type Row = Record<string, unknown>;
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 async function loadTables(client: PageContext['client'], storeId: string): Promise<PosTable[]> {
-  const r = await client
-    .from('dining_tables')
-    .select('id, name, zone, seats, sort, created_at')
-    .eq('store_id', storeId)
-    .eq('kind', 'table')
-    .eq('active', true)
-    .is('deleted_at', null)
-    .order('created_at');
+  const q = (cols: string) =>
+    client
+      .from('dining_tables')
+      .select(cols)
+      .eq('store_id', storeId)
+      .eq('kind', 'table')
+      .eq('active', true)
+      .is('deleted_at', null)
+      .order('created_at');
+  // the floor-plan columns arrived with migration 94; an older database still gives the tables (unplaced)
+  let r = await q(
+    'id, name, zone, seats, sort, pos_x, pos_y, width, height, shape, rotation, created_at',
+  );
+  if (r.error) r = await q('id, name, zone, seats, sort, created_at');
   if (r.error) throw new Error('tables');
   return ((r.data ?? []) as unknown as Row[])
     .map((t) => ({
@@ -52,8 +66,25 @@ async function loadTables(client: PageContext['client'], storeId: string): Promi
       zone: String(t.zone ?? ''),
       seats: num(t.seats, 2),
       sort: num(t.sort),
+      box: tableBox(t),
     }))
     .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+const SHAPES = ['rect', 'round', 'sofa', 'bar'] as const;
+function tableBox(t: Row): TableBox | null {
+  if (typeof t.pos_x !== 'number' || typeof t.pos_y !== 'number') return null;
+  const rot = num(t.rotation);
+  return {
+    x: t.pos_x,
+    y: t.pos_y,
+    w: num(t.width, 120),
+    h: num(t.height, 120),
+    shape: (SHAPES as readonly string[]).includes(String(t.shape))
+      ? (t.shape as TableBox['shape'])
+      : 'rect',
+    rotation: rot === 90 || rot === 180 || rot === 270 ? rot : 0,
+  };
 }
 
 async function loadConfig(client: PageContext['client'], storeId: string): Promise<PosConfig> {

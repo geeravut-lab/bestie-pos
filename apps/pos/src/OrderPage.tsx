@@ -17,6 +17,10 @@ import {
   setQuantity,
   parsePassScan,
   resolveScan,
+  buildSections,
+  markBillPrinted,
+  minutesSeated,
+  searchMenu,
   validateSelection,
   voidSentLine,
 } from '@bestie/core';
@@ -28,11 +32,29 @@ import type {
   OrderItemInput,
   RoundingRule,
   Satang,
+  TillCategory,
 } from '@bestie/core';
 import type { Item, Menu } from '@bestie/admin-ui';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
 import { AsyncButton } from '@bestie/ui';
+import {
+  BarButton,
+  ItemRows,
+  SearchResults,
+  TillDrawer,
+  TillIcon,
+  TillTile,
+  tileTone,
+  useScannerWedge,
+  useSwipeRemove,
+} from './Till';
+import type { TillTool } from './Till';
+import { buildCheckRows } from './printing/checkRows';
+import { browserDeps } from './printing/browser';
+import { printPicture } from './printing/print';
+import { printErrorKey } from './printing/PrintButton';
+import { billPrinterNow } from './printing/usePrinters';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { useOnline, useOpenOrders, useOpenShift, useOrder, useOutboxCounts } from '@bestie/offline';
@@ -69,6 +91,31 @@ import {
 import type { OnlinePay } from './onlinePay';
 import { usePosStore } from './posData';
 import { latestTicketLines, printTickets, ticketPrinters } from './printing/kitchenPrint';
+
+const OTHER = '__other';
+const VIEW_KEY = 'bestie-till-view';
+const INTENT_KEY = 'bestie-till-intent';
+/** What the floor plan asked this screen to open first (pay, the bill tools), read once. */
+function takeIntent(orderId: string): 'pay' | 'more' | null {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(INTENT_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { orderId?: string; tool?: string };
+    if (v.orderId !== orderId) return null;
+    globalThis.sessionStorage?.removeItem(INTENT_KEY);
+    return v.tool === 'pay' || v.tool === 'more' ? v.tool : null;
+  } catch {
+    return null;
+  }
+}
+/** The floor plan's table sheet: open this bill and go straight to paying / the bill tools. */
+export function setTillIntent(orderId: string, tool: 'pay' | 'more') {
+  try {
+    globalThis.sessionStorage?.setItem(INTENT_KEY, JSON.stringify({ orderId, tool }));
+  } catch {
+    /* storage blocked: the bill simply opens on the menu */
+  }
+}
 
 const channelText = (t: Dict, c: Channel): string =>
   (t as Record<string, string>)[`channel_${c.replace('-', '_')}`] ?? c;
@@ -113,6 +160,29 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
     text: string;
   } | null>(null);
   const [cat, setCat] = useState('');
+  // '' = every section; OTHER = the categories that have no section
+  const [section, setSection] = useState('');
+  const [tool, setTool] = useState<TillTool>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [checkNote, setCheckNote] = useState<{ kind: 'success' | 'error'; text: string } | null>(
+    null,
+  );
+  const [printingCheck, setPrintingCheck] = useState(false);
+  // tiles (restaurants, cafés) or a list (retail: most items have a barcode); remembered per device once chosen
+  const [viewChoice, setViewChoice] = useState<'tiles' | 'list' | null>(() => {
+    try {
+      const v = globalThis.localStorage?.getItem(VIEW_KEY);
+      return v === 'tiles' || v === 'list' ? v : null;
+    } catch {
+      return null;
+    }
+  });
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const i = setInterval(() => setNowMs(Date.now()), 60_000); // minutes seated + category schedules
+    return () => clearInterval(i);
+  }, []);
+
   const [scan, setScan] = useState('');
   const [scanNote, setScanNote] = useState<{ kind: 'info' | 'success'; text: string } | null>(null);
   const scanBox = useRef<HTMLInputElement>(null);
@@ -155,6 +225,16 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   const { binding } = usePosStore(ctx);
   const shift = useOpenShift(binding?.deviceId ?? null);
   const [error, setError] = useState<ErrorKey | null>(null);
+  // the floor plan may ask to open straight on paying / the bill tools (read once per bill)
+  const [intentFor, setIntentFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!order || intentFor === order.id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads a one-time hand-over from the floor plan (sessionStorage)
+    setIntentFor(order.id);
+    const it = takeIntent(order.id);
+    if (it === 'more') setTool('more');
+    else if (it === 'pay') setPaying(true);
+  }, [order, intentFor]);
 
   if (order === undefined || (order && (openOrders === undefined || remote.status === 'loading')))
     return <Loading />;
@@ -282,8 +362,24 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       return;
     }
     const r = resolveScan(menu, code);
-    if (r.kind === 'not_found') setScanNote({ kind: 'info', text: t.scanNotFound });
-    else if (r.kind === 'sold_out') setScanNote({ kind: 'info', text: t.scanSoldOut });
+    if (r.kind === 'not_found') {
+      // not a code: the search box also takes a name; one match is added, several are listed to tap
+      const found = searchMenu(
+        menu.items.filter((i) => cats.some((c) => c.id === i.category_id) && i.available),
+        code,
+      );
+      if (found.length === 1 && found[0]) {
+        setScan(code);
+        await addItem(found[0]);
+        setScanNote({
+          kind: 'success',
+          text: fmt(t.scanAdded, { name: localizedName(found[0].name, lang) }),
+        });
+      } else if (found.length > 1) {
+        setScan(code);
+        setScanNote({ kind: 'info', text: t.tillSearchPick });
+      } else setScanNote({ kind: 'info', text: t.scanNotFound });
+    } else if (r.kind === 'sold_out') setScanNote({ kind: 'info', text: t.scanSoldOut });
     else if (r.kind === 'ambiguous') setScanNote({ kind: 'info', text: t.scanAmbiguous });
     else {
       const item = menu.items.find((i) => i.id === r.itemId);
@@ -316,311 +412,574 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   };
 
   const cats = menu.cats.filter((c) => c.active);
-  const shown = menu.items.filter(
-    (i) => cats.some((c) => c.id === i.category_id) && (cat === '' || i.category_id === cat),
+  /** Print the bill (check) for the guests and mark the table "waiting to pay" on the floor plan. */
+  const printCheck = async () => {
+    setCheckNote(null);
+    setPrintingCheck(true);
+    try {
+      const p = await billPrinterNow(ctx.client, order.storeId);
+      const now = await printCheckOn(p, {
+        order,
+        bill,
+        sellerName: config.sellerName,
+        tableName: tableName ?? null,
+        lang: config.defaultLang,
+      });
+      await apply((o) => markBillPrinted(o, now));
+      setCheckNote({
+        kind: 'success',
+        text: p.kind === 'pdf' ? t.tillCheckPdf : t.tillCheckPrinted,
+      });
+    } catch (e) {
+      setCheckNote({ kind: 'error', text: errorText(printErrorKey(e), t) });
+    } finally {
+      setPrintingCheck(false);
+    }
+  };
+
+  const visibleCats: TillCategory[] = cats.map((c) => ({
+    id: c.id,
+    name: c.name,
+    section: c.section ?? null,
+    schedule: c.schedule ?? null,
+  }));
+  const sections = buildSections(visibleCats, nowMs);
+  const twoLevel = sections.length > 1 || (sections[0]?.label ?? null) !== null;
+  const activeSection = sections.find((x) => (x.key || OTHER) === section) ?? null;
+  const catIdsShown = new Set(
+    activeSection ? activeSection.categoryIds : sections.flatMap((x) => x.categoryIds),
+  );
+  const catRow = cats.filter((c) => catIdsShown.has(c.id));
+  const tiles = menu.items.filter(
+    (i) => catIdsShown.has(i.category_id) && (cat === '' || i.category_id === cat),
+  );
+  const inBill = new Map<string, number>();
+  for (const l of liveLines(order))
+    if (l.itemId) inBill.set(l.itemId, (inBill.get(l.itemId) ?? 0) + l.quantity);
+  const unsent = order.lines.filter((l) => l.status === 'new').reduce((a, l) => a + l.quantity, 0);
+  const catPic = (catId: string) => {
+    const it = menu.items.find((i) => i.category_id === catId && i.image_v);
+    return it ? menuImageUrl(it.id, it.image_v) : null;
+  };
+  const optionsOf = (i: Item) =>
+    i.modifier_group_ids.some((id) => menu.opts.some((o) => o.group_id === id && o.active));
+  const seated = minutesSeated([order], nowMs);
+  const where = tableName
+    ? fmt(t.orderAtTable, { name: tableName })
+    : channelText(t, order.channel);
+  const close = () => setTool(null);
+  const withCode = menu.items.filter((i) => i.barcode).length;
+  const listView = viewChoice
+    ? viewChoice === 'list'
+    : // a shop that sells mostly scanned products (retail): 10+ items, 4 out of 5 with a barcode
+      menu.items.length >= 10 && withCode * 5 >= menu.items.length * 4;
+  const chooseView = (v: 'tiles' | 'list') => {
+    setViewChoice(v);
+    try {
+      globalThis.localStorage?.setItem(VIEW_KEY, v);
+    } catch {
+      /* storage blocked: the choice lasts for this visit */
+    }
+  };
+  const catName = (id: string) => {
+    const c = cats.find((x) => x.id === id);
+    return c ? localizedName(c.name, lang) : '';
+  };
+  const backTo = order.tableId ? '/tables' : '/orders';
+
+  const newLines = order.lines.filter((l) => l.status === 'new');
+  const sentLines = order.lines.filter((l) => l.status !== 'new' && l.status !== 'void');
+  const lineRow = (l: LineDoc) => (
+    <LineRow
+      key={l.id}
+      line={l}
+      locale={locale}
+      canEdit={canEdit}
+      canVoid={canVoid}
+      mgrVoid={open && !canVoid && canEdit ? { ctx, orderId: order.id, online: netUp } : null}
+      apply={apply}
+      seatsOn={canEdit}
+      translate={{ ctx, storeId: order.storeId }}
+    />
   );
 
   return (
-    <Page title={fmt(t.orderTitle, { number: order.number })}>
-      <p className="muted">
-        {tableName ? fmt(t.orderAtTable, { name: tableName }) : channelText(t, order.channel)}
-        {pending > 0 ? ` · ${t.orderWaitingSync}` : ''}
-      </p>
+    <div className="till" data-panel={panelOpen ? 'open' : 'closed'}>
       <DisplayFeed msg={displayMsg} />
-      <OrderCustomer ctx={ctx} orderId={order.id} open={open} online={netUp} />
-      {open && canEdit && (ctx.isOwner || ctx.permissions.includes('order.create')) ? (
-        <OrderDiscount ctx={ctx} orderId={order.id} storeId={order.storeId} online={netUp} />
-      ) : null}
-      <div className="actions no-print">
-        <button type="button" className="btn btn-secondary" onClick={() => openDisplay()}>
-          {t.cdOpen}
-        </button>
-      </div>
-      {open && canEdit && (ctx.isModuleOn?.('stamps') ?? false) ? (
-        <OrderStamps ctx={ctx} orderId={order.id} storeId={order.storeId} online={netUp} />
-      ) : null}
-      {canEdit && extras ? (
-        <OrderPromo order={order} menu={menu} extras={extras} apply={apply} onAdd={addItem} />
-      ) : null}
-      {order.channel === 'delivery' &&
-      (ctx.isModuleOn?.('delivery') ?? false) &&
-      deliveryBill.data ? (
-        <OrderDelivery
-          key={`${deliveryBill.data.info.platformId}|${deliveryBill.data.info.ref}`}
-          ctx={ctx}
-          orderId={order.id}
-          bill={deliveryBill.data}
-          reload={deliveryBill.reload}
-          online={netUp}
+      {canEdit ? <ScannerWedge onCode={(c) => void doScan(c)} /> : null}
+      <header className="till-bar">
+        <BarButton
+          icon="back"
+          label={order.tableId ? t.tillBackTables : t.tillBackOrders}
+          onClick={() => ctx.navigate(backTo)}
         />
-      ) : null}
-      {siblings.length > 0 ? (
-        <div className="chips" role="group" aria-label={t.splitSiblings}>
-          {siblings.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              className="chip"
-              onClick={() => ctx.navigate(`/order/${o.id}`)}
-            >
-              {o.number}
-            </button>
-          ))}
+        <h1 className="till-chip">
+          <span className="till-chip-main">{where}</span>
+          <span className="till-chip-sub">
+            {order.number}
+            {order.covers ? ` · ${fmt(t.tillGuests, { n: order.covers })}` : ''}
+            {seated !== null && open ? ` · ${fmt(t.tillMinutes, { n: seated })}` : ''}
+            {pending > 0 ? ` · ${t.orderWaitingSync}` : ''}
+          </span>
+        </h1>
+        <div className="till-icons">
+          <BarButton icon="search" label={t.tillSearch} onClick={() => setTool('search')} />
+          <BarButton icon="person" label={t.tillCustomer} onClick={() => setTool('customer')} />
+          {canEdit ? (
+            <BarButton icon="tag" label={t.tillDiscount} onClick={() => setTool('discount')} />
+          ) : null}
+          {open ? (
+            <BarButton
+              icon="print"
+              label={t.tillPrintCheck}
+              disabled={liveLines(order).length === 0 || printingCheck}
+              onClick={() => void printCheck()}
+            />
+          ) : null}
+          <BarButton icon="more" label={t.tillMore} onClick={() => setTool('more')} />
+        </div>
+      </header>
+
+      {stale || !open || !canEdit || error || checkNote ? (
+        <div className="till-notes">
+          {stale ? <Notice kind="info">{t.orderStale}</Notice> : null}
+          {!open ? (
+            <Notice kind="info">{t.orderClosed}</Notice>
+          ) : !canEdit ? (
+            <Notice kind="info">{t.orderReadOnly}</Notice>
+          ) : null}
+          {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+          {checkNote ? <Notice kind={checkNote.kind}>{checkNote.text}</Notice> : null}
         </div>
       ) : null}
-      {stale ? <Notice kind="info">{t.orderStale}</Notice> : null}
-      {!open ? (
-        <Notice kind="info">{t.orderClosed}</Notice>
-      ) : !canEdit ? (
-        <Notice kind="info">{t.orderReadOnly}</Notice>
-      ) : null}
-      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
 
-      <div className="order-screen">
-        <section className="card admin-card" aria-label={t.orderItems}>
-          {canEdit ? (
-            <form className="form-row" onSubmit={(e) => e.preventDefault()}>
-              <label className="label" htmlFor="order-scan">
-                {t.scanLabel}
-              </label>
-              <input
-                id="order-scan"
-                ref={scanBox}
-                className="field tabular"
-                autoComplete="off"
-                maxLength={60}
-                value={scan}
-                onChange={(e) => setScan(e.target.value)}
-              />
-              <AsyncButton
-                type="submit"
-                variant="secondary"
-                disabled={scan.trim() === ''}
-                onClick={() => doScan()}
-              >
-                {t.scanAdd}
-              </AsyncButton>
-              {scanNote ? <Notice kind={scanNote.kind}>{scanNote.text}</Notice> : null}
-              <CameraScan onCode={(c) => doScan(c)} />
-            </form>
+      <div className="till-tabsrow">
+        <div
+          className="till-tabs"
+          role="group"
+          aria-label={twoLevel ? t.tillSections : t.tillCategories}
+        >
+          <button
+            type="button"
+            className="till-tab"
+            aria-pressed={twoLevel ? section === '' : cat === ''}
+            onClick={() => {
+              setSection('');
+              setCat('');
+            }}
+          >
+            {t.menuAll}
+          </button>
+          {twoLevel
+            ? sections.map((x) => (
+                <button
+                  key={x.key || '-'}
+                  type="button"
+                  className="till-tab"
+                  aria-pressed={section === (x.key || OTHER)}
+                  onClick={() => {
+                    setSection(x.key || OTHER);
+                    setCat('');
+                  }}
+                >
+                  {x.label ? localizedName(x.label, lang) : t.tillOther}
+                </button>
+              ))
+            : catRow.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="till-tab"
+                  aria-pressed={cat === c.id}
+                  onClick={() => setCat(c.id)}
+                >
+                  {localizedName(c.name, lang)}
+                </button>
+              ))}
+        </div>
+        <button
+          type="button"
+          className="till-count"
+          aria-expanded={panelOpen}
+          aria-label={fmt(t.tillCountOpen, { n: lineCount })}
+          onClick={() => setPanelOpen((v) => !v)}
+        >
+          <span className="till-count-label">{t.tillCount}</span>
+          <span className="till-count-n tabular">{lineCount}</span>
+          {unsent > 0 ? (
+            <span className="till-count-sub">{fmt(t.tillUnsent, { n: unsent })}</span>
           ) : null}
-          <div className="chips" role="group" aria-label={t.orderItems}>
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={cat === ''}
-              onClick={() => setCat('')}
-            >
-              {t.menuAll}
-            </button>
-            {cats.map((c) => (
+        </button>
+      </div>
+      {twoLevel ? (
+        <div className="till-cats" role="group" aria-label={t.tillCategories}>
+          {catRow.map((c) => {
+            const pic = catPic(c.id);
+            return (
               <button
                 key={c.id}
                 type="button"
-                className="chip"
+                className="till-cat"
                 aria-pressed={cat === c.id}
-                onClick={() => setCat(c.id)}
+                onClick={() => setCat(cat === c.id ? '' : c.id)}
               >
-                {localizedName(c.name, lang)}
-              </button>
-            ))}
-          </div>
-          <div className="item-grid">
-            {shown.map((i) => (
-              <button
-                key={i.id}
-                type="button"
-                className="item-card"
-                disabled={!canEdit || !i.available}
-                onClick={() => void addItem(i)}
-              >
-                {menuImageUrl(i.id, i.image_v) ? (
-                  <img
-                    className="item-pic"
-                    src={menuImageUrl(i.id, i.image_v)!}
-                    alt=""
-                    loading="lazy"
-                  />
-                ) : null}
-                <strong>{localizedName(i.name, lang)}</strong>
-                <span className="tabular">
-                  {formatTHB(i.prices[order.channel] ?? i.prices.base, locale)}
+                <span className="till-cat-pic" data-tone={pic ? undefined : tileTone(c.id)}>
+                  {pic ? <img src={pic} alt="" loading="lazy" /> : null}
                 </span>
-                {!i.available ? (
-                  <span className="badge badge-warn">{t.orderSoldOutHint}</span>
-                ) : null}
+                <span className="till-cat-name">{localizedName(c.name, lang)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="till-main">
+        {listView ? (
+          <section className="till-list" aria-label={t.orderItems}>
+            <ItemRows
+              items={tiles}
+              channel={order.channel}
+              catName={catName}
+              canEdit={canEdit}
+              inBill={(id) => inBill.get(id) ?? 0}
+              onAdd={(i) => void addItem(i)}
+            />
+          </section>
+        ) : (
+          <section className="till-grid" aria-label={t.orderItems}>
+            {tiles.map((i) => (
+              <TillTile
+                key={i.id}
+                item={i}
+                channel={order.channel}
+                inBill={inBill.get(i.id) ?? 0}
+                hasOptions={optionsOf(i)}
+                disabled={!canEdit || !i.available}
+                onAdd={() => void addItem(i)}
+              />
+            ))}
+          </section>
+        )}
+
+        <aside className="till-panel" aria-label={t.orderLines}>
+          <div className="till-panel-head">
+            <h2>{fmt(t.tillLinesTitle, { name: tableName ?? order.number })}</h2>
+            <button
+              type="button"
+              className="till-iconbtn till-iconbtn-light till-panel-close"
+              aria-label={`${t.tillClose} ${t.orderLines}`}
+              onClick={() => setPanelOpen(false)}
+            >
+              <TillIcon name="close" />
+            </button>
+          </div>
+          <div className="till-panel-body">
+            {canEdit && extras ? (
+              <OrderPromo order={order} menu={menu} extras={extras} apply={apply} onAdd={addItem} />
+            ) : null}
+            {order.lines.every((l) => l.status === 'void') ? (
+              <p className="muted">{t.orderEmpty}</p>
+            ) : null}
+            {newLines.length > 0 ? (
+              <>
+                <h3 className="till-group">{t.tillGroupNew}</h3>
+                {canEdit ? <p className="till-swipe-hint">{t.tillSwipeHint}</p> : null}
+                <ul className="till-lines">{newLines.map(lineRow)}</ul>
+              </>
+            ) : null}
+            {sentLines.length > 0 ? (
+              <>
+                <h3 className="till-group">{t.tillGroupSent}</h3>
+                <ul className="till-lines">{sentLines.map(lineRow)}</ul>
+              </>
+            ) : null}
+            {ticketNote ? <Notice kind={ticketNote.kind}>{ticketNote.text}</Notice> : null}
+          </div>
+          <div className="till-panel-foot">
+            <dl className="preview-list tabular">
+              <div>
+                <dt>{t.previewSubtotal}</dt>
+                <dd>{formatTHB(bill.discountedSubtotal + bill.pointsDiscount, locale)}</dd>
+              </div>
+              {bill.pointsDiscount > 0 ? (
+                <div>
+                  <dt>{t.previewPoints}</dt>
+                  <dd>−{formatTHB(bill.pointsDiscount, locale)}</dd>
+                </div>
+              ) : null}
+              {bill.serviceCharge > 0 ? (
+                <div>
+                  <dt>{t.previewService}</dt>
+                  <dd>{formatTHB(bill.serviceCharge, locale)}</dd>
+                </div>
+              ) : null}
+              {bill.vat > 0 ? (
+                <div>
+                  <dt>{t.previewVat}</dt>
+                  <dd>{formatTHB(bill.vat, locale)}</dd>
+                </div>
+              ) : null}
+              <div className="till-total">
+                <dt>
+                  <strong>{t.previewTotal}</strong>
+                </dt>
+                <dd>
+                  <strong>{formatTHB(bill.total, locale)}</strong>
+                </dd>
+              </div>
+            </dl>
+            <div className="till-actions">
+              {canEdit ? (
+                <AsyncButton
+                  variant={hasUnsent(order) ? 'primary' : 'secondary'}
+                  disabled={!hasUnsent(order)}
+                  onClick={sendToKitchen}
+                >
+                  {hasUnsent(order) ? t.orderSend : t.orderSendNothing}
+                </AsyncButton>
+              ) : null}
+              {!open && order.receipt ? (
+                <AsyncButton onClick={() => ctx.navigate(`/receipt/${order.id}`)}>
+                  {t.payViewReceipt}
+                </AsyncButton>
+              ) : null}
+              {canPay ? (
+                <AsyncButton
+                  className="btn-accent"
+                  disabled={liveLines(order).length === 0 || bill.total === 0}
+                  onClick={() => setPaying(true)}
+                >
+                  {t.payButton}
+                </AsyncButton>
+              ) : null}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {canEdit ? (
+        <div className="till-quickbar">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-expanded={panelOpen}
+            onClick={() => setPanelOpen(true)}
+          >
+            {fmt(t.tillQuickBill, { n: lineCount })}
+          </button>
+          <AsyncButton disabled={!hasUnsent(order)} onClick={sendToKitchen}>
+            {fmt(t.tillQuickSend, { n: unsent })}
+          </AsyncButton>
+        </div>
+      ) : null}
+
+      <TillDrawer open={tool === 'search'} title={t.tillSearch} onClose={close} wide>
+        <form className="form-row" onSubmit={(e) => e.preventDefault()}>
+          <label className="label" htmlFor="order-scan">
+            {t.tillSearchLabel}
+          </label>
+          <input
+            id="order-scan"
+            ref={scanBox}
+            className="field till-search-field"
+            type="search"
+            autoComplete="off"
+            enterKeyHint="search"
+            maxLength={60}
+            value={scan}
+            onChange={(e) => {
+              setScan(e.target.value);
+              setScanNote(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && scan.trim() !== '') {
+                e.preventDefault();
+                void doScan();
+              }
+            }}
+          />
+          {scanNote ? <Notice kind={scanNote.kind}>{scanNote.text}</Notice> : null}
+          {canEdit ? <CameraScan onCode={(c) => doScan(c)} /> : null}
+        </form>
+        <SearchResults
+          items={menu.items.filter((i) => cats.some((c) => c.id === i.category_id))}
+          query={scan}
+          channel={order.channel}
+          catName={catName}
+          canEdit={canEdit}
+          onAdd={(i) => {
+            void addItem(i);
+            setScanNote({
+              kind: 'success',
+              text: fmt(t.scanAdded, { name: localizedName(i.name, lang) }),
+            });
+          }}
+        />
+      </TillDrawer>
+
+      <TillDrawer open={tool === 'customer'} title={t.tillCustomer} onClose={close}>
+        <OrderCustomer ctx={ctx} orderId={order.id} open={open} online={netUp} />
+        {open && canEdit && (ctx.isModuleOn?.('stamps') ?? false) ? (
+          <OrderStamps ctx={ctx} orderId={order.id} storeId={order.storeId} online={netUp} />
+        ) : null}
+      </TillDrawer>
+
+      {open && canEdit ? (
+        <TillDrawer open={tool === 'discount'} title={t.tillDiscount} onClose={close}>
+          <OrderDiscount ctx={ctx} orderId={order.id} storeId={order.storeId} online={netUp} />
+        </TillDrawer>
+      ) : null}
+
+      <TillDrawer open={tool === 'more'} title={t.tillMore} onClose={close}>
+        <div className="chips" role="group" aria-label={t.tillView}>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={!listView}
+            onClick={() => chooseView('tiles')}
+          >
+            {t.tillViewTiles}
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={listView}
+            onClick={() => chooseView('list')}
+          >
+            {t.tillViewList}
+          </button>
+        </div>
+        {siblings.length > 0 ? (
+          <div className="chips" role="group" aria-label={t.splitSiblings}>
+            {siblings.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className="chip"
+                onClick={() => ctx.navigate(`/order/${o.id}`)}
+              >
+                {o.number}
               </button>
             ))}
           </div>
-        </section>
-
-        <section className="card admin-card order-panel" aria-label={t.orderLines}>
-          <h2>{t.orderLines}</h2>
-          {order.lines.every((l) => l.status === 'void') ? (
-            <p className="muted">{t.orderEmpty}</p>
-          ) : null}
-          <ul className="member-list">
-            {order.lines
-              .filter((l) => l.status !== 'void')
-              .map((l) => (
-                <LineRow
-                  key={l.id}
-                  line={l}
-                  locale={locale}
-                  canEdit={canEdit}
-                  canVoid={canVoid}
-                  mgrVoid={
-                    open && !canVoid && canEdit ? { ctx, orderId: order.id, online: netUp } : null
-                  }
-                  apply={apply}
-                  seatsOn={canEdit}
-                  translate={{ ctx, storeId: order.storeId }}
-                />
-              ))}
-          </ul>
-          <dl className="preview-list tabular">
-            <div>
-              <dt>{t.previewSubtotal}</dt>
-              <dd>{formatTHB(bill.discountedSubtotal + bill.pointsDiscount, locale)}</dd>
-            </div>
-            {bill.pointsDiscount > 0 ? (
-              <div>
-                <dt>{t.previewPoints}</dt>
-                <dd>−{formatTHB(bill.pointsDiscount, locale)}</dd>
-              </div>
-            ) : null}
-            {bill.serviceCharge > 0 ? (
-              <div>
-                <dt>{t.previewService}</dt>
-                <dd>{formatTHB(bill.serviceCharge, locale)}</dd>
-              </div>
-            ) : null}
-            {bill.vat > 0 ? (
-              <div>
-                <dt>{t.previewVat}</dt>
-                <dd>{formatTHB(bill.vat, locale)}</dd>
-              </div>
-            ) : null}
-            <div>
-              <dt>
-                <strong>{t.previewTotal}</strong>
-              </dt>
-              <dd>
-                <strong>{formatTHB(bill.total, locale)}</strong>
-              </dd>
-            </div>
-          </dl>
-          {!open && order.receipt ? (
-            <AsyncButton onClick={() => ctx.navigate(`/receipt/${order.id}`)}>
-              {t.payViewReceipt}
-            </AsyncButton>
-          ) : null}
-          {canPay ? (
+        ) : null}
+        {order.channel === 'delivery' &&
+        (ctx.isModuleOn?.('delivery') ?? false) &&
+        deliveryBill.data ? (
+          <OrderDelivery
+            key={`${deliveryBill.data.info.platformId}|${deliveryBill.data.info.ref}`}
+            ctx={ctx}
+            orderId={order.id}
+            bill={deliveryBill.data}
+            reload={deliveryBill.reload}
+            online={netUp}
+          />
+        ) : null}
+        <div className="actions no-print">
+          <button type="button" className="btn btn-secondary" onClick={() => openDisplay()}>
+            {t.cdOpen}
+          </button>
+          {open ? (
             <AsyncButton
-              disabled={liveLines(order).length === 0 || bill.total === 0}
-              onClick={() => setPaying(true)}
+              variant="secondary"
+              disabled={liveLines(order).length === 0}
+              onClick={printCheck}
             >
-              {t.payButton}
+              {t.tillPrintCheck}
             </AsyncButton>
           ) : null}
-          {canEdit ? (
-            <>
-              <AsyncButton variant="secondary" disabled={!hasUnsent(order)} onClick={sendToKitchen}>
-                {hasUnsent(order) ? t.orderSend : t.orderSendNothing}
+        </div>
+        {canEdit ? (
+          <>
+            {latestTicketLines(order).length > 0 ? (
+              <AsyncButton variant="secondary" onClick={() => printLatest(false)}>
+                {t.ticketReprint}
               </AsyncButton>
-              {latestTicketLines(order).length > 0 ? (
-                <AsyncButton variant="secondary" onClick={() => printLatest(false)}>
-                  {t.ticketReprint}
-                </AsyncButton>
-              ) : null}
-              {ticketNote ? <Notice kind={ticketNote.kind}>{ticketNote.text}</Notice> : null}
-              {lineCount >= 2 ? (
-                <AsyncButton variant="secondary" onClick={() => setSplitting(true)}>
-                  {t.splitButton}
-                </AsyncButton>
-              ) : null}
-              {mergeCandidates.length > 0 && lineCount >= 1 ? (
+            ) : null}
+            {lineCount >= 2 ? (
+              <AsyncButton variant="secondary" onClick={() => setSplitting(true)}>
+                {t.splitButton}
+              </AsyncButton>
+            ) : null}
+            {mergeCandidates.length > 0 && lineCount >= 1 ? (
+              <div className="form-row">
+                <label className="label" htmlFor="order-merge">
+                  {t.mergeTitle}
+                </label>
+                <select
+                  id="order-merge"
+                  className="field"
+                  value={mergeInto}
+                  onChange={(e) => setMergeInto(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {mergeCandidates.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.number}
+                      {o.tableId ? ` · ${tables.find((x) => x.id === o.tableId)?.name ?? ''}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {mergeInto ? <p className="muted">{t.mergeNote}</p> : null}
+                {mergeInto ? (
+                  <AsyncButton
+                    variant="danger"
+                    onClick={async () => {
+                      const err = await mergeBills({ sourceId: order.id, targetId: mergeInto });
+                      if (err) return setError(err);
+                      ctx.navigate(`/order/${mergeInto}`);
+                    }}
+                  >
+                    {t.mergeConfirm}
+                  </AsyncButton>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="filters">
+              {order.channel === 'dine-in' ? (
                 <div className="form-row">
-                  <label className="label" htmlFor="order-merge">
-                    {t.mergeTitle}
+                  <label className="label" htmlFor="order-move">
+                    {t.orderMoveTable}
                   </label>
                   <select
-                    id="order-merge"
+                    id="order-move"
                     className="field"
-                    value={mergeInto}
-                    onChange={(e) => setMergeInto(e.target.value)}
+                    value=""
+                    onChange={(e) => {
+                      const id = e.target.value; // read NOW: the controlled select resets before the change is applied
+                      if (id) void apply((o) => moveToTable(o, id));
+                    }}
                   >
-                    <option value="">—</option>
-                    {mergeCandidates.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.number}
-                        {o.tableId
-                          ? ` · ${tables.find((x) => x.id === o.tableId)?.name ?? ''}`
-                          : ''}
+                    <option value="">{tableName ?? '—'}</option>
+                    {freeTables.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
                       </option>
                     ))}
                   </select>
-                  {mergeInto ? <p className="muted">{t.mergeNote}</p> : null}
-                  {mergeInto ? (
-                    <AsyncButton
-                      variant="danger"
-                      onClick={async () => {
-                        const err = await mergeBills({ sourceId: order.id, targetId: mergeInto });
-                        if (err) return setError(err);
-                        ctx.navigate(`/order/${mergeInto}`);
-                      }}
-                    >
-                      {t.mergeConfirm}
-                    </AsyncButton>
-                  ) : null}
                 </div>
               ) : null}
-              <div className="filters">
-                {order.channel === 'dine-in' ? (
-                  <div className="form-row">
-                    <label className="label" htmlFor="order-move">
-                      {t.orderMoveTable}
-                    </label>
-                    <select
-                      id="order-move"
-                      className="field"
-                      value=""
-                      onChange={(e) => {
-                        const id = e.target.value; // read NOW: the controlled select resets before the change is applied
-                        if (id) void apply((o) => moveToTable(o, id));
-                      }}
-                    >
-                      <option value="">{tableName ?? '—'}</option>
-                      {freeTables.map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-                <div className="form-row">
-                  <label className="label" htmlFor="order-covers">
-                    {t.orderCovers}
-                  </label>
-                  <input
-                    id="order-covers"
-                    className="field tabular"
-                    inputMode="numeric"
-                    defaultValue={order.covers ?? ''}
-                    key={order.covers ?? 'none'}
-                    onBlur={(e) => {
-                      const n = Number(e.target.value);
-                      if (e.target.value !== '' && Number.isFinite(n) && n !== order.covers)
-                        void apply((o) => setCovers(o, n));
-                    }}
-                  />
-                </div>
+              <div className="form-row">
+                <label className="label" htmlFor="order-covers">
+                  {t.orderCovers}
+                </label>
+                <input
+                  id="order-covers"
+                  className="field tabular"
+                  inputMode="numeric"
+                  defaultValue={order.covers ?? ''}
+                  key={order.covers ?? 'none'}
+                  onBlur={(e) => {
+                    const n = Number(e.target.value);
+                    if (e.target.value !== '' && Number.isFinite(n) && n !== order.covers)
+                      void apply((o) => setCovers(o, n));
+                  }}
+                />
               </div>
-            </>
-          ) : null}
-        </section>
-      </div>
+            </div>
+          </>
+        ) : null}
+      </TillDrawer>
 
       {splitting && binding ? (
         <SplitSheet
@@ -780,8 +1139,24 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
           }}
         />
       ) : null}
-    </Page>
+    </div>
   );
+}
+
+/** A handheld scanner works on the till without opening the search first. */
+function ScannerWedge({ onCode }: { onCode: (code: string) => void }) {
+  useScannerWedge(onCode, true);
+  return null;
+}
+
+/** Draw and print the check; returns the time it was printed (the floor plan's "waiting to pay" starts then). */
+async function printCheckOn(
+  printer: Parameters<typeof printPicture>[0],
+  p: Omit<Parameters<typeof buildCheckRows>[0], 'now'>,
+): Promise<number> {
+  const now = Date.now();
+  await printPicture(printer, `bill-${p.order.number}`, browserDeps(buildCheckRows({ ...p, now })));
+  return now;
 }
 
 function LineRow({
@@ -809,6 +1184,10 @@ function LineRow({
   const isNew = line.status === 'new';
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState('');
+  const swipe = useSwipeRemove(
+    () => void apply((o) => removeNewLine(o, line.id)),
+    isNew && canEdit,
+  );
   const tag =
     line.status === 'new'
       ? t.orderNewTag
@@ -818,10 +1197,17 @@ function LineRow({
           ? t.orderReadyTag
           : t.orderServedTag;
   return (
-    <li className="member-row line-row">
+    <li
+      className="till-line"
+      data-status={line.status}
+      style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
+      {...swipe.handlers}
+    >
       <div className="member-head">
         <strong>{name}</strong>
-        <span className="badge">{tag}</span>
+        <span className="till-line-tag" data-status={line.status}>
+          {tag}
+        </span>
         <span className="tabular line-total">
           {formatTHB(line.unitPrice * line.quantity, locale)}
         </span>
@@ -843,7 +1229,7 @@ function LineRow({
             <option value="">{t.orderSeatNone}</option>
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
               <option key={n} value={n}>
-                {n}
+                {fmt(t.tillSeatN, { n })}
               </option>
             ))}
           </select>

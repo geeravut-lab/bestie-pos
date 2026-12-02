@@ -48,6 +48,10 @@ const STEP_FILES = {
   growth: () => ['00_helpers.sql', '20_sim_helpers.sql', ...files('7')],
   // more people and real transactions at the newest shops, and the data every module needs to be clicked through (needs setup, phase4, extras and growth; safe to run again)
   full: () => ['00_helpers.sql', '20_sim_helpers.sql', ...files('8')],
+  // the till redesign: menu sections + Island Kitchen's floor plan (needs migration 94 and setup); safe to run again
+  till: () => ['00_helpers.sql', 't1_till_layout.sql'],
+  // real photos (tools/demo-data/photos, fetch-photos.mjs) saved over the placeholder pictures; safe to run again
+  photos: () => ['00_helpers.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 
@@ -73,24 +77,25 @@ async function exec(sql, name) {
   return text.length > 400 ? `${text.slice(0, 400)}…` : text;
 }
 
-// the demo menu pictures (tools/demo-data/images, drawn by make-images.mjs), saved as the owner would upload them
-async function seedImages() {
-  const manifest = JSON.parse(readFileSync(join(here, 'images', 'manifest.json'), 'utf8'));
+// the demo menu pictures (tools/demo-data/images, drawn by make-images.mjs), saved as the owner would upload them;
+// `photos` = the real photos of tools/demo-data/photos, saved even over a picture that is already there
+async function seedImages(dir = 'images', replace = false) {
+  const manifest = JSON.parse(readFileSync(join(here, dir, 'manifest.json'), 'utf8'));
   const owner = 'owner.demo@bestiedemo.example';
   for (let i = 0; i < manifest.length; i += 8) {
     const sql = manifest
       .slice(i, i + 8)
       .map((m) => {
-        const b64 = readFileSync(join(here, 'images', m.file)).toString('base64');
+        const b64 = readFileSync(join(here, dir, m.file)).toString('base64');
         const lit = (x) => `'${x.replaceAll("'", "''")}'`;
-        return `do $$ begin if (select image_v from public.menu_items where id = demo.item(${lit(m.store)}, ${lit(m.item)})) is null then
+        return `do $$ begin if ${replace ? 'true' : 'false'} or (select image_v from public.menu_items where id = demo.item(${lit(m.store)}, ${lit(m.item)})) is null then
   perform demo.val(${lit(owner)}, format($q$select public.save_menu_image(%L, 'image/jpeg', %L)::text$q$, demo.item(${lit(m.store)}, ${lit(m.item)}), ${lit(b64)}));
 end if; end $$;`;
       })
       .join('\n');
     await exec(sql, `images ${i}`);
   }
-  console.log(`▶ setup/images … ok (${manifest.length} pictures)`);
+  console.log(`▶ ${dir} … ok (${manifest.length} pictures)`);
 }
 
 async function main() {
@@ -120,6 +125,7 @@ async function main() {
       console.log(`ok (${((Date.now() - t0) / 1000).toFixed(1)}s)${out ? `\n${out}` : ''}`);
     }
     if (step === 'setup') await seedImages();
+    if (step === 'photos') await seedImages('photos', true);
   }
 }
 // the helpers (demo.*) can act as any demo user: they must not outlive the run, whatever happened

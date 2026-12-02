@@ -98,7 +98,7 @@ export function PaySheet({
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div
-        className="sheet"
+        className="sheet pay-sheet"
         role="dialog"
         aria-modal="true"
         aria-label={t.payTitle}
@@ -117,7 +117,7 @@ export function PaySheet({
           </>
         ) : (
           <>
-            <div className="tabs" role="tablist" aria-label={t.payTitle}>
+            <div className="tabs pay-methods" role="tablist" aria-label={t.payMethods}>
               {tabs.map((x) => (
                 <button
                   key={x.id}
@@ -221,74 +221,104 @@ function CashPane({
     if (err) setError(err);
   };
 
+  // the keypad types whole baht (decimals stay possible with a hardware keyboard)
+  const press = (k: string) => {
+    if (k === 'back') return setText((v) => v.slice(0, -1));
+    if (k === 'clear') return setText('');
+    setText((v) => (v === '0' ? k : (v + k).replace(/^0+(?=\d)/, '')).slice(0, 9));
+  };
+
   return (
-    <>
-      <dl className="preview-list tabular">
-        {s.rounding !== 0 ? (
-          <div>
-            <dt>{t.payRounding}</dt>
+    <div className="pay-cash">
+      <div className="pay-cash-left">
+        <dl className="preview-list tabular">
+          {s.rounding !== 0 ? (
+            <div>
+              <dt>{t.payRounding}</dt>
+              <dd>
+                {s.rounding > 0 ? '+' : '−'}
+                {formatTHB(Math.abs(s.rounding), locale)}
+              </dd>
+            </div>
+          ) : null}
+          <div className="pay-due">
+            <dt>
+              <strong>{t.payDue}</strong>
+            </dt>
             <dd>
-              {s.rounding > 0 ? '+' : '−'}
-              {formatTHB(Math.abs(s.rounding), locale)}
+              <strong>{formatTHB(s.payable, locale)}</strong>
             </dd>
           </div>
-        ) : null}
-        <div>
-          <dt>
-            <strong>{t.payDue}</strong>
-          </dt>
-          <dd>
-            <strong>{formatTHB(s.payable, locale)}</strong>
-          </dd>
+        </dl>
+        <div className="chips pay-quick" role="group" aria-label={t.payDue}>
+          {quickCashAmounts(s.payable).map((a) => (
+            <button
+              key={a}
+              type="button"
+              className="chip"
+              onClick={() => setText(priceInputValue(a))}
+            >
+              {a === s.payable ? t.payExact : formatTHB(a, locale)}
+            </button>
+          ))}
         </div>
-      </dl>
-      <div className="chips" role="group" aria-label={t.payDue}>
-        {quickCashAmounts(s.payable).map((a) => (
-          <button
-            key={a}
-            type="button"
-            className="chip"
-            onClick={() => setText(priceInputValue(a))}
-          >
-            {a === s.payable ? t.payExact : formatTHB(a, locale)}
+        <div className="form-row">
+          <label className="label" htmlFor="pay-received">
+            {t.payReceived}
+          </label>
+          <input
+            id="pay-received"
+            className="field tabular pay-received"
+            inputMode="none"
+            autoComplete="off"
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+        <p aria-live="polite" className="tabular pay-result">
+          {text === '' ? null : s.short > 0 ? (
+            <span className="pay-short">
+              {fmt(t.payShort, { amount: formatTHB(s.short, locale) })}
+            </span>
+          ) : (
+            <strong className="pay-change">
+              {t.payChange}: {formatTHB(s.change, locale)}
+            </strong>
+          )}
+        </p>
+      </div>
+      <div className="pay-keys" role="group" aria-label={t.payKeypad}>
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map((k) => (
+          <button key={k} type="button" className="pay-key tabular" onClick={() => press(k)}>
+            {k}
           </button>
         ))}
-      </div>
-      <div className="form-row">
-        <label className="label" htmlFor="pay-received">
-          {t.payReceived}
-        </label>
-        <input
-          id="pay-received"
-          className="field tabular"
-          inputMode="decimal"
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </div>
-      <p aria-live="polite" className="tabular pay-result">
-        {text === '' ? null : s.short > 0 ? (
-          <span className="pay-short">
-            {fmt(t.payShort, { amount: formatTHB(s.short, locale) })}
-          </span>
-        ) : (
-          <strong>
-            {t.payChange}: {formatTHB(s.change, locale)}
-          </strong>
-        )}
-      </p>
-      <p className="muted">{t.payNote}</p>
-      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
-      <div className="actions">
-        <AsyncButton disabled={s.payable <= 0 || s.short > 0 || text === ''} onClick={confirm}>
-          {t.payConfirm}
-        </AsyncButton>
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
-          {t.menuCancel}
+        <button
+          type="button"
+          className="pay-key"
+          aria-label={t.payBackspace}
+          onClick={() => press('back')}
+        >
+          ⌫
+        </button>
+        <button type="button" className="pay-key pay-key-wide" onClick={() => press('clear')}>
+          {t.payClearAmount}
         </button>
       </div>
-    </>
+      <div className="pay-cash-foot">
+        <p className="muted">{t.payNote}</p>
+        {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+        <div className="actions">
+          <AsyncButton disabled={s.payable <= 0 || s.short > 0 || text === ''} onClick={confirm}>
+            {t.payConfirm}
+          </AsyncButton>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {t.menuCancel}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

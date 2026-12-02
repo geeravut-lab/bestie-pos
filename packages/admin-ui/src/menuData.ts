@@ -1,6 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { parseChannelPrices, parseFood, parseLocalizedText, bySort } from '@bestie/core';
-import type { ChannelPrices, ItemFood, LocalizedText } from '@bestie/core';
+import {
+  parseChannelPrices,
+  parseFood,
+  parseLocalizedText,
+  parseSchedule,
+  parseSection,
+  bySort,
+} from '@bestie/core';
+import type { CategorySchedule, ChannelPrices, ItemFood, LocalizedText } from '@bestie/core';
 import type { ErrorKey } from '@bestie/i18n';
 
 export type Cat = {
@@ -9,6 +16,10 @@ export type Cat = {
   sort: number;
   active: boolean;
   created_at: string;
+  /** Two-level menu: the section this category sits in (Food, Drinks …); null = none. */
+  section?: LocalizedText | null;
+  /** When the category is shown (null = always). */
+  schedule?: CategorySchedule | null;
 };
 export type Item = {
   id: string;
@@ -58,15 +69,21 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** Reads one shop's live (not deleted) menu. A bad row is skipped, never allowed to break the screen. */
 export async function loadMenu(client: SupabaseClient, storeId: string): Promise<Menu> {
-  const q = (table: string, cols: string) =>
+  // async: a client that throws (no network) becomes a rejection Promise.all sees, never an unhandled one
+  const q = async (table: string, cols: string) =>
     client
       .from(table)
       .select(cols)
       .eq('store_id', storeId)
       .is('deleted_at', null)
       .order('created_at');
+  // section / schedule arrived with migration 94; a database without them still loads the menu (one level, always shown)
+  const catsQuery = async () => {
+    const r = await q('menu_categories', 'id, name, sort, active, section, schedule, created_at');
+    return r.error ? q('menu_categories', 'id, name, sort, active, created_at') : r;
+  };
   const [cats, items, groups, opts] = await Promise.all([
-    q('menu_categories', 'id, name, sort, active, created_at'),
+    catsQuery(),
     q(
       'menu_items',
       'id, category_id, name, prices, station, duration_min, barcode, sku, image_v, modifier_group_ids, available, tags, spice_level, dietary_verified, highlight, sort, created_at',
@@ -85,6 +102,8 @@ export async function loadMenu(client: SupabaseClient, storeId: string): Promise
       name: parseLocalizedText(r.name),
       sort: num(r.sort),
       active: r.active !== false,
+      section: parseSection(r.section),
+      schedule: parseSchedule(r.schedule),
       created_at: str(r.created_at),
     })),
     items: rows(items).flatMap((r) => {

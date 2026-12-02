@@ -85,3 +85,37 @@ export function usePrinters(ctx: PageContext, storeId: string | null) {
     loaded,
   };
 }
+
+/**
+ * The printer THIS tablet prints bills on, read at the moment it is needed (the till does not keep the printer list loaded):
+ * the shop's list now when online, else the copy kept on the tablet; this tablet's choice, else the shop default, else PDF.
+ */
+export async function billPrinterNow(
+  client: PageContext['client'],
+  storeId: string,
+): Promise<Printer> {
+  let saved: Saved | null;
+  try {
+    saved = JSON.parse(read(shopKey(storeId)) ?? 'null') as Saved | null;
+  } catch {
+    saved = null;
+  }
+  try {
+    const r = await client
+      .from('stores')
+      .select('printers, default_printer')
+      .eq('id', storeId)
+      .maybeSingle();
+    const row = r.data as unknown as Partial<Saved> | null;
+    if (!r.error && row && row.printers !== undefined) {
+      saved = { printers: row.printers, default_printer: row.default_printer ?? null };
+      write(shopKey(storeId), JSON.stringify(saved));
+    }
+  } catch {
+    /* offline: the copy kept on the tablet */
+  }
+  const custom = parsePrinters(saved?.printers);
+  const p = resolvePrinter(custom, read(tabletKey(storeId)), saved?.default_printer ?? null);
+  // the browser dialog would print the whole screen, not the bill: use the PDF instead
+  return p.kind === 'browser' ? (allPrinters(custom).find((x) => x.kind === 'pdf') ?? p) : p;
+}

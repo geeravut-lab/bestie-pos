@@ -41,6 +41,8 @@ export async function openOrder(p: {
   staffId?: string;
   channel: Channel;
   tableId?: string | null;
+  /** How many guests sit at the table (asked when a table is opened from the floor plan). */
+  covers?: number | null;
 }): Promise<string> {
   const now = Date.now();
   const doc = newOrder({
@@ -50,6 +52,7 @@ export async function openOrder(p: {
     number: await nextOrderNumber(p.binding.storeId, p.binding.code, now),
     channel: p.channel,
     tableId: p.tableId ?? null,
+    covers: p.covers ?? null,
     openedBy: p.staffId ?? null,
     deviceId: p.binding.deviceId,
     now,

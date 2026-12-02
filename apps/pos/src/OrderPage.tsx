@@ -40,6 +40,7 @@ import type { Dict, ErrorKey } from '@bestie/i18n';
 import { AsyncButton } from '@bestie/ui';
 import {
   BarButton,
+  ItemRows,
   SearchResults,
   TillDrawer,
   TillIcon,
@@ -92,6 +93,7 @@ import { usePosStore } from './posData';
 import { latestTicketLines, printTickets, ticketPrinters } from './printing/kitchenPrint';
 
 const OTHER = '__other';
+const VIEW_KEY = 'bestie-till-view';
 const INTENT_KEY = 'bestie-till-intent';
 /** What the floor plan asked this screen to open first (pay, the bill tools), read once. */
 function takeIntent(orderId: string): 'pay' | 'more' | null {
@@ -166,6 +168,15 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
     null,
   );
   const [printingCheck, setPrintingCheck] = useState(false);
+  // tiles (restaurants, cafés) or a list (retail: most items have a barcode); remembered per device once chosen
+  const [viewChoice, setViewChoice] = useState<'tiles' | 'list' | null>(() => {
+    try {
+      const v = globalThis.localStorage?.getItem(VIEW_KEY);
+      return v === 'tiles' || v === 'list' ? v : null;
+    } catch {
+      return null;
+    }
+  });
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setNowMs(Date.now()), 60_000); // minutes seated + category schedules
@@ -457,6 +468,23 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
     ? fmt(t.orderAtTable, { name: tableName })
     : channelText(t, order.channel);
   const close = () => setTool(null);
+  const withCode = menu.items.filter((i) => i.barcode).length;
+  const listView = viewChoice
+    ? viewChoice === 'list'
+    : // a shop that sells mostly scanned products (retail): 10+ items, 4 out of 5 with a barcode
+      menu.items.length >= 10 && withCode * 5 >= menu.items.length * 4;
+  const chooseView = (v: 'tiles' | 'list') => {
+    setViewChoice(v);
+    try {
+      globalThis.localStorage?.setItem(VIEW_KEY, v);
+    } catch {
+      /* storage blocked: the choice lasts for this visit */
+    }
+  };
+  const catName = (id: string) => {
+    const c = cats.find((x) => x.id === id);
+    return c ? localizedName(c.name, lang) : '';
+  };
   const backTo = order.tableId ? '/tables' : '/orders';
 
   const newLines = order.lines.filter((l) => l.status === 'new');
@@ -606,19 +634,32 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       ) : null}
 
       <div className="till-main">
-        <section className="till-grid" aria-label={t.orderItems}>
-          {tiles.map((i) => (
-            <TillTile
-              key={i.id}
-              item={i}
+        {listView ? (
+          <section className="till-list" aria-label={t.orderItems}>
+            <ItemRows
+              items={tiles}
               channel={order.channel}
-              inBill={inBill.get(i.id) ?? 0}
-              hasOptions={optionsOf(i)}
-              disabled={!canEdit || !i.available}
-              onAdd={() => void addItem(i)}
+              catName={catName}
+              canEdit={canEdit}
+              inBill={(id) => inBill.get(id) ?? 0}
+              onAdd={(i) => void addItem(i)}
             />
-          ))}
-        </section>
+          </section>
+        ) : (
+          <section className="till-grid" aria-label={t.orderItems}>
+            {tiles.map((i) => (
+              <TillTile
+                key={i.id}
+                item={i}
+                channel={order.channel}
+                inBill={inBill.get(i.id) ?? 0}
+                hasOptions={optionsOf(i)}
+                disabled={!canEdit || !i.available}
+                onAdd={() => void addItem(i)}
+              />
+            ))}
+          </section>
+        )}
 
         <aside className="till-panel" aria-label={t.orderLines}>
           <div className="till-panel-head">
@@ -716,6 +757,22 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
         </aside>
       </div>
 
+      {canEdit ? (
+        <div className="till-quickbar">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-expanded={panelOpen}
+            onClick={() => setPanelOpen(true)}
+          >
+            {fmt(t.tillQuickBill, { n: lineCount })}
+          </button>
+          <AsyncButton disabled={!hasUnsent(order)} onClick={sendToKitchen}>
+            {fmt(t.tillQuickSend, { n: unsent })}
+          </AsyncButton>
+        </div>
+      ) : null}
+
       <TillDrawer open={tool === 'search'} title={t.tillSearch} onClose={close} wide>
         <form className="form-row" onSubmit={(e) => e.preventDefault()}>
           <label className="label" htmlFor="order-scan">
@@ -748,10 +805,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
           items={menu.items.filter((i) => cats.some((c) => c.id === i.category_id))}
           query={scan}
           channel={order.channel}
-          catName={(id) => {
-            const c = cats.find((x) => x.id === id);
-            return c ? localizedName(c.name, lang) : '';
-          }}
+          catName={catName}
           canEdit={canEdit}
           onAdd={(i) => {
             void addItem(i);
@@ -777,6 +831,24 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       ) : null}
 
       <TillDrawer open={tool === 'more'} title={t.tillMore} onClose={close}>
+        <div className="chips" role="group" aria-label={t.tillView}>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={!listView}
+            onClick={() => chooseView('tiles')}
+          >
+            {t.tillViewTiles}
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={listView}
+            onClick={() => chooseView('list')}
+          >
+            {t.tillViewList}
+          </button>
+        </div>
         {siblings.length > 0 ? (
           <div className="chips" role="group" aria-label={t.splitSiblings}>
             {siblings.map((o) => (

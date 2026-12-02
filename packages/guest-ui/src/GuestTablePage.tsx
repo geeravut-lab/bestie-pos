@@ -811,6 +811,8 @@ function ItemButton({
   const labels = item.food.tags
     .filter((x) => !x.startsWith('contains_'))
     .map((x) => dietName(t, x));
+  // the same dish as the staff call it: Thai under a foreign name, English under the Thai one
+  const other = lang === 'th' ? (item.name.en ?? null) : item.name.th;
   const facts = [
     ...labels,
     ...(item.food.spice !== null && item.food.spice > 0
@@ -827,13 +829,20 @@ function ItemButton({
           alt=""
           loading="lazy"
         />
-      ) : null}
+      ) : (
+        <span className="guest-item-pic guest-item-nopic" aria-hidden="true" />
+      )}
       <span className="guest-item-name">
         {guestName(item.name, lang)}
         {item.food.highlight ? <span className="badge">{t.gsRecommended}</span> : null}
-        {facts.length ? <span className="muted guest-item-facts">{facts.join(' · ')}</span> : null}
       </span>
-      <span className="tabular">{money(item.price)}</span>
+      {other && other !== guestName(item.name, lang) ? (
+        <span className="guest-item-other" lang={lang === 'th' ? 'en' : 'th'}>
+          {other}
+        </span>
+      ) : null}
+      {facts.length ? <span className="muted guest-item-facts">{facts.join(' · ')}</span> : null}
+      <span className="tabular guest-item-price">{money(item.price)}</span>
     </button>
   );
 }

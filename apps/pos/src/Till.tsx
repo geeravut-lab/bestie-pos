@@ -197,15 +197,38 @@ export function SearchResults({
   canEdit: boolean;
   onAdd: (i: Item) => void;
 }) {
-  const { t, lang } = useI18n();
-  const locale = lang === 'th' ? ('th-TH' as const) : ('en-GB' as const);
-  const found = searchMenu(items, query);
+  const { t } = useI18n();
   if (query.trim() === '') return <p className="muted">{t.tillSearchHint}</p>;
+  const found = searchMenu(items, query);
   if (found.length === 0) return <p className="muted">{t.tillSearchNone}</p>;
   return (
+    <ItemRows items={found} channel={channel} catName={catName} canEdit={canEdit} onAdd={onAdd} />
+  );
+}
+
+/** Dishes / products as rows (the search, and the menu itself for a shop that sells by barcode). */
+export function ItemRows({
+  items,
+  channel,
+  catName,
+  canEdit,
+  onAdd,
+  inBill,
+}: {
+  items: readonly Item[];
+  channel: Channel;
+  catName: (id: string) => string;
+  canEdit: boolean;
+  onAdd: (i: Item) => void;
+  inBill?: (id: string) => number;
+}) {
+  const { t, lang } = useI18n();
+  const locale = lang === 'th' ? ('th-TH' as const) : ('en-GB' as const);
+  return (
     <ul className="till-results">
-      {found.map((i) => {
+      {items.map((i) => {
         const pic = menuImageUrl(i.id, i.image_v);
+        const n = inBill?.(i.id) ?? 0;
         return (
           <li key={i.id} className="till-result" data-out={!i.available || undefined}>
             <span className="till-result-pic" data-tone={pic ? undefined : tileTone(i.id)}>
@@ -214,6 +237,7 @@ export function SearchResults({
             <span className="till-result-name">
               <strong>{i.name.th}</strong>
               {i.name.en ? <small>{i.name.en}</small> : null}
+              {n > 0 ? <small className="till-result-in">{fmt(t.tillInBill, { n })}</small> : null}
             </span>
             <span className="till-result-price tabular">
               {formatTHB(i.prices[channel] ?? i.prices.base, locale)}

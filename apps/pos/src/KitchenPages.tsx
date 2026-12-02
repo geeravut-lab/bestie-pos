@@ -85,6 +85,8 @@ function TicketCard({
 }
 
 /** Kitchen / bar screen: what to make (oldest first, colour by waiting time), what is ready. Bumping works offline. */
+const KDS_DARK_KEY = 'bestie-kds-dark';
+
 export function KitchenPage({ ctx }: { ctx: PageContext }) {
   const { t } = useI18n();
   const { storeId, binding } = usePosStore(ctx);
@@ -95,6 +97,13 @@ export function KitchenPage({ ctx }: { ctx: PageContext }) {
   const now = useNow(15_000);
   const [pick, setPick] = useState<Station | 'all' | null>(null);
   const [sound, setSound] = useState(false);
+  const [dark, setDark] = useState(() => {
+    try {
+      return globalThis.localStorage?.getItem(KDS_DARK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [error, setError] = useState<ErrorKey | null>(null);
   const station: Station | null | undefined =
     binding?.role === 'kds'
@@ -151,65 +160,83 @@ export function KitchenPage({ ctx }: { ctx: PageContext }) {
     <Page
       title={`${t.kdsTitle} · ${station === null ? t.kdsStationAll : station === 'kitchen' ? t.deviceStation_kitchen : t.deviceStation_bar}`}
     >
-      {!online ? <Notice kind="info">{t.kdsOffline}</Notice> : null}
-      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
-      <div className="actions">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          aria-pressed={sound}
-          onClick={() => {
-            if (!sound) primeSound();
-            setSound(!sound);
-          }}
-        >
-          {sound ? t.kdsSoundOff : t.kdsSoundOn}
-        </button>
+      <div className="kds" data-dark={dark || undefined}>
+        {!online ? <Notice kind="info">{t.kdsOffline}</Notice> : null}
+        {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-pressed={dark}
+            onClick={() => {
+              const next = !dark;
+              setDark(next);
+              try {
+                globalThis.localStorage?.setItem(KDS_DARK_KEY, next ? '1' : '0');
+              } catch {
+                /* storage blocked: the choice lasts for this visit */
+              }
+            }}
+          >
+            {dark ? t.kdsLight : t.kdsDark}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-pressed={sound}
+            onClick={() => {
+              if (!sound) primeSound();
+              setSound(!sound);
+            }}
+          >
+            {sound ? t.kdsSoundOff : t.kdsSoundOn}
+          </button>
+        </div>
+        <section aria-label={t.kdsIncoming}>
+          <h2>
+            {t.kdsIncoming} <span className="badge">{incoming.length}</span>
+          </h2>
+          {incoming.length === 0 ? <p className="muted">{t.kdsEmpty}</p> : null}
+          <div className="ticket-grid">
+            {incoming.map((x) => (
+              <TicketCard
+                key={x.id}
+                ticket={x}
+                tableName={tableName(x.tableId)}
+                actionLabel={t.kdsBump}
+                action={() =>
+                  bump(
+                    x.lines.map((l) => l.id),
+                    'ready',
+                  )
+                }
+              />
+            ))}
+          </div>
+        </section>
+        <section aria-label={t.kdsReady}>
+          <h2>
+            {t.kdsReady} <span className="badge">{ready.length}</span>
+          </h2>
+          <div className="ticket-grid">
+            {ready.map((x) => (
+              <TicketCard
+                key={x.id}
+                ticket={x}
+                tableName={tableName(x.tableId)}
+                actionLabel={t.kdsUndo}
+                secondary
+                action={() =>
+                  bump(
+                    x.lines.map((l) => l.id),
+                    'sent',
+                  )
+                }
+              />
+            ))}
+          </div>
+        </section>
       </div>
-      <section aria-label={t.kdsIncoming}>
-        <h2>
-          {t.kdsIncoming} <span className="badge">{incoming.length}</span>
-        </h2>
-        {incoming.length === 0 ? <p className="muted">{t.kdsEmpty}</p> : null}
-        <div className="ticket-grid">
-          {incoming.map((x) => (
-            <TicketCard
-              key={x.id}
-              ticket={x}
-              tableName={tableName(x.tableId)}
-              actionLabel={t.kdsBump}
-              action={() =>
-                bump(
-                  x.lines.map((l) => l.id),
-                  'ready',
-                )
-              }
-            />
-          ))}
-        </div>
-      </section>
-      <section aria-label={t.kdsReady}>
-        <h2>
-          {t.kdsReady} <span className="badge">{ready.length}</span>
-        </h2>
-        <div className="ticket-grid">
-          {ready.map((x) => (
-            <TicketCard
-              key={x.id}
-              ticket={x}
-              tableName={tableName(x.tableId)}
-              actionLabel={t.kdsUndo}
-              secondary
-              action={() =>
-                bump(
-                  x.lines.map((l) => l.id),
-                  'sent',
-                )
-              }
-            />
-          ))}
-        </div>
-      </section>
     </Page>
   );
 }

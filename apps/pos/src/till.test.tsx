@@ -197,6 +197,30 @@ describe('the full-screen till', () => {
     ).toBe(true);
   });
 
+  it('the menu can be shown as a list (retail); the choice is remembered on this device', async () => {
+    bindTablet();
+    await seed();
+    mount();
+    await screen.findByRole('button', { name: /^ผัดไทย/ });
+    const views = screen.getByRole('group', { name: 'Show the menu as' });
+    await userEvent.click(within(views).getByRole('button', { name: 'A list (retail)' }));
+    const add = screen.getAllByRole('button', { name: 'Add Pad Thai to the bill' });
+    await userEvent.click(add[0]!);
+    await waitFor(async () => expect((await getOrder(ID))?.lines).toHaveLength(1));
+    expect(localStorage.getItem('bestie-till-view')).toBe('list');
+  });
+
+  it('a phone gets a bottom bar to send to the kitchen with the thumb', async () => {
+    bindTablet();
+    await seed();
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: /^ผัดไทย/ }));
+    const send = await screen.findByRole('button', { name: 'Send (1)' });
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(send);
+    await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.status).toBe('sent'));
+  });
+
   it('the floor plan can ask the bill to open straight on paying', async () => {
     bindTablet();
     await seed();

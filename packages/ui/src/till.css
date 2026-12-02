@@ -953,3 +953,118 @@
   min-height: 2.75rem;
   font-size: 1rem;
 }
+
+/* ── kitchen screen: optional dark screen (less glare), bigger lines ───── */
+.kds {
+  display: grid;
+  gap: 1rem;
+}
+.kds .ticket-lines {
+  font-size: 1.1rem;
+}
+.kds[data-dark] {
+  margin: -1rem;
+  padding: 1rem;
+  min-height: 100dvh;
+  background: var(--bp-ink);
+  color: var(--bp-on-primary);
+}
+.kds[data-dark] .ticket {
+  box-shadow: none;
+}
+
+/* ── the order screen on a phone: send / see the bill with the thumb ──── */
+.till-quickbar {
+  display: none;
+}
+@media (max-width: 599px) {
+  .till-quickbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.5rem max(0.75rem, env(safe-area-inset-right))
+      calc(0.5rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--bp-line);
+    background: var(--bp-surface);
+  }
+  .till-quickbar .btn {
+    min-height: 3rem;
+  }
+  .till-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .till-tile-price {
+    font-size: 1.15rem;
+  }
+  .till-count {
+    width: 5.5rem;
+  }
+}
+
+/* ── guest pages (table QR, kiosk, online order): the same photo tiles as the till ── */
+.guest-items:has(.guest-item) {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+}
+.guest-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.15rem;
+  height: 100%;
+  padding: 0 0 0.6rem;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.guest-item .guest-item-pic {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 0;
+}
+.guest-item-nopic {
+  display: block;
+  background: var(--bp-mint);
+}
+.guest-item-name,
+.guest-item-other,
+.guest-item-facts,
+.guest-item-price {
+  padding: 0 0.65rem;
+}
+.guest-item-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.guest-item-other {
+  color: var(--bp-muted);
+  font-size: 0.78rem;
+}
+.guest-item-facts {
+  font-size: 0.75rem;
+}
+.guest-item-price {
+  margin-top: auto;
+  padding-top: 0.3rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-align: end;
+}
+.till-list {
+  padding: 0 max(0.75rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
+  overflow-y: auto;
+  background: var(--bp-surface);
+}
+.till-result-in {
+  color: var(--bp-success-fg);
+  font-weight: 800;
+}

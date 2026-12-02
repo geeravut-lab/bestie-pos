@@ -3878,6 +3878,13 @@ const th = {
   payClearAmount: 'ล้าง',
   payTakeCash: 'รับเงินสด',
   payMethods: 'วิธีจ่าย',
+  kdsDark: 'จอสีเข้ม (ลดแสงจ้าในครัว)',
+  kdsLight: 'จอสีสว่าง',
+  tillQuickSend: 'ส่งครัว ({n})',
+  tillQuickBill: 'ดูรายการ {n}',
+  tillView: 'แสดงเมนูเป็น',
+  tillViewTiles: 'รูปภาพ',
+  tillViewList: 'รายการ (ร้านค้าปลีก)',
 };
 
 export type Dict = { [K in keyof typeof th]: string };
@@ -7845,6 +7852,13 @@ const en = {
   payClearAmount: 'Clear',
   payTakeCash: 'Take cash',
   payMethods: 'Payment method',
+  kdsDark: 'Dark screen (less glare in the kitchen)',
+  kdsLight: 'Light screen',
+  tillQuickSend: 'Send ({n})',
+  tillQuickBill: 'Bill: {n} items',
+  tillView: 'Show the menu as',
+  tillViewTiles: 'Pictures',
+  tillViewList: 'A list (retail)',
 } satisfies Dict;
 
 /** A guest language only overrides what it translates; every other key falls back to English (never to a blank). */

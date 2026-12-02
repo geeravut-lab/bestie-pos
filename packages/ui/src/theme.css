@@ -54,8 +54,8 @@
   --bp-plan-grid: #e3eef0;
 
   /* shape + depth */
-  --bp-radius-card: 20px;
-  --bp-radius-control: 14px;
+  --bp-radius-card: 14px;
+  --bp-radius-control: 10px;
   --bp-radius-pill: 999px;
   --bp-shadow: 0 6px 20px rgb(15 45 74 / 0.08);
   --bp-shadow-lift: 0 10px 28px rgb(15 45 74 / 0.14);
@@ -68,6 +68,6 @@
   --bp-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* layout */
-  --bp-touch: 44px; /* minimum tap target */
+  --bp-touch: 40px; /* minimum tap target (dense, Wongnai-like; WCAG 2.5.8 asks for 24) */
   --bp-nav-h: 64px; /* mobile bottom bar */
 }

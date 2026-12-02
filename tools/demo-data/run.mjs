@@ -48,8 +48,8 @@ const STEP_FILES = {
   growth: () => ['00_helpers.sql', '20_sim_helpers.sql', ...files('7')],
   // more people and real transactions at the newest shops, and the data every module needs to be clicked through (needs setup, phase4, extras and growth; safe to run again)
   full: () => ['00_helpers.sql', '20_sim_helpers.sql', ...files('8')],
-  // the till redesign: menu sections + Island Kitchen's floor plan (needs migration 94 and setup); safe to run again
-  till: () => ['00_helpers.sql', 't1_till_layout.sql'],
+  // the till redesign: menu sections, Island Kitchen's floor plan, karaoke / resort room plans (needs migrations 94 + 96); safe to run again
+  till: () => ['00_helpers.sql', 't1_till_layout.sql', 't2_room_layout.sql'],
   // real photos (tools/demo-data/photos, fetch-photos.mjs) saved over the placeholder pictures; safe to run again
   photos: () => ['00_helpers.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],

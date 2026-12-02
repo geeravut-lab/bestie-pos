@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { useI18n } from '@bestie/i18n';
+import { fmt, useI18n } from '@bestie/i18n';
+import type { Dict } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
@@ -45,4 +46,15 @@ export function Page({ title, children }: { title: string; children: ReactNode }
       {children}
     </div>
   );
+}
+
+/** How long a table has been seated, short: "25 min", "2 h 5 min", "9 d 20 h" (a bill left open for days stays readable). */
+export function seatedText(t: Dict, minutes: number): string {
+  if (minutes < 60) return fmt(t.tillMinutes, { n: minutes });
+  if (minutes < 24 * 60)
+    return fmt(t.tillHoursMin, { h: Math.floor(minutes / 60), m: minutes % 60 });
+  return fmt(t.tillDaysHours, {
+    d: Math.floor(minutes / 1440),
+    h: Math.floor((minutes % 1440) / 60),
+  });
 }

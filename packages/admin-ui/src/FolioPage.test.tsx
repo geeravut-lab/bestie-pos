@@ -89,7 +89,7 @@ describe('<FolioPage>', () => {
   it('draws the rooms like the floor plan: an occupied room shows the guest, a free one says Vacant', async () => {
     const db = liveDb(tables());
     wrap(<FolioPage ctx={ctx(db.client)} />);
-    const board = await screen.findByRole('group', { name: 'Rooms at a glance' });
+    const board = await screen.findByRole('region', { name: 'Rooms at a glance' });
     const busy = within(board)
       .getAllByRole('button')
       .find((b) => b.textContent?.includes('Anna'));

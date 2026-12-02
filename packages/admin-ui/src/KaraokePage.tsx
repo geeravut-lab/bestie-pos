@@ -15,13 +15,15 @@ import {
 } from '@bestie/core';
 import type { KaraokePackage, KaraokeRoom, KaraokeSession, StaffSong } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
-import { AsyncButton, QrSvg, RoomBoard, Spinner } from '@bestie/ui';
-import type { BoardItem } from '@bestie/ui';
+import type { TableBox } from '@bestie/core';
+import { AsyncButton, QrSvg, Spinner } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
 import { KaraokeBridgePanel } from './KaraokeBridgePanel';
 import { useRemote } from './useRemote';
+import { RoomPlan, roomBox, saveRoomLayout } from './PlanBoard';
+import type { RoomPlanItem } from './PlanBoard';
 
 type Loaded = {
   rooms: KaraokeRoom[];
@@ -29,6 +31,7 @@ type Loaded = {
   songs: StaffSong[];
   tills: { id: string }[];
   packages: KaraokePackage[];
+  boxes: Record<string, TableBox | null>;
 };
 type Draft = {
   id: string | null;
@@ -38,6 +41,7 @@ type Draft = {
   step: number;
   active: boolean;
 };
+const ROOM_COLS = 'id, name, rate_per_hour, min_minutes, step_minutes, active, sort';
 const NEW_ROOM: Draft = { id: null, name: '', rate: '', min: '60', step: 15, active: true };
 
 /** Karaoke rooms (module `karaoke.rooms`): start / stop the room timer, bill the time as an ordinary bill, and run the song queue. */
@@ -64,15 +68,19 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
   const [links, setLinks] = useState<Record<string, string>>({});
   const [printRoom, setPrintRoom] = useState<string | null>(null);
 
+  const roomsQ = (cols: string) =>
+    ctx.client
+      .from('karaoke_rooms')
+      .select(cols)
+      .eq('store_id', storeId ?? '')
+      .order('sort')
+      .order('name');
   const data = useRemote<Loaded>(async () => {
     if (!storeId) throw new Error('shop');
     const [rooms, sessions, songs, devs, pkgs] = await Promise.all([
-      ctx.client
-        .from('karaoke_rooms')
-        .select('id, name, rate_per_hour, min_minutes, step_minutes, active, sort')
-        .eq('store_id', storeId)
-        .order('sort')
-        .order('name'),
+      roomsQ(`${ROOM_COLS}, pos_x, pos_y, width, height`).then((r) =>
+        r.error ? roomsQ(ROOM_COLS) : r,
+      ),
       ctx.client
         .from('karaoke_sessions')
         .select(
@@ -107,6 +115,12 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
       songs: songs.error ? [] : parseStaffSongs(songs.data),
       tills: devs.error ? [] : ((devs.data ?? []) as { id: string }[]),
       packages: pkgs.error ? [] : parseKaraokePackages(pkgs.data),
+      boxes: Object.fromEntries(
+        ((rooms.data ?? []) as unknown as Record<string, unknown>[]).map((r) => [
+          String(r.id),
+          roomBox(r),
+        ]),
+      ),
     };
   }, storeId ?? '');
   const { reload } = data;
@@ -276,18 +290,25 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
       {d && d.rooms.length === 0 ? <p className="muted">{t.karNoRooms}</p> : null}
       {d && d.rooms.length > 0 ? (
-        <RoomBoard
+        <RoomPlan
           label={t.karMapTitle}
-          items={d.rooms.map((room): BoardItem => {
+          viewKey="bestie-karaoke-view"
+          canArrange={canEdit}
+          onSaveLayout={(changed) => saveRoomLayout(ctx.client, 'karaoke', storeId, changed)}
+          onSaved={reload}
+          items={d.rooms.map((room): RoomPlanItem => {
+            const box = d.boxes[room.id] ?? null;
             const live = d.sessions.find((s) => s.roomId === room.id && !s.endedAt);
             if (!room.active)
-              return { id: room.id, name: room.name, status: 'off', word: t.karInactive };
-            if (!live) return { id: room.id, name: room.name, status: 'free', word: t.karFree };
+              return { id: room.id, box, name: room.name, status: 'off', word: t.karInactive };
+            if (!live)
+              return { id: room.id, box, name: room.name, status: 'free', word: t.karFree };
             const el = sessionElapsedSeconds(live, now);
             const left = live.includedMinutes > 0 ? live.includedMinutes * 60 - el : null;
             if (live.pausedAt)
               return {
                 id: room.id,
+                box,
                 name: room.name,
                 status: 'waiting',
                 word: t.karPaused,
@@ -296,6 +317,7 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
             if (left !== null && left < 0)
               return {
                 id: room.id,
+                box,
                 name: room.name,
                 status: 'bill',
                 word: fmt(t.karOver, { time: formatClock(-left) }),
@@ -303,6 +325,7 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
               };
             return {
               id: room.id,
+              box,
               name: room.name,
               status: 'served',
               word: t.karInUse,

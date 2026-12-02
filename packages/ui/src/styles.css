@@ -14,9 +14,18 @@
   box-sizing: border-box;
 }
 
+/* Density (owner order 2 Dec 2026, "everything smaller so every part shows, like Wongnai"): the whole app is set in rem,
+   so one root size sets the scale — 14 px on tablets and computers, 15 px on phones (a phone is held close but has the
+   least room for long Thai words). */
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  font-size: 87.5%;
+}
+@media (max-width: 599px) {
+  html {
+    font-size: 93.75%;
+  }
 }
 
 body {
@@ -26,7 +35,7 @@ body {
   color: var(--bp-ink);
   font-family: var(--bp-font);
   font-size: 1rem;
-  line-height: 1.6; /* Thai needs room for stacked vowels / tone marks */
+  line-height: 1.5; /* Thai needs room for stacked vowels / tone marks */
   font-variant-numeric: normal;
   -webkit-font-smoothing: antialiased;
 }
@@ -60,7 +69,7 @@ h3 {
   justify-content: center;
   gap: 0.5rem;
   min-height: var(--bp-touch);
-  padding: 0 1.25rem;
+  padding: 0 1rem;
   border: 2px solid transparent;
   border-radius: var(--bp-radius-control);
   background: var(--bp-primary);
@@ -163,6 +172,15 @@ h3 {
   color: var(--bp-ink);
   font: inherit;
   font-size: 1rem;
+}
+/* iOS Safari zooms into any field under 16 px: keep fields at 16 px there (the rest of the app is denser) */
+@supports (-webkit-touch-callout: none) {
+  .field,
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
 }
 .field::placeholder {
   color: var(--bp-muted);

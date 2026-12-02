@@ -54,9 +54,39 @@ describe('<KaraokePage>', () => {
   it('draws the rooms like the floor plan: a free room says Free', async () => {
     const db = liveDb({ karaoke_rooms: [room('r1', 'VIP 1')], devices: [{ id: 'd1' }] });
     wrap(<KaraokePage ctx={ctx(db.client)} />);
-    const board = await screen.findByRole('group', { name: 'Karaoke rooms at a glance' });
+    const board = await screen.findByRole('region', { name: 'Karaoke rooms at a glance' });
     const tile = within(board).getByRole('button', { name: /VIP 1/ });
     expect(tile.getAttribute('data-status')).toBe('free');
+  });
+
+  it('puts a room where it was placed and saves a new spot through save_room_layout', async () => {
+    const db = liveDb({
+      karaoke_rooms: [{ ...room('r1', 'VIP 1'), pos_x: 500, pos_y: 300, width: 300, height: 200 }],
+      devices: [{ id: 'd1' }],
+    });
+    wrap(<KaraokePage ctx={ctx(db.client)} />);
+    const board = await screen.findByRole('region', { name: 'Karaoke rooms at a glance' });
+    const slot = within(board).getByRole('button', { name: /VIP 1/ }).parentElement!;
+    expect(slot.style.left).toBe('50%');
+    expect(slot.style.width).toBe('30%');
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange the rooms' }));
+    const pick = screen.getByRole('button', { name: 'Selected room VIP 1' });
+    pick.focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save the plan' }));
+    await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'save_room_layout')).toBe(true));
+    expect(db.rpcs.find((r) => r.fn === 'save_room_layout')!.args).toEqual({
+      p: { kind: 'karaoke', store_id: 's1', rooms: [{ id: 'r1', x: 510, y: 310, w: 300, h: 200 }] },
+    });
+  });
+
+  it('a person without menu.edit sees the plan but cannot arrange it', async () => {
+    const db = liveDb({ karaoke_rooms: [room('r1', 'VIP 1')], devices: [{ id: 'd1' }] });
+    wrap(<KaraokePage ctx={ctx(db.client, { isOwner: false, permissions: ['order.create'] })} />);
+    await screen.findByRole('region', { name: 'Karaoke rooms at a glance' });
+    expect(screen.queryByRole('button', { name: 'Arrange the rooms' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('group', { name: 'Karaoke rooms at a glance' })).toBeTruthy();
   });
 
   it('starts a free room with the number of guests', async () => {

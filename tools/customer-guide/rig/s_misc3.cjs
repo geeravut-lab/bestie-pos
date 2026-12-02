@@ -31,6 +31,11 @@ const addItem = async (page, re) => {
     await page.getByRole('button', { name: /ใส่ตะกร้า/ }).click();
     await page.waitForTimeout(500);
     await addItem(page, /ครัวซองต์/);
+    await page
+      .getByText('ตะกร้าของคุณ')
+      .first()
+      .evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => window.scrollBy(0, -220));
     await shot(page, 'o03-kiosk-basket');
     console.log('kiosk after:', (await buttons(page)).slice(-6).join(' | '));
     console.log('ALL:', (await buttons(page)).slice(30).join(' | '));
@@ -50,6 +55,11 @@ const addItem = async (page, re) => {
     await page.waitForTimeout(2200);
     await addItem(page, /อเมริกาโน่/);
     await addItem(page, /บราวนี่/);
+    await page
+      .getByText('ตะกร้าของคุณ')
+      .first()
+      .evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => window.scrollBy(0, -220));
     await shot(page, 'o12-web-basket');
     await page.getByLabel('ชื่อของคุณ').fill('Emma Wilson');
     await page.getByLabel(/เบอร์โทร/).fill('0891234567');

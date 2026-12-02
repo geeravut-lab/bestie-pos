@@ -59,7 +59,7 @@ import { billConfigFor, usePosData } from './posData';
 import type { PosTable } from './posData';
 import { changeOrder, mergeBills, payCash, splitBill } from './orderActions';
 import { SplitSheet } from './SplitSheet';
-import { LoadFailed, Loading, Page } from './PosBits';
+import { LoadFailed, Loading, Page, seatedText } from './PosBits';
 import { CameraScan } from './CameraScan';
 import { ModifierSheet } from './ModifierSheet';
 import { ManagerVoid } from './ManagerVoid';
@@ -507,7 +507,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
           <span className="till-chip-sub">
             {order.number}
             {order.covers ? ` · ${fmt(t.tillGuests, { n: order.covers })}` : ''}
-            {seated !== null && open ? ` · ${fmt(t.tillMinutes, { n: seated })}` : ''}
+            {seated !== null && open ? ` · ${seatedText(t, seated)}` : ''}
             {pending > 0 ? ` · ${t.orderWaitingSync}` : ''}
           </span>
         </h1>
@@ -1162,6 +1162,7 @@ function LineRow({
   const name = localizedName(line.name, lang);
   const isNew = line.status === 'new';
   const [voiding, setVoiding] = useState(false);
+  const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const swipe = useSwipeRemove(
     () => void apply((o) => removeNewLine(o, line.id)),
@@ -1179,138 +1180,166 @@ function LineRow({
     <li
       className="till-line"
       data-status={line.status}
+      data-open={open || voiding || undefined}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
       {...swipe.handlers}
     >
-      <div className="member-head">
+      <div className="member-head till-line-head">
+        <span className="till-line-qty tabular" aria-hidden="true">
+          {line.quantity}×
+        </span>
         <strong>{name}</strong>
         <span className="till-line-tag" data-status={line.status}>
           {tag}
         </span>
+        {line.seat ? (
+          <span className="till-line-seat">{fmt(t.tillSeatN, { n: line.seat })}</span>
+        ) : null}
         <span className="tabular line-total">
           {formatTHB(line.unitPrice * line.quantity, locale)}
         </span>
+        <button
+          type="button"
+          className="till-line-toggle"
+          aria-expanded={open}
+          aria-label={fmt(t.tillLineEdit, { name })}
+          title={t.tillLineEditShort}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
       </div>
-      {seatsOn ? (
-        <div className="form-row">
-          <label className="label" htmlFor={`seat-${line.id}`}>
-            {fmt(t.orderSeat, { name })}
-          </label>
-          <select
-            id={`seat-${line.id}`}
-            className="field"
-            value={line.seat ?? ''}
-            onChange={(e) => {
-              const v = e.target.value; // read NOW (the select is controlled)
-              void apply((o) => setSeat(o, line.id, v === '' ? null : Number(v)));
-            }}
-          >
-            <option value="">{t.orderSeatNone}</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <option key={n} value={n}>
-                {fmt(t.tillSeatN, { n })}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
       {line.modifiers.length > 0 ? (
-        <p className="muted">{line.modifiers.map((m) => localizedName(m.name, lang)).join(', ')}</p>
+        <p className="muted till-line-mods">
+          {line.modifiers.map((m) => localizedName(m.name, lang)).join(', ')}
+        </p>
       ) : null}
-      {isNew && canEdit ? (
-        <>
-          <div className="qty-stepper" role="group" aria-label={fmt(t.orderQty, { name })}>
-            <button
-              type="button"
-              aria-label={fmt(t.orderLess, { name })}
-              onClick={() => void apply((o) => setQuantity(o, line.id, line.quantity - 1))}
+      {line.note && (!isNew || !canEdit) ? (
+        <p className="muted till-line-mods">{line.note}</p>
+      ) : null}
+      <div className="till-line-more">
+        {seatsOn ? (
+          <div className="form-row">
+            <label className="label" htmlFor={`seat-${line.id}`}>
+              {fmt(t.orderSeat, { name })}
+            </label>
+            <select
+              id={`seat-${line.id}`}
+              className="field"
+              value={line.seat ?? ''}
+              onChange={(e) => {
+                const v = e.target.value; // read NOW (the select is controlled)
+                void apply((o) => setSeat(o, line.id, v === '' ? null : Number(v)));
+              }}
             >
-              −
-            </button>
-            <output className="tabular">{line.quantity}</output>
-            <button
-              type="button"
-              aria-label={fmt(t.orderMore, { name })}
-              disabled={line.quantity >= 99}
-              onClick={() => void apply((o) => setQuantity(o, line.id, line.quantity + 1))}
-            >
-              +
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void apply((o) => removeNewLine(o, line.id))}
-            >
-              {t.orderRemove}
-            </button>
+              <option value="">{t.orderSeatNone}</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  {fmt(t.tillSeatN, { n })}
+                </option>
+              ))}
+            </select>
           </div>
-          <input
-            className="field"
-            aria-label={fmt(t.orderNoteFor, { name })}
-            placeholder={t.orderNote}
-            maxLength={200}
-            defaultValue={line.note ?? ''}
-            onBlur={(e) => {
-              const text = e.target.value;
-              if (text.trim() !== (line.note ?? '')) void apply((o) => setNote(o, line.id, text));
-            }}
-          />
-        </>
-      ) : (
-        <>
-          <p className="muted tabular">
-            × {line.quantity}
-            {line.note ? ` · ${line.note}` : ''}
-          </p>
-          {line.note ? (
-            <NoteTranslate ctx={translate.ctx} storeId={translate.storeId} text={line.note} />
-          ) : null}
-          {canVoid && !isNew ? (
-            voiding ? (
-              <div className="confirm-box">
-                <div className="form-row">
-                  <label className="label" htmlFor={`void-${line.id}`}>
-                    {t.orderVoidReason}
-                  </label>
-                  <input
-                    id={`void-${line.id}`}
-                    className="field"
-                    value={reason}
-                    maxLength={100}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </div>
-                <div className="actions">
-                  <AsyncButton
-                    variant="danger"
-                    onClick={() => apply((o) => voidSentLine(o, line.id, reason))}
-                  >
-                    {t.orderVoidConfirm}
-                  </AsyncButton>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setVoiding(false)}
-                  >
-                    {t.menuCancel}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button type="button" className="btn btn-secondary" onClick={() => setVoiding(true)}>
-                {t.orderVoid}
+        ) : null}
+        {isNew && canEdit ? (
+          <>
+            <div className="qty-stepper" role="group" aria-label={fmt(t.orderQty, { name })}>
+              <button
+                type="button"
+                aria-label={fmt(t.orderLess, { name })}
+                onClick={() => void apply((o) => setQuantity(o, line.id, line.quantity - 1))}
+              >
+                −
               </button>
-            )
-          ) : mgrVoid && !isNew && line.status !== 'void' ? (
-            <ManagerVoid
-              ctx={mgrVoid.ctx}
-              orderId={mgrVoid.orderId}
-              lineId={line.id}
-              online={mgrVoid.online}
+              <output className="tabular">{line.quantity}</output>
+              <button
+                type="button"
+                aria-label={fmt(t.orderMore, { name })}
+                disabled={line.quantity >= 99}
+                onClick={() => void apply((o) => setQuantity(o, line.id, line.quantity + 1))}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void apply((o) => removeNewLine(o, line.id))}
+              >
+                {t.orderRemove}
+              </button>
+            </div>
+            <input
+              className="field"
+              aria-label={fmt(t.orderNoteFor, { name })}
+              placeholder={t.orderNote}
+              maxLength={200}
+              defaultValue={line.note ?? ''}
+              onBlur={(e) => {
+                const text = e.target.value;
+                if (text.trim() !== (line.note ?? '')) void apply((o) => setNote(o, line.id, text));
+              }}
             />
-          ) : null}
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            <p className="muted tabular visually-hidden">
+              × {line.quantity}
+              {line.note ? ` · ${line.note}` : ''}
+            </p>
+            {line.note ? (
+              <NoteTranslate ctx={translate.ctx} storeId={translate.storeId} text={line.note} />
+            ) : null}
+            {canVoid && !isNew ? (
+              voiding ? (
+                <div className="confirm-box">
+                  <div className="form-row">
+                    <label className="label" htmlFor={`void-${line.id}`}>
+                      {t.orderVoidReason}
+                    </label>
+                    <input
+                      id={`void-${line.id}`}
+                      className="field"
+                      value={reason}
+                      maxLength={100}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </div>
+                  <div className="actions">
+                    <AsyncButton
+                      variant="danger"
+                      onClick={() => apply((o) => voidSentLine(o, line.id, reason))}
+                    >
+                      {t.orderVoidConfirm}
+                    </AsyncButton>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setVoiding(false)}
+                    >
+                      {t.menuCancel}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setVoiding(true)}
+                >
+                  {t.orderVoid}
+                </button>
+              )
+            ) : mgrVoid && !isNew && line.status !== 'void' ? (
+              <ManagerVoid
+                ctx={mgrVoid.ctx}
+                orderId={mgrVoid.orderId}
+                lineId={line.id}
+                online={mgrVoid.online}
+              />
+            ) : null}
+          </>
+        )}
+      </div>
     </li>
   );
 }

@@ -11,13 +11,17 @@ import {
 import { bangkokDate, folioNights } from '@bestie/core';
 import type { FolioCharge, FolioRoom, FolioSettleMethod, Stay } from '@bestie/core';
 import { fmt, formatDateTime, useI18n } from '@bestie/i18n';
-import { AsyncButton, RoomBoard, Spinner } from '@bestie/ui';
-import type { BoardItem } from '@bestie/ui';
+import type { TableBox } from '@bestie/core';
+import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
+import { RoomPlan, roomBox, saveRoomLayout } from './PlanBoard';
+import type { RoomPlanItem } from './PlanBoard';
+
+const FOLIO_ROOM_COLS = 'id, store_id, name, active, sort, night_rate';
 
 type Loaded = {
   rooms: FolioRoom[];
@@ -27,6 +31,7 @@ type Loaded = {
   tills: { id: string; name: string }[];
   settlements: { folioId: string; amount: number; method: string }[];
   shopName: string;
+  boxes: Record<string, TableBox | null>;
 };
 type CheckIn = {
   roomId: string;
@@ -89,14 +94,18 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
     return () => window.clearTimeout(id);
   }, [printing]);
 
+  const roomsQ = (cols: string) =>
+    ctx.client
+      .from('folio_rooms')
+      .select(cols)
+      .eq('store_id', storeId ?? '')
+      .order('sort');
   const data = useRemote<Loaded>(async () => {
     if (!storeId) throw new Error('shop');
     const [rooms, stays, charges, shops, tills, settlements] = await Promise.all([
-      ctx.client
-        .from('folio_rooms')
-        .select('id, store_id, name, active, sort, night_rate')
-        .eq('store_id', storeId)
-        .order('sort'),
+      roomsQ(`${FOLIO_ROOM_COLS}, pos_x, pos_y, width, height`).then((r) =>
+        r.error ? roomsQ(FOLIO_ROOM_COLS) : r,
+      ),
       ctx.client
         .from('folios')
         .select(
@@ -128,6 +137,12 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
       if (s.id && s.name) names[s.id] = s.name;
     return {
       rooms: parseFolioRooms(rooms.data),
+      boxes: Object.fromEntries(
+        ((rooms.data ?? []) as unknown as Record<string, unknown>[]).map((r) => [
+          String(r.id),
+          roomBox(r),
+        ]),
+      ),
       stays: parseStays(stays.data),
       charges: charges.error ? [] : parseFolioCharges(charges.data),
       shops: names,
@@ -314,12 +329,17 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
 
       {d && d.rooms.length > 0 ? (
-        <RoomBoard
+        <RoomPlan
           label={t.foMapTitle}
-          items={d.rooms.map((r): BoardItem => {
+          viewKey="bestie-folio-view"
+          canArrange={canEdit}
+          onSaveLayout={(changed) => saveRoomLayout(ctx.client, 'folio', storeId ?? '', changed)}
+          onSaved={reload}
+          items={d.rooms.map((r): RoomPlanItem => {
+            const box = d.boxes[r.id] ?? null;
             const stay = open.find((s) => s.roomId === r.id);
-            if (!r.active) return { id: r.id, name: r.name, status: 'off', word: t.foRoomOff };
-            if (!stay) return { id: r.id, name: r.name, status: 'free', word: t.foVacant };
+            if (!r.active) return { id: r.id, box, name: r.name, status: 'off', word: t.foRoomOff };
+            if (!stay) return { id: r.id, box, name: r.name, status: 'free', word: t.foVacant };
             const due = folioBalance((d.charges ?? []).filter((c) => c.folioId === stay.id));
             const today = bangkokDate(nowMs);
             const word =
@@ -330,6 +350,7 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
                   : t.foOccupied;
             return {
               id: r.id,
+              box,
               name: r.name,
               status:
                 stay.checkOutOn && stay.checkOutOn < today

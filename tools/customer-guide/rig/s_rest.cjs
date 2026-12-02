@@ -20,6 +20,12 @@ const { T, BASE, open, shot, buttons } = require('./lib.cjs');
   await page.getByRole('button', { name: /ใส่ตะกร้า/ }).click();
   await page.waitForTimeout(800);
   console.log('after add:', (await buttons(page)).slice(-10).join(' | '));
+  await page
+    .getByText('ตะกร้าของคุณ')
+    .first()
+    .evaluate((e) => e.scrollIntoView({ block: 'start' }))
+    .catch(() => {});
+  await page.evaluate(() => window.scrollBy(0, -220));
   await shot(page, 'r04-basket');
   await page.getByRole('button', { name: /สั่งอาหาร \(2\)/ }).click();
   await page.waitForTimeout(1800);

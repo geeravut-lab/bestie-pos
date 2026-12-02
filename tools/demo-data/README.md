@@ -42,10 +42,14 @@ tips), two table-QR guest orders, guest feedback, 4 closed shifts (one 20 baht s
 ## Sets A–D and tours online (`growth` step)
 `node tools/demo-data/run.mjs remote growth` (needs migrations 82–88 and the `setup` step; safe to run again) switches the modules of sets A–D on where they fit and makes data to click through: **Island Kitchen** — a *Happy hour* promotion (20 % on weekdays 15:00–17:00), an upsell rule (basil rice suggests iced tea), a waiting list with two parties, the cashier clocked in, three guest feedbacks with two **service cases** (one acknowledged, one resolved), waste with reasons and the business manager's findings; **Breeze Café** — a coffee stamp card (5 stamps = a free latte), a monthly coffee pass and two **draft** LINE campaigns (inactive: nothing is sent and no member consent or LINE contact is faked); **Island Tours** (a new tours shop on the Pro plan) — two tour slots, a guest booking made through the online booking function with a **cash deposit of THB 720.00 recorded into the "Tour desk" till** (so the shift count includes it), and a counter booking with a PromptPay deposit. The tour link and QR are at the bottom of `/tours`. It uses the existing demo accounts; `cleanup --yes` removes it all.
 
+## The till, floor plan and room plans (`till` step)
+
+`node tools/demo-data/run.mjs remote till` (needs migrations 94 and 96 and the earlier steps; safe to run again) gives Island Kitchen and Breeze Café menu sections, lays out Island Kitchen's two zones (Indoor, Beach) as a real restaurant and places the rooms of **Sing Along** (two VIP rooms along the corridor, the small room across it) and **Palm Resort** (three bungalows on the beach, one by the garden) through `save_room_layout`, as the owner would.
+
 ## What it does NOT do (honestly)
 - **PromptPay and card payments are not simulated**: they only exist when Stripe's signed webhook confirms them, and faking that
   would put pretend Stripe payments in the books. Demo bills are cash, split cash, Bestie Credit and Points.
-- **Pictures are placeholders**: 40 colour tiles with an emoji (`make-images.mjs`), not photos of the dishes. Shops and people have no picture field.
+- **Pictures**: the `setup` step saves 40 placeholder tiles (`make-images.mjs`); the `photos` step replaces 37 of them with real photos from Wikimedia Commons under open licences (`photos/CREDITS.md`, fetched by `fetch-photos.mjs`). Shops and people have no picture field.
 - The history bills are ordinary cash bills made the same way as today's, only dated in the past (walk-in sales, no members, so no
   Credit / Points in the past). To allow dates older than the app's two-day offline window, the order table's "business date is
   today" guard is switched off inside that one transaction; nothing else is relaxed.

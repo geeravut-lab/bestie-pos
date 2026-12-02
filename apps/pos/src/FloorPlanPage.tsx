@@ -10,6 +10,7 @@ import {
   formatTHB,
   itemCount,
   layoutZone,
+  liveLines,
   minutesSeated,
   orderBill,
   planHeight,
@@ -23,7 +24,7 @@ import type { Dict, ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner, useAsyncAction } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
-import { useOpenOrders } from '@bestie/offline';
+import { useOnline, useOpenOrders } from '@bestie/offline';
 import { billConfigFor, usePosData, usePosStore } from './posData';
 import type { PosConfig, PosTable } from './posData';
 import { openOrder } from './orderActions';
@@ -31,6 +32,8 @@ import { setTillIntent } from './OrderPage';
 import { LoadFailed, Loading, NeedsDevice, Page } from './PosBits';
 import { TableManager } from './TableManager';
 import { TableQr } from './TableQr';
+import { ManagerCancelBill } from './ManagerCancelBill';
+import { printBillCheck } from './checkPrint';
 
 type View = 'plan' | 'list';
 const VIEW_KEY = 'bestie-floor-view';
@@ -498,6 +501,13 @@ function TableSheet({
   onNewBill: () => Promise<void>;
 }) {
   const { t } = useI18n();
+  const online = useOnline();
+  const canEdit = ctx.isOwner || ctx.permissions.includes('order.create');
+  const [notes, setNotes] = useState<
+    Record<string, { kind: 'success' | 'error'; text: string } | null>
+  >({});
+  const [cancelled, setCancelled] = useState(false);
+  const onCancelled = () => setCancelled(true);
   const go = (o: OrderDoc, tool?: 'pay' | 'more') => {
     if (tool) setTillIntent(o.id, tool);
     ctx.navigate(`/order/${o.id}`);
@@ -511,6 +521,7 @@ function TableSheet({
         aria-label={fmt(t.planTableTitle, { name: table.name })}
       >
         <h2>{fmt(t.planTableTitle, { name: table.name })}</h2>
+        {cancelled ? <Notice kind="success">{t.cancelBillDone}</Notice> : null}
         {orders.map((o) => (
           <div key={o.id} className="plan-bill">
             <p className="tabular">
@@ -530,10 +541,42 @@ function TableSheet({
                   {t.payButton}
                 </button>
               ) : null}
+              <AsyncButton
+                variant="secondary"
+                disabled={liveLines(o).length === 0}
+                onClick={async () => {
+                  setNotes((n) => ({ ...n, [o.id]: null }));
+                  const r = await printBillCheck({
+                    ctx,
+                    order: o,
+                    config,
+                    tableName: table.name,
+                    lang: config.defaultLang,
+                  });
+                  setNotes((n) => ({
+                    ...n,
+                    [o.id]: r.ok
+                      ? { kind: 'success', text: r.pdf ? t.tillCheckPdf : t.tillCheckPrinted }
+                      : { kind: 'error', text: errorText(r.error, t) },
+                  }));
+                }}
+              >
+                {t.tillPrintCheck}
+              </AsyncButton>
               <button type="button" className="btn btn-secondary" onClick={() => go(o, 'more')}>
                 {t.planBillTools}
               </button>
             </div>
+            {notes[o.id] ? <Notice kind={notes[o.id]!.kind}>{notes[o.id]!.text}</Notice> : null}
+            {canEdit ? (
+              <ManagerCancelBill
+                ctx={ctx}
+                orderId={o.id}
+                number={o.number}
+                online={online}
+                onDone={onCancelled}
+              />
+            ) : null}
           </div>
         ))}
         <div className="plan-actions">

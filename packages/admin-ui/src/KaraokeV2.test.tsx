@@ -93,7 +93,9 @@ describe('<KaraokePage> pause, packages and extending', () => {
     cleanup();
     const db2 = liveDb({ karaoke_rooms: [room], karaoke_sessions: [live({ paused_at: ago(5) })] });
     wrap(<KaraokePage ctx={ctx(db2.client)} />);
-    expect(await screen.findByText(/Paused \(the clock is not counting\)/)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(/Paused \(the clock is not counting\)/)).length,
+    ).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Resume the clock' }));
     await waitFor(() => expect(db2.rpcs.some((r) => r.fn === 'karaoke_resume')).toBe(true));
   });
@@ -113,7 +115,7 @@ describe('<KaraokePage> pause, packages and extending', () => {
     });
     wrap(<KaraokePage ctx={ctx(db.client)} />);
     expect(await screen.findByText(/60 minutes included in the package/)).toBeTruthy();
-    expect(screen.getByText(/0:19:5\d left|0:20:00 left/)).toBeTruthy();
+    expect(screen.getAllByText(/0:19:5\d left|0:20:00 left/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Billed 60 minutes/)).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText('Extend with'), 'p2');
     await userEvent.click(screen.getByRole('button', { name: 'Extend' }));
@@ -161,7 +163,7 @@ describe('<KaraokeBookingsPage>', () => {
     const nav: string[] = [];
     const db = liveDb({ karaoke_rooms: [room], karaoke_bookings: [booking({})] });
     wrap(<KaraokeBookingsPage ctx={ctx(db.client, (p) => nav.push(p))} />);
-    expect(await screen.findByText('Anna')).toBeTruthy();
+    expect((await screen.findAllByText('Anna'))[0]).toBeTruthy();
     expect(screen.getByText('19:00–21:00')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Start the room' }));
     await waitFor(() => expect(nav).toEqual(['/karaoke']));

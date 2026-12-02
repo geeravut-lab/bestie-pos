@@ -8,10 +8,11 @@ import {
   parseStays,
   statementLines,
 } from '@bestie/core';
-import { folioNights } from '@bestie/core';
+import { bangkokDate, folioNights } from '@bestie/core';
 import type { FolioCharge, FolioRoom, FolioSettleMethod, Stay } from '@bestie/core';
 import { fmt, formatDateTime, useI18n } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, RoomBoard, Spinner } from '@bestie/ui';
+import type { BoardItem } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
@@ -57,6 +58,7 @@ const satangToBaht = (n: number | null): string => (n == null ? '' : String(n / 
 /** Phase 4: rooms, guests in the house, the charges on each stay, and check-out (module `folio`, Resort plan). */
 export function FolioPage({ ctx }: { ctx: PageContext }) {
   const { t, lang } = useI18n();
+  const [nowMs] = useState(() => Date.now());
   const locale = lang === 'th' ? ('th-TH' as const) : ('en-GB' as const);
   const money = (n: number) => formatTHB(n, locale);
   const storeId = ctx.storeId ?? ctx.homeStoreId ?? null;
@@ -311,6 +313,44 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
       ) : null}
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
 
+      {d && d.rooms.length > 0 ? (
+        <RoomBoard
+          label={t.foMapTitle}
+          items={d.rooms.map((r): BoardItem => {
+            const stay = open.find((s) => s.roomId === r.id);
+            if (!r.active) return { id: r.id, name: r.name, status: 'off', word: t.foRoomOff };
+            if (!stay) return { id: r.id, name: r.name, status: 'free', word: t.foVacant };
+            const due = folioBalance((d.charges ?? []).filter((c) => c.folioId === stay.id));
+            const today = bangkokDate(nowMs);
+            const word =
+              stay.checkOutOn && stay.checkOutOn < today
+                ? t.foOverdue
+                : stay.checkOutOn === today
+                  ? t.foOutToday
+                  : t.foOccupied;
+            return {
+              id: r.id,
+              name: r.name,
+              status:
+                stay.checkOutOn && stay.checkOutOn < today
+                  ? 'bill'
+                  : stay.checkOutOn === today
+                    ? 'waiting'
+                    : 'served',
+              word,
+              tag: stay.guestName,
+              sub: money(due),
+            };
+          })}
+          onPick={(id) => {
+            const stay = open.find((s) => s.roomId === id);
+            globalThis.document
+              ?.getElementById(stay ? `folio-stay-${stay.id}` : 'folio-check-in')
+              ?.scrollIntoView({ block: 'start' });
+          }}
+        />
+      ) : null}
+
       <section className="card admin-card" aria-label={t.foInHouse}>
         <h2>{t.foInHouse}</h2>
         {d && open.length === 0 ? <p className="muted">{t.foNoStays}</p> : null}
@@ -319,7 +359,7 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
             const mine = (d?.charges ?? []).filter((c) => c.folioId === s.id);
             const due = folioBalance(mine);
             return (
-              <li key={s.id} className="member-row">
+              <li key={s.id} id={`folio-stay-${s.id}`} className="member-row">
                 <div className="member-head">
                   <strong>{roomOf(s.roomId)}</strong>
                   <span>{s.guestName}</span>
@@ -516,6 +556,7 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
             className="card admin-card auth-form"
             onSubmit={(e) => e.preventDefault()}
             aria-label={t.foCheckIn}
+            id="folio-check-in"
           >
             <h2>{t.foCheckIn}</h2>
             <div className="form-row">

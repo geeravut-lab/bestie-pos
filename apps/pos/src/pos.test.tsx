@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addLine, newOrder, sendNew } from '@bestie/core';
 import type { OrderDoc } from '@bestie/core';
 import {
@@ -15,6 +15,19 @@ import { FloorPlanPage } from './FloorPlanPage';
 import { OrderPage } from './OrderPage';
 import { OrdersPage } from './OrdersPage';
 import { ORG, STORE, baseTables, bindTablet, mountEn, pageCtx, posClient } from './testKit';
+
+// jsdom has no canvas: the bill is drawn as a tiny fake picture and saved as a PDF
+vi.mock('./printing/browser', () => ({
+  browserDeps: () => ({
+    draw: async () => ({
+      width: 576,
+      height: 8,
+      rgba: () => new Uint8Array(576 * 8 * 4),
+      jpeg: async () => new Uint8Array([1]),
+    }),
+    savePdf: () => {},
+  }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -133,6 +146,26 @@ describe('<FloorPlanPage>', () => {
       orderId: ID,
       tool: 'pay',
     });
+  });
+
+  it('the table sheet prints the bill straight away and the table turns "bill printed"', async () => {
+    bindTablet();
+    await seed({}, 1);
+    mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
+    await userEvent.click(await screen.findByRole('button', { name: /T1/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Table T1' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Print the bill' }));
+    expect(await within(sheet).findByText(/This table now waits to pay/)).toBeTruthy();
+    await waitFor(async () => expect((await getOrder(ID))?.billPrintedAt).toBeTruthy());
+  });
+
+  it('the table sheet offers "Cancel the table (PIN)" to people who take orders', async () => {
+    bindTablet();
+    await seed({}, 1);
+    mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
+    await userEvent.click(await screen.findByRole('button', { name: /T1/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Table T1' });
+    expect(within(sheet).getByRole('button', { name: 'Cancel the table (PIN)' })).toBeTruthy();
   });
 
   it('a table shows its state on the plan: waiting for food once something is ordered, bill printed after the check', async () => {

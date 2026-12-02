@@ -1112,3 +1112,80 @@
   min-height: 2.25rem;
   font-size: 0.9rem;
 }
+
+/* ── room boards (karaoke rooms, resort rooms): the floor plan's tiles and status words ── */
+.room-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.room-tile {
+  position: relative;
+  min-height: 6.5rem;
+  padding-top: 1rem;
+}
+.room-board .plan-tag {
+  top: 0;
+}
+.room-sub {
+  color: var(--bp-muted);
+  font-size: 0.8rem;
+}
+.plan-table[data-status] .room-sub {
+  color: var(--bp-ink);
+}
+
+/* ── calendar: the same status language (word + colour) ─────────────────── */
+.cal-appt {
+  border-left: 5px solid var(--bp-field-border);
+}
+.cal-appt.cal-booked {
+  border-left-color: var(--bp-status-qr-line);
+  background: var(--bp-info-bg);
+}
+.cal-appt.cal-confirmed {
+  border-left-color: var(--bp-primary);
+  background: var(--bp-surface);
+}
+.cal-appt.cal-arrived {
+  border-left-color: var(--bp-status-waiting-line);
+  background: var(--bp-warning-bg);
+}
+.cal-appt.cal-in_service {
+  border-left-color: var(--bp-primary);
+  background: var(--bp-mint);
+}
+.cal-appt.cal-done {
+  border-left-color: var(--bp-disabled-fg);
+}
+.cal-appt.cal-cancelled,
+.cal-appt.cal-no_show {
+  border-left-color: var(--bp-danger-fg);
+}
+.cal-word {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: none;
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.cal-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.cal-legend .cal-appt {
+  position: static;
+  display: inline-block;
+  width: 1.5rem;
+  height: 1rem;
+  padding: 0;
+}

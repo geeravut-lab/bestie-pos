@@ -64,6 +64,19 @@ function swimlane(f) {
   return `<table class="lane"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
+// screenshots of a flow (tools/staff-guide/shots, taken from the real app on a local copy with the demo data)
+const guideShots = join(here, '..', 'staff-guide', 'shots');
+function flowShots(f) {
+  const list = (f.shots || []).filter(([n]) => existsSync(join(guideShots, `${n}.jpg`)));
+  if (list.length === 0) return '';
+  return `<h3>ภาพหน้าจอ</h3><div class="fshots">${list
+    .map(
+      ([n, c]) =>
+        `<figure><img src="data:image/jpeg;base64,${b64(join(guideShots, `${n}.jpg`))}"><figcaption>${esc(c)}</figcaption></figure>`,
+    )
+    .join('')}</div>`;
+}
+
 function flowHtml(f) {
   const steps = f.steps
     .map(
@@ -82,6 +95,7 @@ ${pre ? `<div class="pre"><b>เตรียมก่อนเริ่ม</b><u
 <h3>ขั้นตอนทดสอบ</h3>
 <table class="steps"><thead><tr><th>#</th><th>ใคร</th><th>ที่ไหน</th><th>ทำอะไร</th><th>ผลลัพธ์ที่ต้องเห็น</th><th>ผล</th></tr></thead><tbody>${steps}</tbody></table>
 ${notes ? `<div class="notes"><b>หมายเหตุ</b><ul>${notes}</ul></div>` : ''}
+${flowShots(f)}
 <p class="rec">บันทึกผู้ทดสอบ: ________________ วันที่: ____________ ข้อบกพร่องที่พบ: ______________________________________________</p>
 </section>`;
 }
@@ -156,6 +170,7 @@ table.lane th{text-align:center;font-size:8.6pt}table.lane td{height:20pt;paddin
 table.steps tr{page-break-inside:avoid}.n{width:16pt;text-align:center;font-weight:700}.who{width:52pt;font-weight:600}.where{width:62pt;color:#334}.exp{background:#f4fbf6}.chk{width:44pt;font-size:8pt;white-space:nowrap}
 .box{display:inline-block;width:8pt;height:8pt;border:1px solid #556;margin-right:2pt;vertical-align:middle}
 .rec{font-size:8.5pt;color:#556;margin-top:8pt;border-top:1px dashed #9ab}
+.fshots{display:flex;flex-wrap:wrap;gap:6pt}.fshots figure{margin:0;flex:0 0 calc(33.3% - 4pt);page-break-inside:avoid}.fshots img{width:100%;max-height:70mm;object-fit:cover;object-position:top;border:1px solid #ccd;border-radius:4pt}.fshots figcaption{font-size:8pt;color:#4f6577}
 .role{display:flex;gap:10pt;page-break-inside:avoid;margin-bottom:12pt;border:1px solid #cfe9e6;border-radius:6pt;padding:8pt}.rtxt{flex:1}.role h3{margin-top:0;font-size:12.5pt}.shot{width:46mm;height:auto;border:1px solid #ccd;border-radius:6pt;align-self:flex-start}
 .app{color:#556;margin:0 0 3pt}.two{display:flex;gap:10pt}.two>div{flex:1}.two ul{margin:2pt 0;padding-left:12pt;font-size:9pt}.g{color:#0a7a3a}.r{color:#b3261e}.acc{font-size:8.6pt;margin:4pt 0 0;color:#334}
 table.perm th.v{writing-mode:vertical-rl;text-align:left;height:56pt}table.perm td.c{text-align:center;color:var(--p);font-weight:700;width:20pt}

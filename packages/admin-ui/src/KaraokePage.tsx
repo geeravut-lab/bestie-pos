@@ -15,7 +15,8 @@ import {
 } from '@bestie/core';
 import type { KaraokePackage, KaraokeRoom, KaraokeSession, StaffSong } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
-import { AsyncButton, QrSvg, Spinner } from '@bestie/ui';
+import { AsyncButton, QrSvg, RoomBoard, Spinner } from '@bestie/ui';
+import type { BoardItem } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
@@ -274,6 +275,49 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
       ) : null}
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
       {d && d.rooms.length === 0 ? <p className="muted">{t.karNoRooms}</p> : null}
+      {d && d.rooms.length > 0 ? (
+        <RoomBoard
+          label={t.karMapTitle}
+          items={d.rooms.map((room): BoardItem => {
+            const live = d.sessions.find((s) => s.roomId === room.id && !s.endedAt);
+            if (!room.active)
+              return { id: room.id, name: room.name, status: 'off', word: t.karInactive };
+            if (!live) return { id: room.id, name: room.name, status: 'free', word: t.karFree };
+            const el = sessionElapsedSeconds(live, now);
+            const left = live.includedMinutes > 0 ? live.includedMinutes * 60 - el : null;
+            if (live.pausedAt)
+              return {
+                id: room.id,
+                name: room.name,
+                status: 'waiting',
+                word: t.karPaused,
+                tag: formatClock(el),
+              };
+            if (left !== null && left < 0)
+              return {
+                id: room.id,
+                name: room.name,
+                status: 'bill',
+                word: fmt(t.karOver, { time: formatClock(-left) }),
+                tag: formatClock(el),
+              };
+            return {
+              id: room.id,
+              name: room.name,
+              status: 'served',
+              word: t.karInUse,
+              tag:
+                left !== null ? fmt(t.karTimeLeft, { time: formatClock(left) }) : formatClock(el),
+              sub: live.guests ? `${live.guests}` : null,
+            };
+          })}
+          onPick={(id) =>
+            globalThis.document
+              ?.getElementById(`kar-room-${id}`)
+              ?.scrollIntoView({ block: 'start' })
+          }
+        />
+      ) : null}
       <ul className="member-list">
         {(d?.rooms ?? []).map((room) => {
           const mine = (d?.sessions ?? []).filter((s) => s.roomId === room.id);
@@ -293,7 +337,7 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
           const left =
             live && live.includedMinutes > 0 ? live.includedMinutes * 60 - elapsed : null;
           return (
-            <li key={room.id} className="member-row">
+            <li key={room.id} id={`kar-room-${room.id}`} className="member-row">
               <div className="member-head">
                 <strong>{room.name}</strong>
                 <span className="badge">

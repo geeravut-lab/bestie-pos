@@ -126,4 +126,57 @@ describe('<AppShell>', () => {
     expect(onNavigate).toHaveBeenCalledWith('/shift', true); // replaces the entry the sheet reserved
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('More sheet opens on the current page and shows ↑ / ↓ hints while items are hidden above or below', async () => {
+    // jsdom has no layout: give the list a fixed size (100 px window over 400 px of items)
+    const proto = HTMLElement.prototype;
+    const saved = ['clientHeight', 'scrollHeight', 'offsetHeight', 'offsetTop'].map(
+      (k) => [k, Object.getOwnPropertyDescriptor(proto, k)] as const,
+    );
+    Object.defineProperty(proto, 'clientHeight', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).classList.contains('sheet-list') ? 100 : 0;
+      },
+    });
+    Object.defineProperty(proto, 'scrollHeight', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).classList.contains('sheet-list') ? 400 : 0;
+      },
+    });
+    Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => 20 });
+    Object.defineProperty(proto, 'offsetTop', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).getAttribute('aria-current') === 'page' ? 300 : 0;
+      },
+    });
+    try {
+      wrap(
+        <AppShell {...props} path="/shift">
+          <p>content</p>
+        </AppShell>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'More' }));
+      const list = document.querySelector('.sheet-list') as HTMLElement;
+      expect(list.scrollTop).toBe(260); // the current page (Shift) is centred: 300 - (100 - 20) / 2
+      expect(screen.getByRole('button', { name: /More above/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /More below/ })).toBeTruthy();
+
+      list.scrollTop = 0;
+      list.dispatchEvent(new Event('scroll'));
+      expect(await screen.findByRole('button', { name: /More below/ })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /More above/ })).toBeNull();
+
+      list.scrollTop = 300; // at the end: nothing hidden below
+      list.dispatchEvent(new Event('scroll'));
+      expect(await screen.findByRole('button', { name: /More above/ })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /More below/ })).toBeNull();
+    } finally {
+      for (const [k, d] of saved) {
+        if (d) Object.defineProperty(proto, k, d);
+        else delete (proto as unknown as Record<string, unknown>)[k];
+      }
+    }
+  });
 });

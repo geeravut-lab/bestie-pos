@@ -18,7 +18,9 @@ const step = async (name, fn) => {
     await page.waitForTimeout(500);
     console.log('kb lengths:', (await buttons(page)).slice(6).join(' | '));
     await page.getByRole('button', { name: '120 นาที' }).click();
-    await page.locator('input[type=date]').fill('2026-11-27');
+    await page
+      .locator('input[type=date]')
+      .fill(new Date(Date.now() + 7 * 3600e3 + 86400e3).toISOString().slice(0, 10));
     await page.waitForTimeout(1500);
     await shot(page, 'k02-times', { full: true });
     console.log('kb times:', (await buttons(page)).slice(6).join(' | '));

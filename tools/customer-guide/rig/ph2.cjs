@@ -33,10 +33,15 @@ const step = async (name, fn) => {
     console.log('btns', (await buttons(page)).slice(0, 12).join(' | '));
   });
   await step('cust', async () => {
+    await page.getByRole('button', { name: 'ลูกค้าและแต้ม' }).click();
+    await page.waitForTimeout(600);
     await page.getByRole('button', { name: 'ใส่ลูกค้าในบิล' }).click();
     await page.waitForTimeout(800);
     await page.getByLabel('ค้นหาสมาชิก').fill('Anna Berg');
-    await page.getByRole('button', { name: 'ค้นหา' }).click();
+    await page
+      .locator('.till-drawer.is-open')
+      .getByRole('button', { name: 'ค้นหา', exact: true })
+      .click();
     await page.waitForTimeout(1500);
     await shot(page, 'y03-cust');
     await page
@@ -45,6 +50,11 @@ const step = async (name, fn) => {
       .click();
     await page.waitForTimeout(2000);
     await shot(page, 'y04-attached');
+    await page
+      .getByRole('button', { name: 'ปิด ลูกค้าและแต้ม' })
+      .click()
+      .catch(() => {});
+    await page.waitForTimeout(500);
   });
   await step('pay', async () => {
     await page.getByRole('button', { name: 'รับเงิน' }).click();

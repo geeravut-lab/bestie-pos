@@ -9,7 +9,9 @@ const pre = which === 'Lotus Spa' ? 'p' : 's';
   await shot(page, `${pre}01-services`);
   await page.locator('main button').filter({ hasText: /นาที/ }).first().click();
   await page.waitForTimeout(500);
-  await page.locator('input[type=date]').fill('2026-11-26');
+  await page
+    .locator('input[type=date]')
+    .fill(new Date(Date.now() + 7 * 3600e3 + 86400e3).toISOString().slice(0, 10));
   await page.waitForTimeout(1500);
   await shot(page, `${pre}02-times`, { full: true });
   const slot = page

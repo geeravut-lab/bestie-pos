@@ -31,7 +31,9 @@ const step = async (name, fn) => {
     await page.waitForTimeout(2200);
     await page.locator('main button').filter({ hasText: /นาที/ }).first().click();
     await page.waitForTimeout(400);
-    await page.locator('input[type=date]').fill('2026-11-27');
+    await page
+      .locator('input[type=date]')
+      .fill(new Date(Date.now() + 7 * 3600e3 + 86400e3).toISOString().slice(0, 10));
     await page.waitForTimeout(1500);
     await page
       .locator('main button')

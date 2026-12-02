@@ -134,7 +134,7 @@ select t_rows(null, 'service_role', $$select 1 where not public.weekly_pattern_h
 select t_rows('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select 1 from public.resource_weekly_offs$$, 2, 'everyone in the shop can see the weekly days off');
 select t_rows('00000000-0000-0000-0000-0000000000e5', 'authenticated', $$select 1 from public.resource_weekly_offs$$, 0, 'another business cannot');
 select t_err('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select public.delete_weekly_off((select id from public.resource_weekly_offs limit 1))$$, '42501', 'a cashier cannot remove one');
-select t_rows('00000000-0000-0000-0000-0000000000b2', 'authenticated', $$select public.delete_weekly_off((select id from public.resource_weekly_offs where weekday = t_wd(10)))$$, 1, 'the manager removes the lunch break');
+select t_rows('00000000-0000-0000-0000-0000000000b2', 'authenticated', $$select public.delete_weekly_off((select id from public.resource_weekly_offs where weekday = t_wd(10) and from_time = '13:00'))$$, 1, 'the manager removes the lunch break');
 select t_val('00000000-0000-0000-0000-0000000000d4', 'authenticated', 'ok4', $$select public.book_appointment(t_bk(24, '13:15', 'Eve'))::text$$);
 select t_rows(null, 'service_role', $$select 1 from public.audit_log where entity = 'resource_weekly_offs'$$, 3, 'every change is in the audit trail (2 saves, 1 removal... one save for each call)');
 

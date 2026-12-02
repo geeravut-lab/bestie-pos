@@ -15,7 +15,7 @@ import { AsyncButton, Spinner, useAsyncAction } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import { PlanCanvas, PlanEditor, PlanSeats, drawnBox } from '@bestie/admin-ui';
 import type { PageContext } from '@bestie/auth';
-import { useOnline, useOpenOrders } from '@bestie/offline';
+import { setDeviceBinding, useOnline, useOpenOrders } from '@bestie/offline';
 import { billConfigFor, usePosData, usePosStore } from './posData';
 import type { PosConfig, PosTable } from './posData';
 import { openOrder } from './orderActions';
@@ -64,6 +64,7 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   const [calling, setCalling] = useState<Set<string>>(() => new Set());
   const onCalls = useCallback((ids: Set<string>) => setCalling(ids), []);
   const [opening, setOpening] = useState<PosTable | null>(null);
+  const [picking, setPicking] = useState<PosTable | null>(null);
   const [acting, setActing] = useState<PosTable | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Map<string, TableBox>>(() => new Map());
@@ -83,6 +84,9 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   if (remote.status === 'error' || !remote.data) return <LoadFailed onRetry={remote.reload} />;
   const { tables, config, stale } = remote.data;
 
+  const pendingId = binding && !opening && !picking ? takePending() : null;
+  const pending = pendingId ? (tables.find((x) => x.id === pendingId) ?? null) : null;
+  if (pending) queueMicrotask(() => setOpening(pending));
   const ordersOf = (tableId: string): OrderDoc[] => orders.filter((o) => o.tableId === tableId);
   const zones = new Map<string, PosTable[]>();
   for (const tb of tables) zones.set(tb.zone, [...(zones.get(tb.zone) ?? []), tb]);
@@ -100,7 +104,9 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   };
   const tap = (tb: PosTable) => {
     if (ordersOf(tb.id).length > 0) return setActing(tb);
+    // every table answers a tap: one that is not set up as a shop device yet first asks which device it is
     if (binding) setOpening(tb);
+    else setPicking(tb);
   };
   const open = async (tb: PosTable, covers: number | null) => {
     if (!binding) return;
@@ -124,7 +130,6 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
         status={tableStatus(mine, calling.has(tb.id))}
         minutes={minutesSeated(mine, nowMs)}
         config={config}
-        canOpen={binding !== null}
         onTap={() => tap(tb)}
       />
     );
@@ -252,6 +257,20 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
         />
       ) : null}
 
+      {picking && storeId ? (
+        <PickDeviceSheet
+          ctx={ctx}
+          storeId={storeId}
+          table={picking}
+          onClose={() => setPicking(null)}
+          onPicked={() => {
+            // choosing a device may bring up "Who's working?" first: remember the table and open it right after
+            rememberPending(picking.id);
+            setOpening(picking);
+            setPicking(null);
+          }}
+        />
+      ) : null}
       {opening ? (
         <OpenTableSheet
           table={opening}
@@ -282,7 +301,6 @@ function TableCard({
   status,
   minutes,
   config,
-  canOpen,
   onTap,
 }: {
   table: PosTable;
@@ -290,7 +308,6 @@ function TableCard({
   status: TableStatus;
   minutes: number | null;
   config: PosConfig;
-  canOpen: boolean;
   onTap: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -324,7 +341,6 @@ function TableCard({
       data-status={status}
       data-shape={shape}
       data-bills={orders.length > 1 || undefined}
-      disabled={!busy && !canOpen}
       onClick={onTap}
     >
       {table.box ? <PlanSeats box={drawnBox(table.box)} seats={table.seats} /> : null}
@@ -558,4 +574,113 @@ async function savePlan(
     if (err) return err.code === '42501' ? 'err_forbidden' : 'err_save_failed';
   }
   return null;
+}
+
+const PENDING_KEY = 'bestie-pending-table';
+/** The table tapped while choosing this device: "Who's working?" may come in between, so it is kept for this tab only. */
+function rememberPending(id: string) {
+  try {
+    globalThis.sessionStorage?.setItem(PENDING_KEY, id);
+  } catch {
+    /* storage blocked: the table is simply tapped again */
+  }
+}
+function takePending(): string | null {
+  try {
+    const v = globalThis.sessionStorage?.getItem(PENDING_KEY) ?? null;
+    if (v) globalThis.sessionStorage?.removeItem(PENDING_KEY);
+    return v;
+  } catch {
+    return null;
+  }
+}
+
+type DeviceRow = {
+  id: string;
+  store_id: string;
+  name: string;
+  code: string | null;
+  role: 'cashier' | 'staff' | 'kds';
+  station: 'kitchen' | 'bar' | null;
+  revenue_pos_id: string | null;
+  reader_id: string | null;
+};
+
+/**
+ * A tap on a table of a phone / tablet that is not set up as a shop device yet (owner report 2 Dec 2026: free and
+ * calling tables "did nothing"). Choosing the device only changes this browser, like the button on the Shop devices
+ * page, so anyone who can open the floor plan may do it; then the table opens as usual.
+ */
+function PickDeviceSheet({
+  ctx,
+  storeId,
+  table,
+  onClose,
+  onPicked,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  table: PosTable;
+  onClose: () => void;
+  onPicked: () => void;
+}) {
+  const { t } = useI18n();
+  const [rows, setRows] = useState<DeviceRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const r = await ctx.client
+        .from('devices')
+        .select('id, store_id, name, code, role, station, revenue_pos_id, reader_id')
+        .eq('store_id', storeId)
+        .eq('active', true)
+        .neq('role', 'kds')
+        .order('name');
+      if (!live) return;
+      if (r.error) setFailed(true);
+      else setRows((r.data ?? []) as unknown as DeviceRow[]);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [ctx.client, storeId]);
+  const use = async (d: DeviceRow) => {
+    setDeviceBinding({
+      deviceId: d.id,
+      storeId: d.store_id,
+      orgId: ctx.orgId,
+      name: d.name,
+      code: d.code ?? 'A',
+      role: d.role,
+      station: d.station,
+      posId: d.revenue_pos_id,
+      reader: d.reader_id !== null,
+    });
+    onPicked();
+  };
+  return (
+    <div className="sheet-backdrop">
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={t.planPickTitle}>
+        <h2>{t.planPickTitle}</h2>
+        <p className="muted">{fmt(t.planPickIntro, { table: table.name })}</p>
+        {failed ? <Notice kind="error">{t.planPickFailed}</Notice> : null}
+        {rows === null && !failed ? <Spinner /> : null}
+        {rows && rows.length === 0 ? <Notice kind="info">{t.planPickNone}</Notice> : null}
+        <div className="plan-actions">
+          {(rows ?? []).map((d) => (
+            <AsyncButton key={d.id} onClick={() => use(d)}>
+              {fmt(t.planPickUse, { name: d.name })}
+            </AsyncButton>
+          ))}
+          <AsyncButton variant="secondary" onClick={() => ctx.navigate('/devices')}>
+            {t.posGoDevices}
+          </AsyncButton>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {t.menuCancel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

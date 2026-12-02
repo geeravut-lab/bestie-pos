@@ -804,6 +804,52 @@
   font-size: 0.72rem;
   font-weight: 700;
 }
+/* The text of a table on the plan follows the table's own size (owner report 2 Dec 2026: on a phone a round
+   two-seater is ~40 px wide and its status word spilled out). Each slot is a size container: the name scales,
+   the status word takes at most two short lines, and on a small table it is kept for screen readers only —
+   the colour and the legend still say the state. */
+.plan-slot {
+  container-type: size;
+}
+.plan-slot .plan-table strong {
+  font-size: clamp(0.62rem, 24cqmin, 1.1rem);
+  line-height: 1.1;
+}
+.plan-slot .plan-status {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(0.55rem, 11cqmin, 0.72rem);
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.plan-slot .plan-tag {
+  max-width: 100%;
+  font-size: clamp(0.55rem, 10cqmin, 0.68rem);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@container (max-width: 84px) {
+  .plan-slot .plan-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container (max-height: 46px) {
+  .plan-slot .plan-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .plan-slot .plan-table[data-shape='round'] {
   border-radius: 999px;
 }

@@ -214,7 +214,7 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed();
     mount();
-    const box = await screen.findByLabelText('Scan a barcode');
+    const box = await screen.findByLabelText('Search the menu or scan a barcode');
     await userEvent.type(box, 'pad-0001{Enter}');
     await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(1));
     expect(await screen.findByText('Added: Pad Thai')).toBeTruthy();
@@ -228,7 +228,10 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed();
     mount();
-    await userEvent.type(await screen.findByLabelText('Scan a barcode'), 'EGG-0001{Enter}');
+    await userEvent.type(
+      await screen.findByLabelText('Search the menu or scan a barcode'),
+      'EGG-0001{Enter}',
+    );
     await waitFor(async () =>
       expect((await getOrder(ID))?.lines[0]).toMatchObject({
         unitPrice: 7000,
@@ -242,7 +245,7 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed();
     mount();
-    const box = await screen.findByLabelText('Scan a barcode');
+    const box = await screen.findByLabelText('Search the menu or scan a barcode');
     await userEvent.type(box, 'NOPE-9999{Enter}');
     expect(await screen.findByText('No item has this barcode.')).toBeTruthy();
     await userEvent.type(box, 'TOM-0001{Enter}');
@@ -258,9 +261,7 @@ describe('<OrderPage>', () => {
       4;
     mountEn(<OrderPage ctx={pageCtx(posClient(tables), { path: `/order/${ID}` })} orderId={ID} />);
     const padThai = await screen.findByRole('button', { name: /Pad Thai/ });
-    expect(padThai.querySelector('img.item-pic')?.getAttribute('src')).toBe(
-      '/api/menu-image?i=i1&v=4',
-    );
+    expect(padThai.querySelector('img')?.getAttribute('src')).toBe('/api/menu-image?i=i1&v=4');
     expect(
       (await screen.findByRole('button', { name: /Fried rice/ })).querySelector('img'),
     ).toBeNull();

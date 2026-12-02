@@ -176,12 +176,12 @@ describe('taking cash', () => {
     bindTablet();
     await seed();
     mountOrder(baseTables(), { permissions: ['order.create'] });
-    await screen.findByRole('button', { name: /^Pad Thai/ });
+    await screen.findByRole('button', { name: /^ผัดไทย/ });
     expect(screen.queryByRole('button', { name: 'Take payment' })).toBeNull();
     cleanup();
     setDeviceBinding(null);
     mountOrder();
-    await screen.findByRole('button', { name: /^Pad Thai/ });
+    await screen.findByRole('button', { name: /^ผัดไทย/ });
     expect(screen.queryByRole('button', { name: 'Take payment' })).toBeNull();
   });
 

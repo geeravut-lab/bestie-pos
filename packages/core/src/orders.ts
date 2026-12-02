@@ -52,6 +52,8 @@ export type OrderDoc = {
   pointsUsed?: number;
   pointsDiscount?: Satang;
   covers: number | null;
+  /** When the bill (check) was last printed for the guests; the floor plan then shows "waiting to pay". */
+  billPrintedAt?: string | null;
   note: string | null;
   openedBy: string | null;
   deviceId: string | null;
@@ -285,6 +287,11 @@ export function moveToTable(o: OrderDoc, tableId: string | null): OrderDoc {
   assertOpen(o);
   return { ...o, tableId };
 }
+/** The check was printed for the guests (or printed again): the floor plan shows the table as waiting to pay. */
+export function markBillPrinted(o: OrderDoc, now: number): OrderDoc {
+  assertOpen(o);
+  return { ...o, billPrintedAt: new Date(now).toISOString() };
+}
 export function setCovers(o: OrderDoc, covers: number | null): OrderDoc {
   assertOpen(o);
   return { ...o, covers: covers === null ? null : Math.min(99, Math.max(1, Math.round(covers))) };
@@ -421,6 +428,7 @@ export function rowsToOrder(
     pointsUsed: int(r.points_used) ?? 0,
     pointsDiscount: int(r.points_discount) ?? 0,
     covers: int(r.covers),
+    billPrintedAt: str(r.bill_printed_at),
     note: str(r.note),
     openedBy: str(r.opened_by),
     deviceId: str(r.device_id),
@@ -445,6 +453,8 @@ export function diffOrder(prev: OrderDoc | null, next: OrderDoc): OutboxOp[] {
     const values: Record<string, unknown> = {};
     if (prev.tableId !== next.tableId) values.table_id = next.tableId;
     if (prev.covers !== next.covers) values.covers = next.covers;
+    if ((prev.billPrintedAt ?? null) !== (next.billPrintedAt ?? null))
+      values.bill_printed_at = next.billPrintedAt ?? null;
     if (prev.note !== next.note) values.note = next.note;
     // closing is the payment function's job (close_order), never a plain update
     if (prev.status !== next.status && next.status !== 'paid') values.status = next.status;

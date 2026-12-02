@@ -6,7 +6,7 @@ import { mountEn, pageCtx } from './testKit';
 
 afterEach(cleanup);
 
-const TABLE = { id: 't1', name: 'T1', zone: 'Indoor', seats: 2, sort: 1 };
+const TABLE = { id: 't1', name: 'T1', zone: 'Indoor', seats: 2, sort: 1, box: null };
 const TOKEN = 'a'.repeat(32);
 
 function client(

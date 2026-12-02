@@ -301,6 +301,9 @@ export const disabledNavIds = (
   items: readonly NavItem[] = NAV_ITEMS,
 ): Set<ArtId> => new Set(items.filter((n) => !navItemEnabled(n, ctx)).map((n) => n.id));
 
+/** Screens that take the whole screen (no sidebar / top bar / bottom bar): the till's order screen. */
+export const isFocusPath = (pathname: string): boolean => pathname.startsWith('/order/');
+
 /** The item a path belongs to: the longest matching `path` wins ("/admin/audit/settings" → audit). */
 export function activeNavId(
   pathname: string,

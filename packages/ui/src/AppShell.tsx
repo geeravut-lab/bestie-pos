@@ -8,6 +8,7 @@ import {
   NAV_BY_ID,
   activeNavId,
   disabledNavIds,
+  isFocusPath,
   layoutFor,
   moreItems,
   ungatePlatform,
@@ -146,7 +147,7 @@ export function AppShell({
     ));
 
   return (
-    <div className="shell">
+    <div className={`shell${isFocusPath(path) ? ' is-focus' : ''}`}>
       <a className="skip-link" href="#main">
         {t.skipToContent}
       </a>

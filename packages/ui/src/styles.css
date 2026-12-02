@@ -6,6 +6,7 @@
 @import '@fontsource-variable/noto-sans-thai';
 @import './theme.css';
 @import './shell.css'; /* app shell, nav, role home, illustrations — docs/UX-DESIGN.md §7 */
+@import './till.css'; /* full-screen till, floor plan, keypad — docs/UX-DESIGN.md §11 */
 
 *,
 *::before,
@@ -106,6 +107,16 @@ h3 {
 }
 .btn-danger {
   background: var(--bp-danger-solid);
+}
+/* the bright "pay" button of the till: coral fill, navy text (bright fills carry ink only) */
+.btn-accent,
+.btn-accent:hover,
+.btn-accent[aria-busy='true'] {
+  background: var(--bp-accent);
+  color: var(--bp-ink);
+}
+.btn-accent:hover {
+  filter: brightness(0.95);
 }
 .btn-danger:hover {
   background: var(--bp-danger-fg);

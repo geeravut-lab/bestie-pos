@@ -48,6 +48,11 @@
   --bp-disabled-bg: #eef3f2;
   --bp-disabled-fg: #7a8c99;
 
+  /* floor-plan / calendar status outlines (decoration next to a word, never the only signal) */
+  --bp-status-waiting-line: #b88a00;
+  --bp-status-qr-line: #2f7fb3;
+  --bp-plan-grid: #e3eef0;
+
   /* shape + depth */
   --bp-radius-card: 20px;
   --bp-radius-control: 14px;

@@ -2981,3 +2981,384 @@ a.nav-card[aria-busy='true'] {
   color: var(--bp-muted);
   font-size: 0.9rem;
 }
+
+/* ── front of house / back office switch (owner order 3 Dec 2026, round 2) ── */
+.work-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-surface);
+}
+.work-switch button {
+  min-height: 2.1rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: var(--bp-radius-pill);
+  background: transparent;
+  color: var(--bp-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.work-switch button[aria-pressed='true'] {
+  background: var(--bp-primary);
+  color: var(--bp-on-primary);
+}
+.work-switch-wide,
+.work-switch-home {
+  display: flex;
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+.work-switch-wide button,
+.work-switch-home button {
+  flex: 1;
+}
+.work-switch-home {
+  max-width: 26rem;
+  margin: 0.6rem 0 0.2rem;
+}
+@media (max-width: 767px) {
+  .work-switch-bar {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .work-switch-home {
+    display: none; /* the top bar carries it */
+  }
+}
+
+/* ── owner / manager home: today's figures, to-do, first-day checklist, grouped tiles ── */
+.home-today {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.home-today.is-loading {
+  min-height: 3rem;
+  place-items: center;
+}
+.today-figures {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.8rem 1rem;
+  color: var(--bp-ink);
+  text-decoration: none;
+}
+.today-label {
+  color: var(--bp-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.today-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+}
+.today-main {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.today-side {
+  display: flex;
+  gap: 0.9rem;
+  color: var(--bp-muted);
+  font-weight: 600;
+}
+.today-todo {
+  padding: 0.7rem 1rem;
+  border-left: 4px solid var(--bp-status-waiting-line);
+}
+.today-todo h2,
+.setup-card h2,
+.shift-open-bar h2,
+.device-question h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+}
+.today-todo ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.setup-card {
+  padding: 0.9rem 1rem;
+}
+.setup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.setup-steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-steps li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+}
+.setup-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--bp-primary);
+  color: var(--bp-on-primary);
+  font-weight: 800;
+}
+.setup-steps li.is-done .setup-n {
+  background: var(--bp-success-bg);
+  color: var(--bp-success-fg);
+}
+.setup-text {
+  display: grid;
+  min-width: 0;
+}
+.setup-text a {
+  font-weight: 700;
+}
+.setup-text small {
+  color: var(--bp-muted);
+}
+.home-group {
+  margin-top: 1rem;
+}
+.home-group-title {
+  margin: 0 0 0.4rem;
+  color: var(--bp-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  text-align: start;
+  gap: 0.7rem;
+  height: 100%;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-control);
+  background: var(--bp-surface);
+  color: var(--bp-ink);
+  text-decoration: none;
+}
+.tile:hover {
+  border-color: var(--bp-primary);
+}
+.tile-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: var(--bp-radius-control);
+  background: var(--bp-mint);
+  color: var(--bp-primary);
+}
+.tile-text {
+  display: grid;
+  min-width: 0;
+}
+.tile-title {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-weight: 700;
+}
+.tile-hint {
+  overflow: hidden;
+  color: var(--bp-muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── open the shift from the sell screen / floor plan ── */
+.shift-open-bar {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--bp-status-waiting-line);
+}
+.shift-open-text p {
+  margin: 0;
+}
+.shift-open-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.shift-open-row .field {
+  width: 9rem;
+}
+.device-question {
+  display: grid;
+  gap: 0.5rem;
+}
+.home > .device-question {
+  margin-top: 0.6rem;
+  padding: 0.9rem 1rem;
+}
+
+/* ── theme C accents (owner choice 3 Dec 2026): calm ivory base, a serif greeting, gold only as a thin rule ── */
+.home-hero {
+  border: 1px solid var(--bp-line);
+  border-bottom: 2px solid var(--bp-gold);
+  background: var(--bp-surface);
+}
+.home-hero h1,
+.auth-hero-title {
+  font-family: var(--bp-font-display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+}
+.home-hero h1 {
+  font-size: 1.85rem;
+  line-height: 1.2;
+}
+.home-hero .badge {
+  justify-self: start;
+  border: 1px solid var(--bp-gold);
+  background: var(--bp-surface);
+  color: var(--bp-gold-ink);
+}
+.topbar {
+  box-shadow: inset 0 -1px 0 var(--bp-line);
+}
+
+/* ── quick setup (three questions) on the shop-features page ── */
+.quick-setup {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--bp-line);
+  border-left: 4px solid var(--bp-primary);
+  border-radius: var(--bp-radius-control);
+  background: var(--bp-surface);
+}
+.quick-setup h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.quick-setup p {
+  margin: 0;
+}
+.quick-list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.quick-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+.quick-text {
+  display: grid;
+  min-width: 0;
+}
+.quick-text small {
+  color: var(--bp-muted);
+}
+.quick-setup > .btn {
+  justify-self: start;
+}
+
+/* ── practice mode ── */
+.practice-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-sun);
+  color: var(--bp-ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.practice-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border-left: 4px solid var(--bp-gold);
+}
+.practice-card {
+  margin-top: 1rem;
+}
+.practice-card > p,
+.practice-card > .notice {
+  margin: 0;
+}
+.practice-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.practice-wrap {
+  padding-bottom: 0;
+}
+
+/* ── how-to lessons ── */
+.help-level {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.help-level h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.help-lesson {
+  padding: 0.6rem 0.9rem;
+}
+.help-lesson summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.help-steps {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0;
+  padding-left: 1.4rem;
+}
+.home-help {
+  margin: 0.8rem 0 0;
+}

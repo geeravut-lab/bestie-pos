@@ -71,8 +71,8 @@ export function buildManifest(brand: Brand): Record<string, unknown> {
     display: 'standalone',
     orientation: 'any',
     lang: 'th',
-    background_color: '#f3fbfb',
-    theme_color: '#00796f',
+    background_color: '#faf7f0',
+    theme_color: '#0f5c4a',
     icons,
   };
 }
@@ -164,4 +164,4 @@ export function createSupabaseBrandStore(
 }
 
 /** The Google Wallet pass background (a literal hex, as Google Wallet needs one). */
-export const WALLET_BACKGROUND = '#0f766e';
+export const WALLET_BACKGROUND = '#0f2a3f';

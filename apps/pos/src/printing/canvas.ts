@@ -1,6 +1,6 @@
 import type { ReceiptRow } from './rows';
 
-const FAMILY = '"Noto Sans Thai Variable", "Nunito Variable", system-ui, sans-serif';
+const FAMILY = '"Noto Sans Thai Variable", "Inter Variable", system-ui, sans-serif';
 const PAD = 12;
 
 type Segmenter = { segment: (s: string) => Iterable<{ segment: string }> };

@@ -1,5 +1,5 @@
 /*
- * Bestie POS design tokens — "Island Breeze".
+ * Bestie POS design tokens — theme C "Island Night" (NSpace navy / emerald / ivory, owner choice 3 Dec 2026).
  *
  * THE ONLY FILE THAT MAY CONTAIN COLOUR VALUES (scripts/check-conventions.mjs enforces it).
  * Everything else uses var(--bp-*). Rationale + usage rules: docs/UX-DESIGN.md.
@@ -13,58 +13,63 @@
  */
 :root {
   /* surfaces */
-  --bp-bg: #f3fbfb;
+  --bp-bg: #faf7f0; /* ivory */
   --bp-surface: #ffffff;
-  --bp-mint: #d5f7f0;
-  --bp-sky: #dff1fb;
+  --bp-mint: #e3eee9; /* soft emerald */
+  --bp-sky: #e7eef3;
 
   /* text */
-  --bp-ink: #0f2d4a;
-  --bp-muted: #4f6577;
+  --bp-ink: #13202b;
+  --bp-muted: #5b6670;
   --bp-on-primary: #ffffff;
 
   /* brand */
-  --bp-primary: #00796f;
-  --bp-primary-hover: #005f58;
-  --bp-primary-pressed: #004d47;
-  --bp-brand: #2bd4bf; /* fill only: hero bands, badges, charts */
-  --bp-accent: #ff7a59; /* fill only: promo, counters */
-  --bp-sun: #ffcb3d; /* fill only: highlights, "new" */
+  --bp-primary: #0f5c4a; /* emerald */
+  --bp-primary-hover: #0c4b3c;
+  --bp-primary-pressed: #093b2f;
+  --bp-brand: #cfe4da; /* fill only: hero bands, badges, charts */
+  --bp-accent: #e9a986; /* fill only: the charge button, counters, "bill printed" */
+  --bp-sun: #f3de9c; /* fill only: champagne highlight, "new", change due */
+  --bp-navy: #0f2a3f; /* the till's top bar, dark screens (white / champagne text) */
+  --bp-gold: #a8843f; /* decoration only: thin rules, the logo dot */
+  --bp-gold-ink: #8a6a2f; /* gold text on ivory / white (>= 4.5) */
 
   /* lines */
-  --bp-line: #d8e8e8;
-  --bp-field-border: #6a8590;
+  --bp-line: #e5e0d4;
+  --bp-field-border: #7a8288;
 
   /* status (always paired with an icon or text, never colour alone) */
-  --bp-success-bg: #d5f7f0;
-  --bp-success-fg: #005f58;
-  --bp-warning-bg: #ffe9a8;
-  --bp-warning-fg: #0f2d4a;
-  --bp-danger-bg: #fde4e1;
+  --bp-success-bg: #e3eee9;
+  --bp-success-fg: #0f5c4a;
+  --bp-warning-bg: #fbe6ad;
+  --bp-warning-fg: #13202b;
+  --bp-danger-bg: #fbe4df;
   --bp-danger-fg: #b3261e;
   --bp-danger-solid: #b3261e;
-  --bp-info-bg: #dff1fb;
-  --bp-info-fg: #0f2d4a;
-  --bp-disabled-bg: #eef3f2;
-  --bp-disabled-fg: #7a8c99;
+  --bp-info-bg: #e7eef3;
+  --bp-info-fg: #13202b;
+  --bp-disabled-bg: #efece5;
+  --bp-disabled-fg: #7f878c;
 
   /* floor-plan / calendar status outlines (decoration next to a word, never the only signal) */
-  --bp-status-waiting-line: #b88a00;
-  --bp-status-qr-line: #2f7fb3;
-  --bp-plan-grid: #e3eef0;
+  --bp-status-waiting-line: #b0841f;
+  --bp-status-qr-line: #2f6f9f;
+  --bp-plan-grid: #ece7dc;
 
   /* shape + depth */
-  --bp-radius-card: 14px;
+  --bp-radius-card: 12px;
   --bp-radius-control: 10px;
   --bp-radius-pill: 999px;
-  --bp-shadow: 0 6px 20px rgb(15 45 74 / 0.08);
-  --bp-shadow-lift: 0 10px 28px rgb(15 45 74 / 0.14);
-  --bp-shadow-up: 0 -6px 18px rgb(15 45 74 / 0.06);
+  --bp-shadow: 0 6px 20px rgb(19 32 43 / 0.07);
+  --bp-shadow-lift: 0 10px 28px rgb(19 32 43 / 0.13);
+  --bp-shadow-up: 0 -6px 18px rgb(19 32 43 / 0.06);
 
-  /* type */
+  /* type: Inter + IBM Plex Sans Thai everywhere; a serif only for greetings (theme C, owner choice 3 Dec 2026) */
   --bp-font:
-    'Nunito Variable', 'Noto Sans Thai Variable', ui-sans-serif, system-ui, -apple-system,
-    'Segoe UI', sans-serif;
+    'Inter Variable', 'IBM Plex Sans Thai', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --bp-font-display:
+    'Cormorant Garamond', 'Noto Serif Thai Variable', 'IBM Plex Sans Thai', Georgia, serif;
   --bp-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* layout */

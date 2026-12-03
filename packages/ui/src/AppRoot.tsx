@@ -8,8 +8,9 @@ import type { StoreModuleConfig } from '@bestie/core';
 import { AppShell } from './AppShell';
 import { LangSwitch } from './LangSwitch';
 import { BrandProvider } from './Logo';
-import { NAV_ITEMS, roleLabelKey } from './nav';
-import type { AppRole, NavContext } from './nav';
+import { NAV_ITEMS, roleHasModes, roleLabelKey } from './nav';
+import type { AppRole, NavContext, WorkMode } from './nav';
+import { useWorkMode } from './workMode';
 import { PageSoon } from './PageSoon';
 import { RoleHome } from './RoleHome';
 
@@ -45,6 +46,10 @@ export type AppRootProps = {
   cardImages?: Record<string, string>;
   /** Called whenever the screen changes (usage analytics). */
   onPathChange?: (path: string) => void;
+  /** Owner / manager home: today's figures, things to look at, the first-day checklist (above the tiles). */
+  homeExtra?: (navigate: (path: string) => void) => ReactNode;
+  /** Front of house or back office until the person picks one (a till starts at the front). */
+  defaultWorkMode?: WorkMode;
 };
 
 /** Roles each app can preview until sign-in + roles arrive (Phase 1 §12). First = default. */
@@ -93,6 +98,8 @@ function Frame({
   moreExtra,
   cardImages,
   onPathChange,
+  homeExtra,
+  defaultWorkMode = 'back',
 }: AppRootProps) {
   const { t } = useI18n();
   const location = useLocation();
@@ -114,6 +121,9 @@ function Frame({
   const previewCtx: NavContext = { store: demoStore(profile) };
   const ctx = live?.ctx ?? previewCtx;
   const activeRole = live?.role ?? role;
+  const [workModeChoice, setWorkMode] = useWorkMode(defaultWorkMode);
+  // only a role with pages on both sides (owner, manager, platform administrator) has the switch
+  const workMode = roleHasModes(activeRole, live?.platformAdmin ?? false) ? workModeChoice : null;
   // Spinner + progress bar from the moment an item is tapped until the next screen is ready.
   const go = (path: string, replace = false) => {
     setTarget(path);
@@ -138,6 +148,8 @@ function Frame({
       pendingPath={pendingPath}
       moreTop={shopRow}
       moreExtra={moreExtra}
+      workMode={workMode}
+      onWorkMode={setWorkMode}
       headerRight={
         <>
           {headerExtra}
@@ -194,6 +206,9 @@ function Frame({
           roleName={live?.roleName ?? null}
           platformAdmin={live?.platformAdmin ?? false}
           top={shopRow}
+          workMode={workMode}
+          onWorkMode={setWorkMode}
+          extra={homeExtra?.(go)}
         />
       ) : (
         <PageSoon art={current?.id ?? 'home'} onNavigate={go} />

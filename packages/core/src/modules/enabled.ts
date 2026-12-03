@@ -118,3 +118,55 @@ export function normalizeOverrides(
   }
   return out;
 }
+
+/**
+ * The three first-day questions (owner order 3 Dec 2026, round 4; GPOS's "table / no-table" mode, Square's modes): instead
+ * of forty switches, the owner answers "do guests sit at tables?", "is there a kitchen or bar that needs its own screen or
+ * tickets?" and "do you take bookings ahead?". The answers become ordinary module choices, with the same dependency rules.
+ */
+export type QuickAnswers = { tables: boolean; kitchen: boolean; booking: boolean };
+
+/** The answers the shop's current switches already give (to pre-fill the questions). */
+export const quickAnswersFor = (store: StoreModuleConfig): QuickAnswers => ({
+  tables: isEnabledForStore(store, 'tables.floorplan'),
+  kitchen: isEnabledForStore(store, 'kds'),
+  booking: isEnabledForStore(store, 'appointments'),
+});
+
+export type QuickSetupResult = {
+  overrides: Partial<Record<ModuleId, boolean>>;
+  autoEnabled: ModuleId[];
+  autoDisabled: ModuleId[];
+  /** Modules the shop's plan (or the legal gate) does not allow: left as they were. */
+  refused: ModuleId[];
+};
+
+export function applyQuickSetup(store: StoreModuleConfig, a: QuickAnswers): QuickSetupResult {
+  const steps: [ModuleId, boolean][] = [
+    ['tables.floorplan', a.tables],
+    // a counter shop calls numbers instead (a shop with tables may still use the queue: never switched off here)
+    ...(a.tables ? [] : ([['queue.call', true]] as [ModuleId, boolean][])),
+    ['kds', a.kitchen],
+    ['appointments', a.booking],
+  ];
+  let cfg = store;
+  const autoEnabled: ModuleId[] = [];
+  const autoDisabled: ModuleId[] = [];
+  const refused: ModuleId[] = [];
+  for (const [id, on] of steps) {
+    const r = toggleModule(cfg, id, on);
+    if (!r.ok) {
+      refused.push(id);
+      continue;
+    }
+    for (const m of r.autoEnabled) if (!autoEnabled.includes(m)) autoEnabled.push(m);
+    for (const m of r.autoDisabled) if (!autoDisabled.includes(m)) autoDisabled.push(m);
+    cfg = { ...cfg, moduleOverrides: r.overrides };
+  }
+  return {
+    overrides: normalizeOverrides(store.profile, cfg.moduleOverrides),
+    autoEnabled,
+    autoDisabled,
+    refused,
+  };
+}

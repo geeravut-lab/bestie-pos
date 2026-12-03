@@ -52,7 +52,15 @@ import type { TillTool } from './Till';
 import { printBillCheck } from './checkPrint';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
-import { useOnline, useOpenOrders, useOpenShift, useOrder, useOutboxCounts } from '@bestie/offline';
+import {
+  isPractice,
+  useOnline,
+  useOpenOrders,
+  useOpenShift,
+  useOrder,
+  useOutboxCounts,
+  usePractice,
+} from '@bestie/offline';
 import { NoteTranslate } from './NoteTranslate';
 import { useOpenStays } from './useOpenStays';
 import { billConfigFor, usePosData } from './posData';
@@ -185,6 +193,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   const scanBox = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState<{ item: Item; groups: OrderGroupInput[] } | null>(null);
   const [paying, setPaying] = useState(false);
+  const practice = usePractice();
   // PromptPay / card shares already paid and held on this bill (the bill is locked until it closes or a manager releases them)
   const [heldTotal, setHeldTotal] = useState(0);
   // ...and whether all of it is a DEPOSIT taken before the visit (that does not lock the bill, and "give up" is not for it)
@@ -286,6 +295,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   /** Print the kitchen / bar tickets for these lines on the shop's ticket printers. Never blocks the order; says what happened. */
   const printLines = async (o: OrderDoc, lines: LineDoc[], quiet: boolean) => {
     if (lines.length === 0) return;
+    if (isPractice()) return; // practice: the kitchen must never get a paper ticket for a pretend bill
     const printers = await ticketPrinters(ctx.client, o.storeId);
     if (printers.length === 0) {
       if (!quiet) setTicketNote({ kind: 'info', text: t.ticketNoPrinter });
@@ -574,8 +584,9 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
         </div>
       </header>
 
-      {stale || !open || !canEdit || error || checkNote ? (
+      {stale || !open || !canEdit || error || checkNote || practice ? (
         <div className="till-notes">
+          {practice ? <Notice kind="info">{t.practiceOrder}</Notice> : null}
           {stale ? <Notice kind="info">{t.orderStale}</Notice> : null}
           {!open ? (
             <Notice kind="info">{t.orderClosed}</Notice>

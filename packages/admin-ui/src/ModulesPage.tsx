@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import {
   SELECTABLE_PROFILES,
+  applyQuickSetup,
   cleanModuleOverrides,
   moduleRows,
   normalizeOverrides,
+  quickAnswersFor,
   toggleModule,
 } from '@bestie/core';
-import type { ModuleId, ModuleRow, PlanTier, StoreModuleConfig } from '@bestie/core';
+import type {
+  ModuleId,
+  ModuleRow,
+  PlanTier,
+  QuickAnswers,
+  QuickSetupResult,
+  StoreModuleConfig,
+} from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
@@ -181,6 +190,31 @@ function ModuleToggles({
     onSaved();
   };
 
+  /** The three first-day questions answered: one save, then say what else changed and what the plan does not allow. */
+  const saveOverrides = async (
+    overrides: StoreModuleConfig['moduleOverrides'],
+    r: QuickSetupResult,
+  ) => {
+    setError(null);
+    setMessage(null);
+    const { data: saved, error: err } = await ctx.client
+      .from('stores')
+      .update({ module_overrides: overrides })
+      .eq('id', store.id)
+      .select('id');
+    if (err || saved?.length !== 1)
+      return setError(err?.code === '42501' ? 'err_forbidden' : 'err_save_failed');
+    const parts = [t.modulesSaved];
+    if (r.autoEnabled.length > 0)
+      parts.push(
+        fmt(t.modulesAutoOn, { list: r.autoEnabled.map((m) => modName(t, m)).join(', ') }),
+      );
+    if (r.refused.length > 0)
+      parts.push(fmt(t.quickRefused, { list: r.refused.map((m) => modName(t, m)).join(', ') }));
+    setMessage({ kind: r.refused.length > 0 ? 'info' : 'success', text: parts.join(' ') });
+    onSaved();
+  };
+
   const onSwitch = (row: ModuleRow, on: boolean) => {
     setMessage(null);
     if (!on && row.dependents.length > 0) return setPendingOff(row); // warn first, then confirm
@@ -215,6 +249,10 @@ function ModuleToggles({
       ) : (
         <h2>{store.name}</h2>
       )}
+
+      {canEdit ? (
+        <QuickSetup key={store.id} config={config} onApply={(o, r) => saveOverrides(o, r)} />
+      ) : null}
 
       <ul className="module-list">
         {rows.map((row) => {
@@ -360,6 +398,65 @@ function AddShopCard({ ctx, onAdded }: { ctx: PageContext; onAdded: () => void }
           {t.shopsAdd}
         </AsyncButton>
       </form>
+    </section>
+  );
+}
+
+/** Three yes / no questions instead of forty switches (owner order 3 Dec 2026, round 4). */
+function QuickSetup({
+  config,
+  onApply,
+}: {
+  config: StoreModuleConfig;
+  onApply: (overrides: StoreModuleConfig['moduleOverrides'], r: QuickSetupResult) => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const [a, setA] = useState<QuickAnswers>(() => quickAnswersFor(config));
+  const q: { key: keyof QuickAnswers; label: string; hint: string }[] = [
+    { key: 'tables', label: t.quickTables, hint: t.quickTablesHint },
+    { key: 'kitchen', label: t.quickKitchen, hint: t.quickKitchenHint },
+    { key: 'booking', label: t.quickBooking, hint: t.quickBookingHint },
+  ];
+  return (
+    <section className="quick-setup" aria-labelledby="quick-title">
+      <h3 id="quick-title">{t.quickTitle}</h3>
+      <p className="muted">{t.quickIntro}</p>
+      <ol className="quick-list">
+        {q.map((x) => (
+          <li key={x.key}>
+            <span className="quick-text">
+              <strong>{x.label}</strong>
+              <small>{x.hint}</small>
+            </span>
+            <span className="chips" role="group" aria-label={x.label}>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={a[x.key]}
+                onClick={() => setA({ ...a, [x.key]: true })}
+              >
+                {t.quickYes}
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={!a[x.key]}
+                onClick={() => setA({ ...a, [x.key]: false })}
+              >
+                {t.quickNo}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <AsyncButton
+        onClick={() => {
+          const r = applyQuickSetup(config, a);
+          return onApply(r.overrides, r);
+        }}
+      >
+        {t.quickApply}
+      </AsyncButton>
     </section>
   );
 }

@@ -144,12 +144,14 @@ function Inner({
   pages,
   guestPages,
   deviceMode,
+  homeExtra,
 }: {
   app: AppId;
   env: PublicEnv | undefined;
   pages?: (ctx: PageContext) => ReactNode | null;
   guestPages?: GuestPages;
   deviceMode?: DeviceMode;
+  homeExtra?: (ctx: PageContext) => ReactNode;
 }) {
   const auth = useAuth();
   const { my } = auth;
@@ -266,6 +268,16 @@ function Inner({
         return keyedPage(ctx ? pages?.(ctx) : null, store?.id ?? 'none');
       }}
       moreExtra={live ? deviceMode?.moreExtra : undefined}
+      // a till starts at the front of house; an owner at a desk starts in the back office
+      defaultWorkMode={deviceMode?.boundStoreId ? 'front' : 'back'}
+      homeExtra={
+        live && homeExtra
+          ? (navigate) => {
+              const ctx = pageContext('/', navigate);
+              return ctx ? <Fragment key={store?.id ?? 'none'}>{homeExtra(ctx)}</Fragment> : null;
+            }
+          : undefined
+      }
       shopRow={
         live && switchable.length > 1 ? (
           <ShopSwitcher
@@ -316,12 +328,15 @@ export function AuthApp({
   pages,
   guestPages,
   deviceMode,
+  homeExtra,
 }: {
   app: AppId;
   rawEnv: Record<string, string | boolean | undefined>;
   pages?: (ctx: PageContext) => ReactNode | null;
   guestPages?: GuestPages;
   deviceMode?: DeviceMode;
+  /** Owner / manager home: today's figures, things to look at, the first-day checklist. */
+  homeExtra?: (ctx: PageContext) => ReactNode;
 }) {
   const env = useMemo(() => {
     try {
@@ -334,7 +349,14 @@ export function AuthApp({
   const client = useMemo(() => (env ? createBrowserClient(env) : null), [env]);
   return (
     <AuthProvider client={client}>
-      <Inner app={app} env={env} pages={pages} guestPages={guestPages} deviceMode={deviceMode} />
+      <Inner
+        app={app}
+        env={env}
+        pages={pages}
+        guestPages={guestPages}
+        deviceMode={deviceMode}
+        homeExtra={homeExtra}
+      />
     </AuthProvider>
   );
 }

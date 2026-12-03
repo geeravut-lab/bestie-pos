@@ -112,7 +112,7 @@ test.describe('shell layout', () => {
     page,
   }, info) => {
     test.skip(!isPhone(info.project.name));
-    await page.setViewportSize({ width: 390, height: 600 }); // short screen: the list cannot show every item
+    await page.setViewportSize({ width: 390, height: 420 }); // short screen: the list cannot show every item
     await open(page);
     await page.getByRole('button', { name: 'เพิ่มเติม' }).click();
     const list = page.locator('.sheet-list');

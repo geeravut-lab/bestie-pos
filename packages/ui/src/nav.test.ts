@@ -116,3 +116,37 @@ describe('a platform administrator in a shop app', () => {
     expect(ungatePlatform(new Set(off), false).has('ai')).toBe(true);
   });
 });
+
+describe('the shop type leads (owner report 3 Dec 2026)', () => {
+  it('puts the main page first, in the first group, and in the floor plan tab', async () => {
+    const { PROFILE_MAIN, mainFirst, groupNavIds, tabsForProfile } = await import('./nav');
+    expect(PROFILE_MAIN.resort).toBe('folio');
+    expect(mainFirst(['sell', 'tables', 'folio'], 'folio')).toEqual(['folio', 'sell', 'tables']);
+    expect(mainFirst(['sell', 'tables'], 'folio')).toEqual(['sell', 'tables']);
+    const groups = groupNavIds(['sell', 'tables', 'calendar', 'folio', 'customers'], 'folio');
+    expect(groups[0]!.ids[0]).toBe('folio');
+    expect(groups.flatMap((g) => g.ids).filter((id) => id === 'folio')).toHaveLength(1);
+    expect(tabsForProfile(['home', 'orders', 'tables'], 'folio', new Set())).toEqual([
+      'home',
+      'orders',
+      'folio',
+    ]);
+    // switched off, or the shop works from its tables: unchanged
+    expect(tabsForProfile(['home', 'orders', 'tables'], 'folio', new Set(['folio']))).toEqual([
+      'home',
+      'orders',
+      'tables',
+    ]);
+    // a cafe's main page is the sell button in the middle: no second copy in the tabs
+    expect(tabsForProfile(['home', 'orders', 'tables'], 'sell', new Set(), 'sell')).toEqual([
+      'home',
+      'orders',
+      'tables',
+    ]);
+    expect(tabsForProfile(['home', 'orders', 'tables'], 'tables', new Set())).toEqual([
+      'home',
+      'orders',
+      'tables',
+    ]);
+  });
+});

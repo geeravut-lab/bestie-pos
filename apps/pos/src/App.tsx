@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
-import { AuthApp, useAuth } from '@bestie/auth';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AuthApp, exceedsAccount, useAuth } from '@bestie/auth';
 import type { ActingIdentity, DeviceMode, PageContext } from '@bestie/auth';
 import { HomeToday } from '@bestie/admin-ui';
 import { guestHubPages } from '@bestie/guest-ui';
-import { useI18n } from '@bestie/i18n';
+import { fmt, useI18n } from '@bestie/i18n';
 import { AsyncButton, Icon } from '@bestie/ui';
 import { SyncIndicator, useDeviceBinding, useOutboxSync, usePractice } from '@bestie/offline';
 import type { DeviceBinding } from '@bestie/offline';
@@ -72,22 +72,57 @@ function DeviceBar({ tillMode, onLock }: { tillMode: boolean; onLock: () => void
   );
 }
 
-/** Where a till goes after the PIN: the floor plan when the shop seats guests, else the sell screen; a kitchen screen to its tickets. */
+/** The rights that decide where a person lands: their own, or the device account's when they hold more than it. */
+type Landing = Pick<ActingIdentity, 'roleBuiltIn' | 'permissions'>;
+
+/**
+ * Where a till goes after the PIN (owner order 3 Dec 2026): a kitchen screen to its tickets; otherwise by the PERSON
+ * who unlocked — a cook to the kitchen display, a waiter to taking orders, a cashier / manager / owner to the floor
+ * plan when the shop seats guests, else the sell screen. A custom role is placed by what it may do.
+ */
 export function tillLanding(
-  role: DeviceBinding['role'],
+  deviceRole: DeviceBinding['role'],
+  person: Landing | null,
   isModuleOn: PageContext['isModuleOn'],
+  profile?: PageContext['profile'],
 ): string {
-  if (role === 'kds') return '/kds';
-  const tables = isModuleOn ? isModuleOn('tables.floorplan') : false;
-  if (role === 'staff') return tables ? '/take-order' : '/sell';
+  if (deviceRole === 'kds') return '/kds';
+  const on = (m: Parameters<NonNullable<PageContext['isModuleOn']>>[0]) =>
+    isModuleOn ? isModuleOn(m) : false;
+  const tables = on('tables.floorplan');
+  const role = person?.roleBuiltIn ?? null;
+  const perms = person?.permissions ?? [];
+  const sells = perms.includes('order.create') || perms.includes('payment.take');
+  if (role === 'kitchen' || (!role && person && !sells && perms.includes('kds.use'))) return '/kds';
+  if (role === 'waiter' || (!role && !person && deviceRole === 'staff'))
+    return tables ? '/take-order' : '/sell';
+  if (!role && person && !sells) return '/';
+  // a shop that works from rooms / appointments / tours opens there (owner report 3 Dec 2026)
+  const main: Partial<
+    Record<NonNullable<PageContext['profile']>, [string, Parameters<typeof on>[0]]>
+  > = {
+    resort: ['/folio', 'folio'],
+    salon: ['/calendar', 'appointments'],
+    spa: ['/calendar', 'appointments'],
+    karaoke: ['/karaoke', 'karaoke.rooms'],
+    tours: ['/tours', 'slots.booking'],
+  };
+  const m = profile ? main[profile] : undefined;
+  if (m && on(m[1])) return m[0];
+  if (profile === 'cafe' || profile === 'retail') return '/sell';
   return tables ? '/tables' : '/sell';
+}
+
+/** The rights a person works with on this device: never more than the signed-in account (see withActing). */
+export function landingRights(account: PageContext['account'], person: ActingIdentity): Landing {
+  return account && exceedsAccount(account, person) ? account : person;
 }
 
 /**
  * The extra part of the home page: "which shop device is this?" on a phone / tablet of a till role that is not set up
  * yet (asked once, owner order round 4), then today's figures, things to look at and the first-day checklist.
  */
-function PosHome({ ctx }: { ctx: PageContext }) {
+function PosHome({ ctx, onRebound }: { ctx: PageContext; onRebound: () => void }) {
   const { t } = useI18n();
   const binding = useDeviceBinding();
   const storeId = ctx.homeStoreId ?? ctx.storeId;
@@ -96,6 +131,28 @@ function PosHome({ ctx }: { ctx: PageContext }) {
     !binding &&
     storeId &&
     (tillRole === 'cashier' || tillRole === 'waiter' || tillRole === 'kitchen');
+  // the shop chosen on screen is not the one this device works for: offer to move the device (owner report 3 Dec 2026)
+  const moves = Boolean(binding && storeId && binding.storeId !== storeId);
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!moves || !binding || !storeId) return;
+    let live = true;
+    void ctx.client
+      .from('stores')
+      .select('id, name')
+      .in('id', [binding.storeId, storeId])
+      .then((r) => {
+        if (!live || r.error) return;
+        setNames(
+          Object.fromEntries(
+            ((r.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]),
+          ),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [moves, binding, storeId, ctx.client]);
   return (
     <>
       {asks ? (
@@ -103,6 +160,24 @@ function PosHome({ ctx }: { ctx: PageContext }) {
           <h2 id="device-q">{t.planPickTitle}</h2>
           <p className="muted">{t.posNeedsDevice}</p>
           <DeviceChoices ctx={ctx} storeId={storeId} kitchen={tillRole === 'kitchen'} />
+        </section>
+      ) : null}
+      {moves && binding && storeId ? (
+        <section className="card device-question" aria-labelledby="device-move">
+          <h2 id="device-move">{fmt(t.posMoveTitle, { shop: names[binding.storeId] ?? '…' })}</h2>
+          <p className="muted">
+            {fmt(t.posMoveHint, {
+              shop: names[binding.storeId] ?? '…',
+              view: names[storeId] ?? '…',
+              device: binding.name,
+            })}
+          </p>
+          <DeviceChoices
+            ctx={ctx}
+            storeId={storeId}
+            kitchen={binding.role === 'kds'}
+            onPicked={onRebound}
+          />
         </section>
       ) : null}
       <HomeToday ctx={ctx} />
@@ -116,6 +191,8 @@ export function App() {
   const [acting, setActing] = useState<ActingIdentity | null>(() => loadActing());
   // "nobody has a PIN yet": the account may work (and go set PINs) until someone does
   const [setupMode, setSetupMode] = useState(false);
+  // who unlocked last: a different person is taken to their own first page, the same person stays where they were
+  const lastStaff = useRef<string | null>(acting?.staffId ?? null);
 
   const lock = useCallback(() => {
     saveActing(null);
@@ -140,11 +217,22 @@ export function App() {
             binding={binding}
             onUnlock={(a) => {
               if (a === 'open') return setSetupMode(true);
+              const changed = lastStaff.current !== a.staffId;
+              lastStaff.current = a.staffId;
               saveActing(a);
               setActing(a);
-              // a till opens straight on selling (owner order 3 Dec 2026, round 2); a page that was open before the
-              // lock stays where it was
-              if (ctx.path === '/') ctx.navigate(tillLanding(binding.role, ctx.isModuleOn));
+              // a till opens straight on the person's own work (owner order 3 Dec 2026); the same person unlocking
+              // again (idle lock) stays on the page they were on
+              if (ctx.path === '/' || changed)
+                ctx.navigate(
+                  tillLanding(
+                    binding.role,
+                    landingRights(ctx.account, a),
+                    ctx.isModuleOn,
+                    // a till works for the shop it is set up as: the shop type counts only when that shop is shown
+                    ctx.homeStoreId === binding.storeId ? ctx.profile : undefined,
+                  ),
+                );
             }}
           />
         );
@@ -160,7 +248,7 @@ export function App() {
       pages={posPages}
       guestPages={guestHubPages}
       deviceMode={deviceMode}
-      homeExtra={(ctx) => <PosHome ctx={ctx} />}
+      homeExtra={(ctx) => <PosHome ctx={ctx} onRebound={lock} />}
     />
   );
 }

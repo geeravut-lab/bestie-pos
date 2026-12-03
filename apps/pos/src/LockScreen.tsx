@@ -10,7 +10,7 @@ import type { DeviceBinding } from '@bestie/offline';
 import { unlockWithPin } from './unlock';
 
 export type Person = Omit<ActingIdentity, 'accountId'>;
-type Loaded = { people: Person[]; deviceActive: boolean };
+type Loaded = { people: Person[]; deviceActive: boolean; shopName?: string };
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
@@ -19,7 +19,7 @@ const one = <T,>(v: T | T[] | null | undefined): T | undefined =>
 
 /** Everyone on this till's shop who has a PIN, plus whether the back office still lets this device run. */
 export async function loadPeople(ctx: PageContext, binding: DeviceBinding): Promise<Loaded> {
-  const [staff, pins, device] = await Promise.all([
+  const [staff, pins, device, store] = await Promise.all([
     ctx.client
       .from('staff')
       .select('id, store_id, display_name, roles(built_in, name, permissions, hidden_modules)')
@@ -27,6 +27,10 @@ export async function loadPeople(ctx: PageContext, binding: DeviceBinding): Prom
       .eq('active', true),
     ctx.client.rpc('staff_with_pin', { p_org: ctx.orgId }),
     ctx.client.from('devices').select('active').eq('id', binding.deviceId).maybeSingle(),
+    // the shop's name is only a label: a failure leaves it out, never the list
+    Promise.resolve(
+      ctx.client.from('stores').select('name').eq('id', binding.storeId).maybeSingle(),
+    ).catch(() => null),
   ]);
   if (staff.error || pins.error || device.error) throw new Error('load');
   const withPin = new Set(strings(pins.data));
@@ -55,7 +59,12 @@ export async function loadPeople(ctx: PageContext, binding: DeviceBinding): Prom
     });
   }
   people.sort((a, b) => a.displayName.localeCompare(b.displayName));
-  return { people, deviceActive: (device.data as { active?: boolean } | null)?.active !== false };
+  const shop = store && !store.error ? (store.data as { name?: unknown } | null) : null;
+  return {
+    people,
+    deviceActive: (device.data as { active?: boolean } | null)?.active !== false,
+    shopName: typeof shop?.name === 'string' ? shop.name : undefined,
+  };
 }
 
 /**
@@ -127,7 +136,11 @@ export function LockScreen({
     <AuthFrame>
       <section className="card auth-card">
         <h1>{t.lockTitle}</h1>
-        <p className="muted">{binding.name}</p>
+        <p className="muted">
+          {state.status === 'ready' && state.shopName
+            ? fmt(t.lockDeviceOfShop, { device: binding.name, shop: state.shopName })
+            : binding.name}
+        </p>
         {account?.roleBuiltIn === 'owner' ? (
           <Notice kind="warning">{t.deviceOwnerAccountWarn}</Notice>
         ) : null}

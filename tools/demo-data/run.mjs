@@ -54,6 +54,8 @@ const STEP_FILES = {
   photos: () => ['00_helpers.sql'],
   // a recipe for every menu item of the food and drink shops (Island Kitchen, Breeze Café, Palm Beach Café), so Menu profitability shows the whole menu; safe to run again
   recipes: () => ['00_helpers.sql', 'r1_recipes.sql'],
+  // areas / floors for rooms and the spa's room plan (needs migration 97); safe to run again
+  zones: () => ['00_helpers.sql', 't3_room_zones.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

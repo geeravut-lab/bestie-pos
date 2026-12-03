@@ -53,6 +53,7 @@ import { bangkokToday } from './today';
 import { GuestHealthPanel } from './GuestHealthPanel';
 import { HairRequestPanel } from './HairRequestPanel';
 import { useRemote } from './useRemote';
+import { ResourcePlan } from './ResourcePlan';
 
 type Service = {
   id: string;
@@ -72,7 +73,7 @@ type Loaded = {
   uses: Record<string, string>; // appointment id → the package use that covers it
   blocks: { resourceId: string; startsAt: string; endsAt: string; reason: string }[];
 };
-type View = 'provider' | 'place';
+type View = 'provider' | 'place' | 'plan';
 type Draft = {
   serviceId: string; // '' = a service typed by hand
   serviceName: string;
@@ -137,6 +138,7 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
   const canRefund = ctx.isOwner || ctx.permissions.includes('refund.create');
   const depositsOn = ctx.isModuleOn ? ctx.isModuleOn('deposits') : true;
   const packagesOn = ctx.isModuleOn ? ctx.isModuleOn('packages') : true;
+  const placesOn = ctx.isModuleOn ? ctx.isModuleOn('resources') : true;
   const todayDate = bangkokToday();
 
   const bounds = bangkokDayBounds(date);
@@ -605,7 +607,10 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
         </div>
       </div>
       <div className="tabs" role="tablist">
-        {(['provider', 'place'] as const).map((v) => (
+        {(placesOn
+          ? (['provider', 'place', 'plan'] as const)
+          : (['provider', 'place'] as const)
+        ).map((v) => (
           <button
             key={v}
             type="button"
@@ -614,7 +619,7 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
             aria-selected={view === v}
             onClick={() => setView(v)}
           >
-            {v === 'provider' ? t.calViewProvider : t.calViewPlace}
+            {v === 'provider' ? t.calViewProvider : v === 'place' ? t.calViewPlace : t.calViewPlan}
           </button>
         ))}
       </div>
@@ -637,9 +642,14 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
         </p>
       ) : null}
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
-      {d && columns.length === 0 ? <Notice kind="info">{t.calEmpty}</Notice> : null}
+      {view === 'plan' && storeId ? (
+        <ResourcePlan key={storeId} ctx={ctx} storeId={storeId} onPick={() => setView('place')} />
+      ) : null}
+      {view !== 'plan' && d && columns.length === 0 ? (
+        <Notice kind="info">{t.calEmpty}</Notice>
+      ) : null}
 
-      {d && columns.length > 0 ? (
+      {view !== 'plan' && d && columns.length > 0 ? (
         <>
           <ul className="cal-legend" aria-label={t.planLegend}>
             {(['booked', 'confirmed', 'arrived', 'in_service', 'done', 'no_show'] as const).map(

@@ -10,7 +10,8 @@ import {
   resetOfflineDb,
   setDeviceBinding,
 } from '@bestie/offline';
-import { tillLanding } from './App';
+import { landingRights, tillLanding } from './App';
+type Landing = Parameters<typeof tillLanding>[1] & object;
 import { PracticeCard } from './PracticeCard';
 import { ShiftOpenBar } from './ShiftPage';
 import { bindTablet, mountEn, pageCtx, posClient } from './testKit';
@@ -25,14 +26,71 @@ beforeEach(async () => {
   await resetOfflineDb();
 });
 
-describe('a till opens straight on selling (round 2)', () => {
-  it('goes to the floor plan when the shop seats guests, else the sell screen; a kitchen to its tickets', () => {
-    const tables = () => true;
-    const counter = () => false;
-    expect(tillLanding('cashier', tables)).toBe('/tables');
-    expect(tillLanding('cashier', counter)).toBe('/sell');
-    expect(tillLanding('staff', tables)).toBe('/take-order');
-    expect(tillLanding('kds', tables)).toBe('/kds');
+describe("a till opens straight on the person's own work", () => {
+  const tables = () => true;
+  const counter = () => false;
+  const who = (roleBuiltIn: Landing['roleBuiltIn'], permissions: Landing['permissions']) => ({
+    roleBuiltIn,
+    permissions,
+  });
+  const cashier = who('cashier', ['order.create', 'payment.take']);
+
+  it('a cashier / manager / owner goes to the floor plan when the shop seats guests, else the sell screen', () => {
+    expect(tillLanding('cashier', cashier, tables)).toBe('/tables');
+    expect(tillLanding('cashier', cashier, counter)).toBe('/sell');
+    expect(tillLanding('cashier', who('owner', []), tables)).toBe('/tables');
+  });
+
+  it('a cook goes to the kitchen display even on a counter device; a waiter to taking orders', () => {
+    expect(tillLanding('cashier', who('kitchen', ['kds.use']), tables)).toBe('/kds');
+    expect(tillLanding('cashier', who('waiter', ['order.create']), tables)).toBe('/take-order');
+    expect(tillLanding('staff', null, tables)).toBe('/take-order');
+    expect(tillLanding('kds', cashier, tables)).toBe('/kds');
+  });
+
+  it('a resort, spa, salon, karaoke or tours shop opens on its own main page', () => {
+    const all = () => true;
+    expect(tillLanding('cashier', cashier, all, 'resort')).toBe('/folio');
+    expect(tillLanding('cashier', cashier, all, 'spa')).toBe('/calendar');
+    expect(tillLanding('cashier', cashier, all, 'salon')).toBe('/calendar');
+    expect(tillLanding('cashier', cashier, all, 'karaoke')).toBe('/karaoke');
+    expect(tillLanding('cashier', cashier, all, 'tours')).toBe('/tours');
+    expect(tillLanding('cashier', cashier, all, 'cafe')).toBe('/sell');
+    expect(tillLanding('cashier', cashier, all, 'restaurant')).toBe('/tables');
+    // the main page's feature switched off: the usual floor plan / sell screen
+    expect(tillLanding('cashier', cashier, (m) => m !== 'folio', 'resort')).toBe('/tables');
+    // a cook still goes to the kitchen in a resort
+    expect(tillLanding('cashier', who('kitchen', ['kds.use']), all, 'resort')).toBe('/kds');
+  });
+
+  it('a custom role is placed by what it may do', () => {
+    expect(tillLanding('cashier', who(null, ['kds.use']), tables)).toBe('/kds');
+    expect(tillLanding('cashier', who(null, ['report.view']), tables)).toBe('/');
+    expect(tillLanding('cashier', who(null, ['payment.take']), counter)).toBe('/sell');
+  });
+
+  it('a person stronger than the device account lands as the account', () => {
+    const account = {
+      roleBuiltIn: 'cashier' as const,
+      roleName: '',
+      permissions: cashier.permissions,
+    };
+    const owner = {
+      staffId: 's1',
+      accountId: 'a1',
+      displayName: 'Owner',
+      roleName: '',
+      roleBuiltIn: 'owner' as const,
+      permissions: [],
+      hiddenModules: [],
+    };
+    expect(landingRights(account, owner).roleBuiltIn).toBe('cashier');
+    expect(
+      landingRights(
+        { roleBuiltIn: 'owner', roleName: '', permissions: [] },
+        { ...owner, roleBuiltIn: 'kitchen', permissions: ['kds.use'] },
+      ).roleBuiltIn,
+    ).toBe('kitchen');
   });
 });
 

@@ -18,7 +18,7 @@ import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
-import { RoomPlan, roomBox, saveRoomLayout } from './PlanBoard';
+import { RoomPlan, roomBox, roomZone, saveRoomLayout } from './PlanBoard';
 import type { RoomPlanItem } from './PlanBoard';
 
 const FOLIO_ROOM_COLS = 'id, store_id, name, active, sort, night_rate';
@@ -32,6 +32,7 @@ type Loaded = {
   settlements: { folioId: string; amount: number; method: string }[];
   shopName: string;
   boxes: Record<string, TableBox | null>;
+  zones: Record<string, string>;
 };
 type CheckIn = {
   roomId: string;
@@ -103,9 +104,9 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
   const data = useRemote<Loaded>(async () => {
     if (!storeId) throw new Error('shop');
     const [rooms, stays, charges, shops, tills, settlements] = await Promise.all([
-      roomsQ(`${FOLIO_ROOM_COLS}, pos_x, pos_y, width, height`).then((r) =>
-        r.error ? roomsQ(FOLIO_ROOM_COLS) : r,
-      ),
+      roomsQ(`${FOLIO_ROOM_COLS}, pos_x, pos_y, width, height, zone`)
+        .then((r) => (r.error ? roomsQ(`${FOLIO_ROOM_COLS}, pos_x, pos_y, width, height`) : r))
+        .then((r) => (r.error ? roomsQ(FOLIO_ROOM_COLS) : r)),
       ctx.client
         .from('folios')
         .select(
@@ -141,6 +142,12 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
         ((rooms.data ?? []) as unknown as Record<string, unknown>[]).map((r) => [
           String(r.id),
           roomBox(r),
+        ]),
+      ),
+      zones: Object.fromEntries(
+        ((rooms.data ?? []) as unknown as Record<string, unknown>[]).map((r) => [
+          String(r.id),
+          roomZone(r),
         ]),
       ),
       stays: parseStays(stays.data),
@@ -333,7 +340,10 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
           label={t.foMapTitle}
           viewKey="bestie-folio-view"
           canArrange={canEdit}
-          onSaveLayout={(changed) => saveRoomLayout(ctx.client, 'folio', storeId ?? '', changed)}
+          onSaveLayout={(changed, zoneChanges) =>
+            saveRoomLayout(ctx.client, 'folio', storeId ?? '', changed, zoneChanges)
+          }
+          zones={d.zones}
           onSaved={reload}
           items={d.rooms.map((r): RoomPlanItem => {
             const box = d.boxes[r.id] ?? null;

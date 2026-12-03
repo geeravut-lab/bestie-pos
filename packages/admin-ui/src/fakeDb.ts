@@ -73,5 +73,16 @@ export function fakeDb(
     const r = opts.rpc?.[fn];
     return { data: r?.data ?? null, error: r?.error ?? null };
   });
-  return { client: { from, rpc } as never, writes, rpcs };
+  // Realtime stand-in for pages that listen for live changes: subscribing succeeds, nothing is ever pushed
+  const channel = () => {
+    const ch: Record<string, unknown> = {};
+    ch.on = () => ch;
+    ch.subscribe = (cb?: (s: string) => void) => {
+      cb?.('SUBSCRIBED');
+      return ch;
+    };
+    return ch;
+  };
+  const removeChannel = async () => 'ok';
+  return { client: { from, rpc, channel, removeChannel } as never, writes, rpcs };
 }

@@ -192,4 +192,4 @@ Island Breeze look (no copy of their brand, colours or icons):
 - **Owner / manager home**: setup checklist (until done) → today's figures card → *things to look at today* → tiles grouped like *More* (icon + name + one-line hint, a row on phones, a grid on wider screens) → a link to *How to use it, step by step*.
 - **Till**: after the PIN the till opens on selling; a shift bar sits on top of the floor plan and the sell screen until a shift is open; a *Practice* pill in the top bar while practice mode is on.
 - **First day**: three questions on *Shop features*, practice mode and one-task lessons on `/help`.
-
+- **Big cards carry realistic photos** (cashier, waiter, kitchen, guest homes), colour-graded to theme C; the drawn illustrations remain for pages that are not built yet and as the fallback.

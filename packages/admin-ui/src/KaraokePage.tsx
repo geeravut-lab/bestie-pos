@@ -22,7 +22,7 @@ import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
 import { KaraokeBridgePanel } from './KaraokeBridgePanel';
 import { useRemote } from './useRemote';
-import { RoomPlan, roomBox, saveRoomLayout } from './PlanBoard';
+import { RoomPlan, roomBox, roomZone, saveRoomLayout } from './PlanBoard';
 import type { RoomPlanItem } from './PlanBoard';
 
 type Loaded = {
@@ -32,6 +32,7 @@ type Loaded = {
   tills: { id: string }[];
   packages: KaraokePackage[];
   boxes: Record<string, TableBox | null>;
+  zones: Record<string, string>;
 };
 type Draft = {
   id: string | null;
@@ -78,9 +79,9 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
   const data = useRemote<Loaded>(async () => {
     if (!storeId) throw new Error('shop');
     const [rooms, sessions, songs, devs, pkgs] = await Promise.all([
-      roomsQ(`${ROOM_COLS}, pos_x, pos_y, width, height`).then((r) =>
-        r.error ? roomsQ(ROOM_COLS) : r,
-      ),
+      roomsQ(`${ROOM_COLS}, pos_x, pos_y, width, height, zone`)
+        .then((r) => (r.error ? roomsQ(`${ROOM_COLS}, pos_x, pos_y, width, height`) : r))
+        .then((r) => (r.error ? roomsQ(ROOM_COLS) : r)),
       ctx.client
         .from('karaoke_sessions')
         .select(
@@ -119,6 +120,12 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
         ((rooms.data ?? []) as unknown as Record<string, unknown>[]).map((r) => [
           String(r.id),
           roomBox(r),
+        ]),
+      ),
+      zones: Object.fromEntries(
+        ((rooms.data ?? []) as unknown as Record<string, unknown>[]).map((r) => [
+          String(r.id),
+          roomZone(r),
         ]),
       ),
     };
@@ -294,7 +301,10 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
           label={t.karMapTitle}
           viewKey="bestie-karaoke-view"
           canArrange={canEdit}
-          onSaveLayout={(changed) => saveRoomLayout(ctx.client, 'karaoke', storeId, changed)}
+          onSaveLayout={(changed, zoneChanges) =>
+            saveRoomLayout(ctx.client, 'karaoke', storeId, changed, zoneChanges)
+          }
+          zones={d.zones}
           onSaved={reload}
           items={d.rooms.map((room): RoomPlanItem => {
             const box = d.boxes[room.id] ?? null;

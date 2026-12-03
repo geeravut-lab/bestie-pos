@@ -9,6 +9,7 @@ import type { PageContext } from '@bestie/auth';
 import { BookingLinkPanel } from './BookingLinkPanel';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
+import { ResourcePlan } from './ResourcePlan';
 
 /** Stylists / therapists and rooms / beds / chairs — what a booking is made against. */
 export function ResourcesPage({ ctx }: { ctx: PageContext }) {
@@ -205,6 +206,12 @@ export function ResourcesPage({ ctx }: { ctx: PageContext }) {
             {t.resAdd}
           </button>
         </div>
+      ) : null}
+      {storeId && placesOn ? (
+        <section className="res-plan" aria-labelledby="res-plan-title">
+          <h2 id="res-plan-title">{t.resPlanTitle}</h2>
+          <ResourcePlan key={storeId} ctx={ctx} storeId={storeId} />
+        </section>
       ) : null}
       {storeId && ctx.isModuleOn?.('booking.online') ? (
         <BookingLinkPanel ctx={ctx} storeId={storeId} />

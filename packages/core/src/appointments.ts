@@ -359,3 +359,34 @@ export function parseDeposits(raw: unknown): Deposit[] {
   }
   return out;
 }
+
+/**
+ * What a room / bed / chair is doing right now, for the room plan (owner order 3 Dec 2026): someone in service (until
+ * when), a guest who has arrived, a booking starting soon, or free (with the next start today, if any). Cancelled,
+ * no-show and finished bookings are ignored.
+ */
+export type PlaceState =
+  | { state: 'in_service'; until: number }
+  | { state: 'arrived'; at: number }
+  | { state: 'soon'; at: number }
+  | { state: 'free'; next: number | null };
+
+export function placeState(
+  appts: readonly Pick<Appointment, 'placeId' | 'startsAt' | 'endsAt' | 'status'>[],
+  placeId: string,
+  nowMs: number,
+  soonMinutes = 30,
+): PlaceState {
+  const mine = appts
+    .filter((a) => a.placeId === placeId)
+    .map((a) => ({ ...a, s: Date.parse(a.startsAt), e: Date.parse(a.endsAt) }))
+    .filter((a) => Number.isFinite(a.s) && Number.isFinite(a.e))
+    .sort((a, b) => a.s - b.s);
+  const serving = mine.find((a) => a.status === 'in_service');
+  if (serving) return { state: 'in_service', until: serving.e };
+  const arrived = mine.find((a) => a.status === 'arrived');
+  if (arrived) return { state: 'arrived', at: arrived.s };
+  const next = mine.find((a) => (a.status === 'booked' || a.status === 'confirmed') && a.e > nowMs);
+  if (next && next.s - nowMs <= soonMinutes * 60_000) return { state: 'soon', at: next.s };
+  return { state: 'free', next: next ? next.s : null };
+}

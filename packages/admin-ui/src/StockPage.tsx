@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import {
   dishCost,
+  lotsOnHand,
   normalizeBarcode,
+  parseStockLots,
+  parseStockPacks,
   stockValue,
   formatPctX10,
   formatTHB,
   inputUnitsFor,
   isLow,
-  lineCost,
   localizedName,
   margin,
   parseQty,
@@ -19,13 +21,14 @@ import {
   STOCK_UNITS,
   WASTE_REASONS,
 } from '@bestie/core';
-import type { InputUnit, StockItem, StockUnit } from '@bestie/core';
+import type { InputUnit, StockItem, StockLot, StockPack, StockUnit } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
+import { bpsToPct, pctToBps, ReceiveForm, StockItemDetail } from './StockLots';
 import { OptionsTab } from './StockOptions';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
@@ -47,6 +50,11 @@ type Loaded = {
   recipes: ReturnType<typeof parseRecipeLines>;
   menu: MenuRow[];
   moves: Move[];
+  packs: StockPack[];
+  /** open lots of the shop (what is on the shelf, oldest first) */
+  lots: StockLot[];
+  /** the items with their cost = what the lots on hand cost (FIFO), the latest price when the shelf is empty */
+  costed: StockItem[];
   shop: string;
   vat: { vatBps: number; inclusive: boolean };
 };
@@ -61,12 +69,13 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
   const canEdit = ctx.isOwner || ctx.permissions.includes('stock.manage');
   const canSee = canEdit || ctx.permissions.includes('stock.view');
   const [tab, setTab] = useState<Tab>('items');
+  const [openDish, setOpenDish] = useState('');
   const [error, setError] = useState<ErrorKey | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const data = useRemote<Loaded>(
     async () => {
       if (!storeId) throw new Error('shop');
-      const [items, recipes, menu, moves, store] = await Promise.all([
+      const [items, recipes, menu, moves, store, packs, lots] = await Promise.all([
         ctx.client
           .from('stock_items')
           .select('*')
@@ -75,7 +84,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           .order('created_at'),
         ctx.client
           .from('recipe_lines')
-          .select('menu_item_id, item_id, quantity')
+          .select('menu_item_id, item_id, quantity, yield_bps')
           .eq('store_id', storeId),
         ctx.client
           .from('menu_items')
@@ -94,6 +103,13 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           .select('name, vat_registered, vat_bps, price_mode')
           .eq('id', storeId)
           .maybeSingle(),
+        ctx.client.from('stock_packs').select('*').eq('store_id', storeId).order('created_at'),
+        ctx.client
+          .from('stock_lots')
+          .select('*')
+          .eq('store_id', storeId)
+          .gt('qty_left', 0)
+          .order('received_at'),
       ]);
       if (items.error || recipes.error || menu.error || moves.error) throw new Error('load');
       const st = (store.data ?? {}) as {
@@ -102,8 +118,18 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
         vat_bps?: number;
         price_mode?: string;
       };
+      const parsed = parseStockItems(items.data);
+      // packs / lots arrive with migration 98: a database without it still shows the page
+      const openLots = lots.error ? [] : parseStockLots(lots.data);
+      const costed = parsed.map((i) => {
+        const c = lotsOnHand(openLots.filter((l) => l.itemId === i.id)).costPer1000;
+        return c === null ? i : { ...i, costPer1000: c };
+      });
       return {
-        items: parseStockItems(items.data),
+        items: parsed,
+        packs: packs.error ? [] : parseStockPacks(packs.data),
+        lots: openLots,
+        costed,
         recipes: parseRecipeLines(recipes.data),
         menu: (menu.data ?? []) as MenuRow[],
         moves: (moves.data ?? []) as Move[],
@@ -174,6 +200,10 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
       {d && tab === 'items' ? (
         <ItemsTab
+          onOpenDish={(id) => {
+            setOpenDish(id);
+            setTab('recipes');
+          }}
           ctx={ctx}
           d={d}
           storeId={storeId!}
@@ -185,6 +215,8 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       ) : null}
       {d && tab === 'recipes' ? (
         <RecipesTab
+          key={openDish}
+          initialDish={openDish}
           ctx={ctx}
           d={d}
           storeId={storeId!}
@@ -273,8 +305,20 @@ type Common = {
   done: () => void;
 };
 
-function ItemsTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
+function ItemsTab({
+  ctx,
+  d,
+  storeId,
+  canEdit,
+  money,
+  fail,
+  done,
+  onOpenDish,
+}: Common & { onOpenDish: (menuItemId: string) => void }) {
   const { t, lang } = useI18n();
+  const [receive, setReceive] = useState<{ item: StockItem; pack?: string } | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
+  const detailItem = d.items.find((i) => i.id === detail);
   const [form, setForm] = useState<{
     id: string | null;
     th: string;
@@ -350,26 +394,24 @@ function ItemsTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
   const findByCode = () => {
     const code = normalizeBarcode(scan);
     if (!code) return setScanMsg(t.stockScanBad);
-    const it = d.items.find((i) => i.barcode === code);
+    const low = code.toLowerCase();
+    const pack = d.packs.find((p) => p.active && p.barcode?.toLowerCase() === low);
+    const it = d.items.find((i) => i.barcode?.toLowerCase() === low || i.id === pack?.itemId);
     if (!it) return setScanMsg(t.stockScanNone);
     setScanMsg(null);
     setScan('');
-    if (canEdit)
-      setMv({
-        item: it,
-        kind: 'receive',
-        qty: '',
-        unit: inputUnitsFor(it.unit)[inputUnitsFor(it.unit).length - 1]!,
-        cost: '',
-        note: '',
-      });
+    if (canEdit) setReceive({ item: it, ...(pack ? { pack: pack.id } : {}) });
     else setScanMsg(localizedName(it.name, lang));
   };
 
   return (
     <>
       <p className="tabular">
-        <strong>{fmt(t.stockValue, { amount: money(stockValue(d.items)) })}</strong>
+        <strong>
+          {fmt(t.stockValue, {
+            amount: money(d.lots.length > 0 ? lotsOnHand(d.lots).value : stockValue(d.items)),
+          })}
+        </strong>
       </p>
       <form className="filters" onSubmit={(e) => e.preventDefault()}>
         <div className="form-row">
@@ -418,7 +460,21 @@ function ItemsTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
                   amount: money(fromCost1000(i.costPer1000, i.unit)),
                   unit: tx(t, `stockPer_${i.unit}`),
                 })}
+                {i.yieldBps < 10_000
+                  ? ` · ${fmt(t.slYieldTag, { pct: bpsToPct(i.yieldBps) })}`
+                  : ''}
               </p>
+              <div className="actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setDetail(i.id)}>
+                  {fmt(t.slUsedIn, {
+                    n: String(
+                      new Set(d.recipes.filter((r) => r.itemId === i.id).map((r) => r.menuItemId))
+                        .size,
+                    ),
+                  })}{' '}
+                  · {t.slDetails}
+                </button>
+              </div>
               {canEdit ? (
                 <div className="actions">
                   {KINDS.map((k) => (
@@ -427,14 +483,16 @@ function ItemsTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
                       type="button"
                       className="btn btn-secondary"
                       onClick={() =>
-                        setMv({
-                          item: i,
-                          kind: k,
-                          qty: '',
-                          unit: inputUnitsFor(i.unit)[inputUnitsFor(i.unit).length - 1]!,
-                          cost: '',
-                          note: '',
-                        })
+                        k === 'receive'
+                          ? setReceive({ item: i })
+                          : setMv({
+                              item: i,
+                              kind: k,
+                              qty: '',
+                              unit: inputUnitsFor(i.unit)[inputUnitsFor(i.unit).length - 1]!,
+                              cost: '',
+                              note: '',
+                            })
                       }
                     >
                       {tx(t, `stockKind_${k}`)}
@@ -464,6 +522,39 @@ function ItemsTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
           );
         })}
       </ul>
+      {detailItem ? (
+        <StockItemDetail
+          key={detailItem.id}
+          ctx={ctx}
+          storeId={storeId}
+          item={detailItem}
+          packs={d.packs}
+          recipes={d.recipes}
+          menu={d.menu}
+          canEdit={canEdit}
+          money={money}
+          onClose={() => setDetail(null)}
+          onDone={done}
+          onOpenDish={onOpenDish}
+          fail={fail}
+        />
+      ) : null}
+      {receive ? (
+        <ReceiveForm
+          key={`${receive.item.id}:${receive.pack ?? ''}`}
+          ctx={ctx}
+          item={receive.item}
+          packs={d.packs}
+          {...(receive.pack ? { initialPack: receive.pack } : {})}
+          money={money}
+          onClose={() => setReceive(null)}
+          onDone={() => {
+            setReceive(null);
+            done();
+          }}
+          fail={fail}
+        />
+      ) : null}
       {mv ? (
         <form
           className="card admin-card auth-form"
@@ -671,9 +762,19 @@ function ItemsTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
   );
 }
 
-function RecipesTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
+function RecipesTab({
+  ctx,
+  d,
+  storeId,
+  canEdit,
+  money,
+  fail,
+  done,
+  initialDish,
+}: Common & { initialDish: string }) {
   const { t, lang } = useI18n();
-  const [dish, setDish] = useState('');
+  const [dish, setDish] = useState(initialDish);
+  const [lineYield, setLineYield] = useState('');
   const [ing, setIng] = useState('');
   const [qty, setQty] = useState('');
   const [unit, setUnit] = useState<InputUnit>('g');
@@ -681,7 +782,7 @@ function RecipesTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
   const menu = d.menu.find((m) => m.id === dish);
   const lines = d.recipes.filter((r) => r.menuItemId === dish);
   const picked = d.items.find((i) => i.id === ing);
-  const cost = dishCost(lines, d.items);
+  const cost = dishCost(lines, d.costed);
   const price = menu?.prices.base ?? 0;
   const net = priceBeforeVat(price, d.vat.vatBps, d.vat.inclusive);
   const m = menu ? margin(net, cost.cost) : null;
@@ -689,16 +790,20 @@ function RecipesTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
   const add = async () => {
     setBad(false);
     const q = parseQty(qty, unit);
-    if (!dish || !picked || q === null || q < 1) return setBad(true);
+    const y = lineYield.trim() ? pctToBps(lineYield) : null;
+    if (!dish || !picked || q === null || q < 1 || (lineYield.trim() && (y === null || y < 100)))
+      return setBad(true);
     const { error } = await ctx.client.from('recipe_lines').insert({
       org_id: ctx.orgId,
       store_id: storeId,
       menu_item_id: dish,
       item_id: picked.id,
       quantity: q,
+      ...(y !== null ? { yield_bps: y } : {}),
     });
     if (error) return error.code === '23505' ? setBad(true) : fail(error.code);
     setQty('');
+    setLineYield('');
     done();
   };
   const remove = async (itemId: string) => {
@@ -747,8 +852,13 @@ function RecipesTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
                     {q.value} {tx(t, `stockU_${q.unit}`)}
                   </span>{' '}
                   <span className="muted tabular">
-                    {it ? money(lineCost(l.quantity, it.costPer1000)) : ''}
+                    {it ? money(dishCost([l], d.costed).cost) : ''}
                   </span>
+                  {it && (l.yieldBps ?? it.yieldBps) < 10_000 ? (
+                    <span className="badge">
+                      {fmt(t.slYieldTag, { pct: bpsToPct(l.yieldBps ?? it.yieldBps) })}
+                    </span>
+                  ) : null}
                   {canEdit ? (
                     <div className="actions">
                       <AsyncButton variant="secondary" onClick={() => remove(l.itemId)}>
@@ -782,6 +892,7 @@ function RecipesTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
               </>
             ) : null}
           </dl>
+          <p className="muted">{t.slCostBasis}</p>
           {cost.missing.length > 0 ? (
             <Notice kind="error">{t.stockMissingIngredient}</Notice>
           ) : null}
@@ -840,6 +951,18 @@ function RecipesTab({ ctx, d, storeId, canEdit, money, fail, done }: Common) {
                 ) : (
                   <span className="muted">{picked ? tx(t, `stockU_${picked.unit}`) : ''}</span>
                 )}
+              </div>
+              <div className="form-row">
+                <label className="label" htmlFor="rc-yield">
+                  {t.slLineYield}
+                </label>
+                <input
+                  id="rc-yield"
+                  className="field tabular"
+                  inputMode="decimal"
+                  value={lineYield}
+                  onChange={(e) => setLineYield(e.target.value)}
+                />
               </div>
               {bad ? <Notice kind="error">{t.stockInvalid}</Notice> : null}
               <div className="actions">

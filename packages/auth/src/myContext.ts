@@ -25,6 +25,11 @@ export type Membership = {
   permissions: Permission[];
   hiddenModules: ModuleId[];
   legalSignOff: LegalSignOff;
+  /**
+   * Set on a shared till when the person who unlocked it with their PIN holds a stronger role than the signed-in
+   * device account: their own role, for showing it. Rights and screens are then the account's (see `withActing`).
+   */
+  cappedFrom?: Pick<Membership, 'roleBuiltIn' | 'roleName'>;
 };
 
 export type StoreInfo = StoreModuleConfig & {

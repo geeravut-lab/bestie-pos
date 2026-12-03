@@ -31,6 +31,7 @@ const saveError = (code: string | undefined): ErrorKey =>
 export function DevicesPage({ ctx }: { ctx: PageContext }) {
   const { t } = useI18n();
   const canEdit = ctx.isOwner || ctx.permissions.includes('settings.manage');
+  const here = useDeviceBinding() !== null;
   const { status, data, reload } = useRemote(async () => {
     const [devices, stores] = await Promise.all([
       ctx.client
@@ -73,6 +74,19 @@ export function DevicesPage({ ctx }: { ctx: PageContext }) {
     <div className="admin-page">
       <h1>{t.devicesTitle}</h1>
       <Notice kind="info">{t.devicesIntro}</Notice>
+      {/* a shop device signed in as the owner hands the owner's rights to whoever holds it */}
+      {here && ctx.account?.roleBuiltIn === 'owner' ? (
+        <div className="device-owner-warn">
+          <Notice kind="warning">{t.deviceOwnerAccountWarn}</Notice>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/staff')}
+          >
+            {t.deviceOwnerAccountGo}
+          </button>
+        </div>
+      ) : null}
       <section className="card admin-card">
         <h2>{t.devicesList}</h2>
         {data.devices.length === 0 ? <p className="muted">{t.devicesEmpty}</p> : null}

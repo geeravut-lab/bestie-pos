@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEnabledForStore } from '@bestie/core';
 import type { ModuleId, Permission } from '@bestie/core';
-import { useI18n } from '@bestie/i18n';
+import { fmt, useI18n } from '@bestie/i18n';
 import { createBrowserClient, readPublicEnv } from '@bestie/supabase';
 import type { PublicEnv } from '@bestie/supabase';
 import { AppRoot, AsyncButton, Icon, Spinner } from '@bestie/ui';
@@ -48,6 +48,11 @@ export type PageContext = {
   homeStoreId?: string | null;
   /** Is this module on in the person's shop (registry + the owner's switches + plan + legal gates)? Absent = no information, treat as on. */
   isModuleOn?: (id: ModuleId) => boolean;
+  /**
+   * The SIGNED-IN account's own role, whoever unlocked the till with a PIN: the database applies this account's
+   * rights to everything, so a till signed in as the owner hands the owner's rights to whoever holds it.
+   */
+  account?: Pick<Membership, 'roleBuiltIn' | 'roleName' | 'permissions'>;
 };
 
 /** Tablet mode (apps/pos): a lock screen in front of the app, the acting person's role, extra header controls. */
@@ -95,12 +100,15 @@ export function RoleChip({
   platformAdmin: boolean;
 }) {
   const { t } = useI18n();
-  const role = roleDisplay(membership, t);
-  const full = [role, place, platformAdmin ? t.acctPlatformAdmin : ''].filter(Boolean).join(' · ');
+  // a stronger person on a weaker device account: their own role, and what this device lets them do
+  const capped = membership.cappedFrom;
+  const role = roleDisplay(capped ?? membership, t);
+  const where = capped ? fmt(t.roleCappedAs, { role: roleDisplay(membership, t) }) : place;
+  const full = [role, where, platformAdmin ? t.acctPlatformAdmin : ''].filter(Boolean).join(' · ');
   return (
     <span className="role-chip" title={full} aria-label={`${t.headerRoleLabel}: ${full}`}>
       <strong>{role}</strong>
-      {place ? <span className="role-chip-place">{place}</span> : null}
+      {where ? <span className="role-chip-place">{where}</span> : null}
     </span>
   );
 }
@@ -172,10 +180,17 @@ function Inner({
             staffId: membership.staffId,
             staffName: membership.displayName,
             homeStoreId: store?.id ?? membership.storeId,
+            account: baseMembership
+              ? {
+                  roleBuiltIn: baseMembership.roleBuiltIn,
+                  roleName: baseMembership.roleName,
+                  permissions: baseMembership.permissions,
+                }
+              : undefined,
             isModuleOn: store ? (id: ModuleId) => isEnabledForStore(store, id) : undefined,
           }
         : null,
-    [auth.client, membership, my.data, store],
+    [auth.client, membership, baseMembership, my.data, store],
   );
   const brand = useBrand(auth.client, auth.status === 'signedIn');
   const cardImages = useCardImages(auth.client, auth.status === 'signedIn');

@@ -1,6 +1,6 @@
 export { AuthApp } from './AuthApp';
 export type { DeviceMode, GuestPages, PageContext } from './AuthApp';
-export { effectiveActing, withActing } from './acting';
+export { effectiveActing, exceedsAccount, withActing } from './acting';
 export type { ActingIdentity } from './acting';
 export { AuthProvider, useAuth } from './context';
 export type { AuthStatus } from './context';
@@ -16,6 +16,7 @@ export {
 export type { Membership, MyContext, StoreInfo } from './myContext';
 export { readShopChoice, saveShopChoice, switchableStores, useShopChoice } from './shopChoice';
 export { ShopSwitcher } from './ShopSwitcher';
+export { roleDisplay } from './roleLabel';
 export { aivoraAuthorizeUrl, fetchEnabledProviders } from './providers';
 export {
   AcceptInviteCard,

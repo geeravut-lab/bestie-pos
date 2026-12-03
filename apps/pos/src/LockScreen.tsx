@@ -3,7 +3,7 @@ import { MODULE_IDS, PERMISSIONS } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
-import { AuthFrame, Notice, useAuth } from '@bestie/auth';
+import { AuthFrame, Notice, exceedsAccount, roleDisplay, useAuth } from '@bestie/auth';
 import type { ActingIdentity, PageContext } from '@bestie/auth';
 import { cachedRead } from '@bestie/offline';
 import type { DeviceBinding } from '@bestie/offline';
@@ -118,12 +118,19 @@ export function LockScreen({
 
   const press = (d: string) => setPin((p) => (p.length < 8 ? p + d : p));
   const offline = globalThis.navigator?.onLine === false;
+  // the database applies the SIGNED-IN account's rights: a stronger person works within them on this device
+  const account = ctx.account;
+  const capped = (p: Person) => (account ? exceedsAccount(account, p) : false);
+  const accountRole = account ? roleDisplay(account, t) : '';
 
   return (
     <AuthFrame>
       <section className="card auth-card">
         <h1>{t.lockTitle}</h1>
         <p className="muted">{binding.name}</p>
+        {account?.roleBuiltIn === 'owner' ? (
+          <Notice kind="warning">{t.deviceOwnerAccountWarn}</Notice>
+        ) : null}
         {offline ? <Notice kind="info">{t.lockOfflineNote}</Notice> : null}
         {state.status === 'loading' ? (
           <p className="sso-working" role="status">
@@ -149,6 +156,7 @@ export function LockScreen({
                   }}
                 >
                   <span>{p.displayName}</span>
+                  {capped(p) ? <small className="lock-capped">{t.lockCappedBadge}</small> : null}
                 </button>
               ))}
             </div>
@@ -158,6 +166,11 @@ export function LockScreen({
             <p>
               <strong>{fmt(t.lockEnterPin, { name: person.displayName })}</strong>
             </p>
+            {capped(person) ? (
+              <Notice kind="info">
+                {fmt(t.lockCappedNote, { name: person.displayName, role: accountRole })}
+              </Notice>
+            ) : null}
             <div className="pin-dots" aria-hidden="true">
               {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
                 <span key={i} data-on={i < pin.length} />

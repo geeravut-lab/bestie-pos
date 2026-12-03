@@ -82,10 +82,14 @@ const ctx = (c: unknown): PageContext => ({
   isOwner: false,
   isPlatformAdmin: false,
 });
-const mount = (c: ReturnType<typeof client>, onUnlock = vi.fn()) => {
+const mount = (
+  c: ReturnType<typeof client>,
+  onUnlock = vi.fn(),
+  account?: PageContext['account'],
+) => {
   render(
     <I18nProvider initialLang="en">
-      <LockScreen ctx={ctx(c)} binding={binding} onUnlock={onUnlock} />
+      <LockScreen ctx={{ ...ctx(c), account }} binding={binding} onUnlock={onUnlock} />
     </I18nProvider>,
   );
   return onUnlock;
@@ -95,6 +99,32 @@ const enter = async (pin: string) => {
 };
 
 describe('<LockScreen>', () => {
+  it('on a cashier device account, a stronger person is marked and told they work within the device', async () => {
+    mount(client(), vi.fn(), {
+      roleBuiltIn: 'cashier',
+      roleName: 'Cashier',
+      permissions: ['payment.take', 'order.create'],
+    });
+    await screen.findByText('Nok');
+    const pim = screen.getByRole('button', { name: /Pim/ });
+    expect(pim.textContent).toContain('Limited to this device'); // the manager holds staff.manage, the account does not
+    expect(screen.getByRole('button', { name: /Nok/ }).textContent).not.toContain('Limited');
+    await userEvent.click(pim);
+    expect(
+      screen.getByText(
+        /Pim has more rights than the account this device is signed in with \(Cashier\)/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/signed in with the owner's account/)).toBeNull();
+  });
+
+  it("warns when the device is signed in with the owner's account (nobody is marked: the owner account can do everything)", async () => {
+    mount(client(), vi.fn(), { roleBuiltIn: 'owner', roleName: 'Owner', permissions: [] });
+    await screen.findByText('Nok');
+    expect(screen.getByText(/signed in with the owner's account/)).toBeTruthy();
+    expect(screen.queryByText('Limited to this device')).toBeNull();
+  });
+
   it("lists only this shop's active people who have a PIN", async () => {
     mount(client());
     await screen.findByText('Nok');

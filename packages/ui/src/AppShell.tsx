@@ -9,6 +9,7 @@ import {
   activeNavId,
   disabledNavIds,
   isFocusPath,
+  idsForMode,
   layoutFor,
   moreItems,
   ungatePlatform,
@@ -16,7 +17,8 @@ import {
   navGroupLabelKey,
   navMatches,
 } from './nav';
-import type { AppRole, ArtId, NavContext, NavGroup, NavItem } from './nav';
+import type { AppRole, ArtId, NavContext, NavGroup, NavItem, WorkMode } from './nav';
+import { WorkModeSwitch } from './WorkModeSwitch';
 import { Spinner } from './Spinner';
 import { useBackClosableSheet } from './useBackClosableSheet';
 
@@ -37,6 +39,9 @@ export type ShellProps = {
   moreExtra?: (go: (path: string) => void) => ReactNode;
   /** Right side of the top bar (language switch, bell, …). */
   headerRight?: ReactNode;
+  /** Front of house / back office (owner, manager): the sidebar and "More" show that half; absent = everything. */
+  workMode?: WorkMode | null;
+  onWorkMode?: (m: WorkMode) => void;
   children: ReactNode;
 };
 
@@ -110,6 +115,8 @@ export function AppShell({
   headerRight,
   moreTop,
   moreExtra,
+  workMode = null,
+  onWorkMode,
   children,
 }: ShellProps) {
   const { t } = useI18n();
@@ -121,7 +128,9 @@ export function AppShell({
   const active = activeNavId(path);
   const pendingId = pendingPath ? activeNavId(pendingPath) : undefined;
   // switched-off modules are left out of the lists (the bottom-bar tabs keep their place and turn grey)
-  const more = moreItems(role, platformAdmin).filter((id) => !disabled.has(id));
+  const more = idsForMode(moreItems(role, platformAdmin), workMode).filter(
+    (id) => !disabled.has(id),
+  );
   const moreActive = active !== undefined && more.includes(active);
   const [query, setQuery] = useState('');
   const found = more.filter((id) => {
@@ -153,7 +162,9 @@ export function AppShell({
   };
 
   // sidebar: home first, then the role's pages in their groups (switched-off modules left out)
-  const sideIds = roleNavIds(role, platformAdmin).filter((id) => !disabled.has(id));
+  const sideIds = idsForMode(roleNavIds(role, platformAdmin), workMode).filter(
+    (id) => !disabled.has(id),
+  );
   const sideGroups: { group: NavGroup | null; ids: ArtId[] }[] = [
     { group: null, ids: sideIds.filter((id) => id === 'home') },
     ...groupNavIds(sideIds.filter((id) => id !== 'home')),
@@ -208,6 +219,9 @@ export function AppShell({
             <Brand />
           </span>
           <div className="topbar-right">
+            {workMode && onWorkMode ? (
+              <WorkModeSwitch mode={workMode} onChange={onWorkMode} className="work-switch-bar" />
+            ) : null}
             <InstallAppButton onShowSteps={() => onNavigate('/account')} />
             {headerRight}
           </div>
@@ -272,8 +286,15 @@ export function AppShell({
                 <Icon name="close" />
               </button>
             </div>
-            {moreTop || moreExtra ? (
+            {moreTop || moreExtra || (workMode && onWorkMode) ? (
               <div className="more-top">
+                {workMode && onWorkMode ? (
+                  <WorkModeSwitch
+                    mode={workMode}
+                    onChange={onWorkMode}
+                    className="work-switch-wide"
+                  />
+                ) : null}
                 {moreTop}
                 {moreExtra?.((p) => {
                   sheet.keepEntry();

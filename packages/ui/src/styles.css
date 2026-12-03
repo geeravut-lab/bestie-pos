@@ -2,7 +2,16 @@
  * Bestie POS base styles — import once per app:  import '@bestie/ui/styles.css';
  * Mobile-first. One layout breakpoint: 768px (md). No colour literals here — tokens only.
  */
-@import '@fontsource-variable/nunito';
+/* theme C type (owner choice 3 Dec 2026): Inter + IBM Plex Sans Thai for every screen, a serif for greetings only.
+   Noto Sans Thai stays for the receipt / kitchen-ticket pictures (drawn on a canvas and printed on thermal paper). */
+@import '@fontsource-variable/inter';
+@import '@fontsource/ibm-plex-sans-thai/thai-400.css';
+@import '@fontsource/ibm-plex-sans-thai/thai-500.css';
+@import '@fontsource/ibm-plex-sans-thai/thai-600.css';
+@import '@fontsource/ibm-plex-sans-thai/thai-700.css';
+@import '@fontsource/cormorant-garamond/latin-600.css';
+@import '@fontsource/cormorant-garamond/latin-700.css';
+@import '@fontsource-variable/noto-serif-thai/wght.css';
 @import '@fontsource-variable/noto-sans-thai';
 @import './theme.css';
 @import './shell.css'; /* app shell, nav, role home, illustrations — docs/UX-DESIGN.md §7 */

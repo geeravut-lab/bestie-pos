@@ -15,12 +15,13 @@ import { AsyncButton, Spinner, useAsyncAction } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import { PlanCanvas, PlanEditor, PlanSeats, drawnBox } from '@bestie/admin-ui';
 import type { PageContext } from '@bestie/auth';
-import { setDeviceBinding, useOnline, useOpenOrders } from '@bestie/offline';
+import { useOnline, useOpenOrders } from '@bestie/offline';
 import { billConfigFor, usePosData, usePosStore } from './posData';
 import type { PosConfig, PosTable } from './posData';
 import { openOrder } from './orderActions';
 import { setTillIntent } from './OrderPage';
-import { LoadFailed, Loading, NeedsDevice, Page, seatedText } from './PosBits';
+import { DeviceChoices, LoadFailed, Loading, NeedsDevice, Page, seatedText } from './PosBits';
+import { ShiftOpenBar } from './ShiftPage';
 import { TableManager } from './TableManager';
 import { TableQr } from './TableQr';
 import { ManagerCancelBill } from './ManagerCancelBill';
@@ -140,6 +141,7 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
       {stale ? <Notice kind="info">{t.tableStale}</Notice> : null}
       <GuestCalls ctx={ctx} storeId={storeId} onCalls={onCalls} />
       {!binding ? <NeedsDevice ctx={ctx} /> : null}
+      <ShiftOpenBar ctx={ctx} />
       {tables.length === 0 ? <Notice kind="info">{t.tablesEmpty}</Notice> : null}
 
       {tables.length > 0 ? (
@@ -595,17 +597,6 @@ function takePending(): string | null {
   }
 }
 
-type DeviceRow = {
-  id: string;
-  store_id: string;
-  name: string;
-  code: string | null;
-  role: 'cashier' | 'staff' | 'kds';
-  station: 'kitchen' | 'bar' | null;
-  revenue_pos_id: string | null;
-  reader_id: string | null;
-};
-
 /**
  * A tap on a table of a phone / tablet that is not set up as a shop device yet (owner report 2 Dec 2026: free and
  * calling tables "did nothing"). Choosing the device only changes this browser, like the button on the Shop devices
@@ -625,57 +616,13 @@ function PickDeviceSheet({
   onPicked: () => void;
 }) {
   const { t } = useI18n();
-  const [rows, setRows] = useState<DeviceRow[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const r = await ctx.client
-        .from('devices')
-        .select('id, store_id, name, code, role, station, revenue_pos_id, reader_id')
-        .eq('store_id', storeId)
-        .eq('active', true)
-        .neq('role', 'kds')
-        .order('name');
-      if (!live) return;
-      if (r.error) setFailed(true);
-      else setRows((r.data ?? []) as unknown as DeviceRow[]);
-    })();
-    return () => {
-      live = false;
-    };
-  }, [ctx.client, storeId]);
-  const use = async (d: DeviceRow) => {
-    setDeviceBinding({
-      deviceId: d.id,
-      storeId: d.store_id,
-      orgId: ctx.orgId,
-      name: d.name,
-      code: d.code ?? 'A',
-      role: d.role,
-      station: d.station,
-      posId: d.revenue_pos_id,
-      reader: d.reader_id !== null,
-    });
-    onPicked();
-  };
   return (
     <div className="sheet-backdrop">
       <div className="sheet" role="dialog" aria-modal="true" aria-label={t.planPickTitle}>
         <h2>{t.planPickTitle}</h2>
         <p className="muted">{fmt(t.planPickIntro, { table: table.name })}</p>
-        {failed ? <Notice kind="error">{t.planPickFailed}</Notice> : null}
-        {rows === null && !failed ? <Spinner /> : null}
-        {rows && rows.length === 0 ? <Notice kind="info">{t.planPickNone}</Notice> : null}
+        <DeviceChoices ctx={ctx} storeId={storeId} onPicked={onPicked} />
         <div className="plan-actions">
-          {(rows ?? []).map((d) => (
-            <AsyncButton key={d.id} onClick={() => use(d)}>
-              {fmt(t.planPickUse, { name: d.name })}
-            </AsyncButton>
-          ))}
-          <AsyncButton variant="secondary" onClick={() => ctx.navigate('/devices')}>
-            {t.posGoDevices}
-          </AsyncButton>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             {t.menuCancel}
           </button>

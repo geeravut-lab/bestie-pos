@@ -10,6 +10,7 @@ import { useOpenOrders } from '@bestie/offline';
 import { billConfigFor, usePosData, usePosStore } from './posData';
 import { openOrder } from './orderActions';
 import { LoadFailed, Loading, NeedsDevice, Page } from './PosBits';
+import { ShiftOpenBar } from './ShiftPage';
 
 const channelText = (t: Dict, c: OrderDoc['channel']): string =>
   (t as Record<string, string>)[`channel_${c.replace('-', '_')}`] ?? c;
@@ -40,6 +41,7 @@ export function OrdersPage({ ctx, mode }: { ctx: PageContext; mode: 'sell' | 'li
   return (
     <Page title={mode === 'sell' ? t.sellTitle : t.ordersTitle}>
       {!binding ? <NeedsDevice ctx={ctx} /> : null}
+      <ShiftOpenBar ctx={ctx} />
       {binding ? (
         <div className="actions">
           <OpenDrawer ctx={ctx} storeId={binding.storeId} deviceId={binding.deviceId} />

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@bestie/i18n';
 import type { StoreModuleConfig } from '@bestie/core';
 import { AppShell } from './AppShell';
-import { ROLE_LAYOUT } from './nav';
+import { ROLE_LAYOUT, navSide, roleHasModes } from './nav';
 import { RoleHome } from './RoleHome';
 
 afterEach(cleanup);
@@ -75,6 +75,61 @@ describe('<RoleHome>', () => {
     expect(orders.querySelector('.spinner')).not.toBeNull();
     await userEvent.click(orders);
     expect(onNavigate).toHaveBeenCalledTimes(1); // no double navigation while pending
+  });
+});
+
+describe('front of house / back office', () => {
+  it('only a role with pages on both sides gets the switch', () => {
+    expect(roleHasModes('owner')).toBe(true);
+    expect(roleHasModes('manager')).toBe(true);
+    expect(roleHasModes('cashier')).toBe(false);
+    expect(roleHasModes('kitchen')).toBe(false);
+    expect(navSide('sell')).toBe('front');
+    expect(navSide('menu')).toBe('back');
+    expect(navSide('customers')).toBe('both');
+  });
+
+  it('the owner home in the back office shows grouped tiles of that half and the extra part on top', async () => {
+    const onWorkMode = vi.fn();
+    wrap(
+      <RoleHome
+        role="owner"
+        ctx={{ store: store('restaurant') }}
+        onNavigate={() => {}}
+        workMode="back"
+        onWorkMode={onWorkMode}
+        extra={<p>today figures</p>}
+      />,
+    );
+    expect(screen.getByText('today figures')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Team and settings' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Staff/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Sell/ })).toBeNull(); // selling is front of house
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Front of house or back office' })).getByRole(
+        'button',
+        { name: 'Front of house' },
+      ),
+    );
+    expect(onWorkMode).toHaveBeenCalledWith('front');
+  });
+
+  it('the sidebar and "More" follow the mode', async () => {
+    wrap(
+      <AppShell
+        role="owner"
+        ctx={{ store: store('restaurant') }}
+        path="/"
+        onNavigate={() => {}}
+        workMode="front"
+        onWorkMode={() => {}}
+      >
+        <p>content</p>
+      </AppShell>,
+    );
+    const side = screen.getAllByRole('navigation')[0]!;
+    expect(within(side).getByRole('link', { name: /Tables/ })).toBeTruthy();
+    expect(within(side).queryByRole('link', { name: /Shop features/ })).toBeNull();
   });
 });
 

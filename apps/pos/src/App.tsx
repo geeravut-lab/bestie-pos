@@ -1,13 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
 import { AuthApp, useAuth } from '@bestie/auth';
-import type { ActingIdentity, DeviceMode } from '@bestie/auth';
+import type { ActingIdentity, DeviceMode, PageContext } from '@bestie/auth';
+import { HomeToday } from '@bestie/admin-ui';
 import { guestHubPages } from '@bestie/guest-ui';
 import { useI18n } from '@bestie/i18n';
 import { AsyncButton, Icon } from '@bestie/ui';
-import { SyncIndicator, useDeviceBinding, useOutboxSync } from '@bestie/offline';
+import { SyncIndicator, useDeviceBinding, useOutboxSync, usePractice } from '@bestie/offline';
+import type { DeviceBinding } from '@bestie/offline';
 import { loadActing, saveActing, useIdleLock } from './acting';
 import { LockScreen } from './LockScreen';
 import { posPages } from './posPages';
+import { DeviceChoices } from './PosBits';
 
 /**
  * Phones: the same control at the top of the "More" sheet, where it has room for words. A device that is set up locks at
@@ -43,8 +46,14 @@ function DeviceBar({ tillMode, onLock }: { tillMode: boolean; onLock: () => void
   const { t } = useI18n();
   const { client } = useAuth();
   const sync = useOutboxSync(client);
+  const practice = usePractice();
   return (
     <>
+      {practice ? (
+        <a className="practice-pill" href="/help" title={t.practiceOnHint}>
+          {t.practiceOn}
+        </a>
+      ) : null}
       <SyncIndicator
         state={sync.state}
         pending={sync.pending}
@@ -59,6 +68,44 @@ function DeviceBar({ tillMode, onLock }: { tillMode: boolean; onLock: () => void
           <span className="lock-btn-text">{t.lockButton}</span>
         </AsyncButton>
       ) : null}
+    </>
+  );
+}
+
+/** Where a till goes after the PIN: the floor plan when the shop seats guests, else the sell screen; a kitchen screen to its tickets. */
+export function tillLanding(
+  role: DeviceBinding['role'],
+  isModuleOn: PageContext['isModuleOn'],
+): string {
+  if (role === 'kds') return '/kds';
+  const tables = isModuleOn ? isModuleOn('tables.floorplan') : false;
+  if (role === 'staff') return tables ? '/take-order' : '/sell';
+  return tables ? '/tables' : '/sell';
+}
+
+/**
+ * The extra part of the home page: "which shop device is this?" on a phone / tablet of a till role that is not set up
+ * yet (asked once, owner order round 4), then today's figures, things to look at and the first-day checklist.
+ */
+function PosHome({ ctx }: { ctx: PageContext }) {
+  const { t } = useI18n();
+  const binding = useDeviceBinding();
+  const storeId = ctx.homeStoreId ?? ctx.storeId;
+  const tillRole = ctx.account?.roleBuiltIn ?? null;
+  const asks =
+    !binding &&
+    storeId &&
+    (tillRole === 'cashier' || tillRole === 'waiter' || tillRole === 'kitchen');
+  return (
+    <>
+      {asks ? (
+        <section className="card device-question" aria-labelledby="device-q">
+          <h2 id="device-q">{t.planPickTitle}</h2>
+          <p className="muted">{t.posNeedsDevice}</p>
+          <DeviceChoices ctx={ctx} storeId={storeId} kitchen={tillRole === 'kitchen'} />
+        </section>
+      ) : null}
+      <HomeToday ctx={ctx} />
     </>
   );
 }
@@ -95,6 +142,9 @@ export function App() {
               if (a === 'open') return setSetupMode(true);
               saveActing(a);
               setActing(a);
+              // a till opens straight on selling (owner order 3 Dec 2026, round 2); a page that was open before the
+              // lock stays where it was
+              if (ctx.path === '/') ctx.navigate(tillLanding(binding.role, ctx.isModuleOn));
             }}
           />
         );
@@ -110,6 +160,7 @@ export function App() {
       pages={posPages}
       guestPages={guestHubPages}
       deviceMode={deviceMode}
+      homeExtra={(ctx) => <PosHome ctx={ctx} />}
     />
   );
 }

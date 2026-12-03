@@ -427,3 +427,28 @@ export function navMatches(label: string, hint: string | undefined, query: strin
   if (q === '') return true;
   return label.toLocaleLowerCase().includes(q) || (hint ?? '').toLocaleLowerCase().includes(q);
 }
+
+/**
+ * Front of house / back office (owner order 3 Dec 2026, round 2): an owner or manager works in one of two modes, like a
+ * till and its back office in other POS systems. Front = selling and bookings; back = menu, reports, team and settings.
+ * Customers and the time clock belong to both.
+ */
+export type WorkMode = 'front' | 'back';
+export type NavSide = WorkMode | 'both';
+const BOTH_IDS: ReadonlySet<ArtId> = new Set<ArtId>(['home', 'account', 'customers', 'timeclock']);
+export function navSide(id: ArtId): NavSide {
+  if (BOTH_IDS.has(id)) return 'both';
+  const g = NAV_GROUP[id];
+  return g === 'front' || g === 'booking' ? 'front' : g === 'customers' ? 'both' : 'back';
+}
+/** Keep the ids that belong to this mode (no mode = keep all). */
+export const idsForMode = (ids: readonly ArtId[], mode: WorkMode | null | undefined): ArtId[] =>
+  mode ? ids.filter((id) => navSide(id) === 'both' || navSide(id) === mode) : [...ids];
+/** A role whose pages fall on both sides (owner, manager, platform administrator) gets the switch; a till role does not. */
+export function roleHasModes(role: AppRole, platformAdmin = false): boolean {
+  const cards = layoutFor(role, platformAdmin).cards;
+  return (
+    cards.filter((id) => navSide(id) === 'front').length >= 2 &&
+    cards.filter((id) => navSide(id) === 'back').length >= 2
+  );
+}

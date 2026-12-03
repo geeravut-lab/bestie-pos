@@ -5,7 +5,7 @@ import { dict, fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import { AsyncButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
-import { useOnline, useOrder, useOutboxCounts, usePaidOrders } from '@bestie/offline';
+import { useOnline, useOrder, useOutboxCounts, usePaidOrders, usePractice } from '@bestie/offline';
 import { TaxInvoicePanel } from '@bestie/admin-ui';
 import { usePosData, usePosStore } from './posData';
 import { Loading, Page } from './PosBits';
@@ -21,6 +21,7 @@ export function ReceiptPage({ ctx, orderId }: { ctx: PageContext; orderId: strin
   const { pending } = useOutboxCounts();
   const [chosen, setChosen] = useState<Lang | null>(null);
   const online = useOnline();
+  const practice = usePractice();
 
   if (order === undefined) return <Loading />;
   if (order === null || !order.receipt)
@@ -38,7 +39,11 @@ export function ReceiptPage({ ctx, orderId }: { ctx: PageContext; orderId: strin
   const lang = chosen ?? remote.data?.config.defaultLang ?? order.receipt.lang;
   return (
     <Page title={fmt(t.receiptNumber, { number: order.receipt.number })}>
-      {pending > 0 ? <Notice kind="info">{t.receiptWaiting}</Notice> : null}
+      {practice ? (
+        <Notice kind="info">{t.practiceReceipt}</Notice>
+      ) : pending > 0 ? (
+        <Notice kind="info">{t.receiptWaiting}</Notice>
+      ) : null}
       <div className="actions no-print">
         <div className="chips" role="group" aria-label={t.receiptLanguage}>
           {(['th', 'en'] as const).map((l) => (
@@ -53,7 +58,9 @@ export function ReceiptPage({ ctx, orderId }: { ctx: PageContext; orderId: strin
             </button>
           ))}
         </div>
-        <PrintButton ctx={ctx} order={order} receipt={order.receipt} lang={lang} />
+        {practice ? null : (
+          <PrintButton ctx={ctx} order={order} receipt={order.receipt} lang={lang} />
+        )}
         {ctx.isOwner || ctx.permissions.includes('refund.create') ? (
           <AsyncButton variant="secondary" onClick={() => ctx.navigate(`/return/${order.id}`)}>
             {t.returnButton}

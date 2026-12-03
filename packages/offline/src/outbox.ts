@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { CONFLICT_CODE, afterFailure, classifyFailure, nextStep } from '@bestie/core';
 import type { OutboxEntry, OutboxOp, RemoteError } from '@bestie/core';
 import { db } from './db';
+import { isPractice } from './practice';
 
 /** The only thing the sync engine needs from Supabase — easy to fake in tests. */
 export type RemoteClient = Pick<SupabaseClient, 'from' | 'rpc'>;
@@ -83,6 +84,9 @@ export function flush(
   opts: { now?: () => number; rand?: () => number } = {},
 ): Promise<FlushResult> {
   if (running) return running;
+  // practice mode: nothing a trainee does may reach the shop's books (practice.ts)
+  if (isPractice())
+    return db.outbox.count().then((pending) => ({ sent: 0, pending, dead: 0, blocked: true }));
   const run = async (): Promise<FlushResult> => {
     const now = opts.now ?? Date.now;
     let sent = 0;

@@ -1,3 +1,5 @@
+export { HomeToday, loadHomeToday } from './HomeToday';
+export { HelpPage, LESSONS } from './HelpPage';
 export { AiUsagePage, monthRange } from './AiUsagePage';
 export { AuditPage } from './AuditPage';
 export { BillingPage } from './BillingPage';
@@ -34,6 +36,7 @@ export {
 } from './PlanBoard';
 export type { PlanEditorTexts, PlanThing, RoomPlanItem } from './PlanBoard';
 export type { Cat, Group, Item, Menu, Opt } from './menuData';
+import { HelpPage } from './HelpPage';
 import type { ReactNode } from 'react';
 import { karaokePlayerRoomFromPath } from '@bestie/core';
 import type { PageContext } from '@bestie/auth';
@@ -101,6 +104,7 @@ import { ThemePage } from './ThemePage';
 
 /** Back-office pages by path. Mounted by apps/pos and apps/admin through `AuthApp pages={adminPages}`. */
 export function adminPages(ctx: PageContext): ReactNode | null {
+  if (ctx.path === '/help') return <HelpPage ctx={ctx} />;
   if (ctx.path === '/admin/audit' || ctx.path.startsWith('/admin/audit/'))
     return <AuditPage ctx={ctx} />;
   if (ctx.path === '/admin/branding' || ctx.path.startsWith('/admin/branding/'))

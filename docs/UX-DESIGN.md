@@ -185,3 +185,11 @@ Island Breeze look (no copy of their brand, colours or icons):
 - Next: round 2 (front / back of house, owner home as figures + groups, open shift on the sell screen), round 3 (theme C),
   round 4 (first-day checklist, practice mode).
 
+## 13. Rounds 2–4 (owner order 3 Dec 2026)
+
+- **Theme C "Island Night"** replaces Island Breeze: ivory background `#faf7f0`, ink `#13202b`, emerald primary `#0f5c4a` (hover `#0c4b3c`, pressed `#093b2f`), navy `#0f2a3f` for the till bar, soft mint / sky fills, gold `#a8843f` only as a thin line under the home greeting and in badges. Fonts: Inter + IBM Plex Sans Thai for every screen; Cormorant Garamond + Noto Serif Thai only for the home greeting. Bright fills still carry ink text; contrast is unit-tested.
+- **Front of house / back office**: a two-button switch for the owner, a manager and the platform administrator — in the top bar from 768 px, on the home page and at the top of *More* on phones. It filters the home tiles, the sidebar and *More*; the bottom bar keeps its tabs.
+- **Owner / manager home**: setup checklist (until done) → today's figures card → *things to look at today* → tiles grouped like *More* (icon + name + one-line hint, a row on phones, a grid on wider screens) → a link to *How to use it, step by step*.
+- **Till**: after the PIN the till opens on selling; a shift bar sits on top of the floor plan and the sell screen until a shift is open; a *Practice* pill in the top bar while practice mode is on.
+- **First day**: three questions on *Shop features*, practice mode and one-task lessons on `/help`.
+

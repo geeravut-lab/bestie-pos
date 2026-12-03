@@ -19,3 +19,5 @@ export { useBackClosableSheet } from './useBackClosableSheet';
 export { isIosDevice, isPhoneDevice, promptInstall, useInstallApp } from './useInstallApp';
 export type { InstallState } from './useInstallApp';
 export * from './RoomBoard';
+export { WorkModeSwitch } from './WorkModeSwitch';
+export { readWorkMode, saveWorkMode, useWorkMode } from './workMode';

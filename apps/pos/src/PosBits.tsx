@@ -1,19 +1,107 @@
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { setDeviceBinding } from '@bestie/offline';
 
-/** A till screen that needs this tablet to be set up as a device (its code makes order numbers unique). */
-export function NeedsDevice({ ctx }: { ctx: PageContext }) {
+type DeviceRow = {
+  id: string;
+  store_id: string;
+  name: string;
+  code: string | null;
+  role: 'cashier' | 'staff' | 'kds';
+  station: 'kitchen' | 'bar' | null;
+  revenue_pos_id: string | null;
+  reader_id: string | null;
+};
+
+/**
+ * "Which shop device is this?" (owner order 3 Dec 2026, round 4: ask once, on the screen where it is needed). Choosing a
+ * device only changes this browser, like the button on Shop devices, so anyone who can open the page may do it.
+ * `kitchen`: offer kitchen screens instead of tills.
+ */
+export function DeviceChoices({
+  ctx,
+  storeId,
+  kitchen = false,
+  onPicked,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  kitchen?: boolean;
+  onPicked?: () => void;
+}) {
   const { t } = useI18n();
+  const [rows, setRows] = useState<DeviceRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const q = ctx.client
+        .from('devices')
+        .select('id, store_id, name, code, role, station, revenue_pos_id, reader_id')
+        .eq('store_id', storeId)
+        .eq('active', true);
+      const r = await (kitchen ? q.eq('role', 'kds') : q.neq('role', 'kds')).order('name');
+      if (!live) return;
+      if (r.error) setFailed(true);
+      else setRows((r.data ?? []) as unknown as DeviceRow[]);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [ctx.client, storeId, kitchen]);
+  const use = async (d: DeviceRow) => {
+    setDeviceBinding({
+      deviceId: d.id,
+      storeId: d.store_id,
+      orgId: ctx.orgId,
+      name: d.name,
+      code: d.code ?? 'A',
+      role: d.role,
+      station: d.station,
+      posId: d.revenue_pos_id,
+      reader: d.reader_id !== null,
+    });
+    onPicked?.();
+  };
   return (
-    <div className="admin-page">
-      <Notice kind="info">{t.posNeedsDevice}</Notice>
-      <div className="actions">
-        <AsyncButton onClick={() => ctx.navigate('/devices')}>{t.posGoDevices}</AsyncButton>
+    <>
+      {failed ? <Notice kind="error">{t.planPickFailed}</Notice> : null}
+      {rows === null && !failed ? <Spinner /> : null}
+      {rows && rows.length === 0 ? <Notice kind="info">{t.planPickNone}</Notice> : null}
+      <div className="plan-actions">
+        {(rows ?? []).map((d) => (
+          <AsyncButton key={d.id} onClick={() => use(d)}>
+            {fmt(t.planPickUse, { name: d.name })}
+          </AsyncButton>
+        ))}
+        <AsyncButton variant="secondary" onClick={() => ctx.navigate('/devices')}>
+          {t.posGoDevices}
+        </AsyncButton>
       </div>
+    </>
+  );
+}
+
+/** A till screen that needs this tablet to be set up as a device (its code makes order numbers unique): ask here. */
+export function NeedsDevice({ ctx, kitchen = false }: { ctx: PageContext; kitchen?: boolean }) {
+  const { t } = useI18n();
+  const storeId = ctx.homeStoreId ?? ctx.storeId;
+  return (
+    <div className="admin-page device-question">
+      <h2>{t.planPickTitle}</h2>
+      <Notice kind="info">{t.posNeedsDevice}</Notice>
+      {storeId ? (
+        <DeviceChoices ctx={ctx} storeId={storeId} kitchen={kitchen} />
+      ) : (
+        <div className="actions">
+          <AsyncButton onClick={() => ctx.navigate('/devices')}>{t.posGoDevices}</AsyncButton>
+        </div>
+      )}
     </div>
   );
 }

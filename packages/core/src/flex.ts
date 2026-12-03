@@ -21,10 +21,10 @@ export const FLEX_LIMITS = {
 
 /** Hex values mirrored from packages/ui/src/theme.css (--bp-primary-hover / ink / muted / primary). */
 export const FLEX_COLORS = {
-  title: '#005f58',
-  text: '#0f2d4a',
-  label: '#4f6577',
-  button: '#00796f',
+  title: '#0c4b3c',
+  text: '#13202b',
+  label: '#5b6670',
+  button: '#0f5c4a',
 } as const;
 
 export type NoticeLine = { label: string; value: string };

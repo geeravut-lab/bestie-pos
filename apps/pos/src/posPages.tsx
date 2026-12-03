@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { adminPages } from '@bestie/admin-ui';
+import { HelpPage, adminPages } from '@bestie/admin-ui';
 import type { PageContext } from '@bestie/auth';
 import { FloorPlanPage } from './FloorPlanPage';
 import { OrderPage } from './OrderPage';
@@ -11,6 +11,7 @@ import { ReturnPage } from './ReturnPage';
 import { PrintersPage } from './printing/PrintersPage';
 import { PrintStationPage } from './printing/PrintStationPage';
 import { CustomerDisplayPage } from './customerDisplay';
+import { PracticeCard } from './PracticeCard';
 
 /** Till screens first, then the back-office pages (a manager at the till can still open /menu, /staff …). */
 export function posPages(ctx: PageContext): ReactNode | null {
@@ -28,6 +29,7 @@ export function posPages(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/settings/printers') return <PrintersPage ctx={ctx} />;
   if (ctx.path === '/print-station') return <PrintStationPage ctx={ctx} />;
   if (ctx.path === '/display') return <CustomerDisplayPage />;
+  if (ctx.path === '/help') return <HelpPage ctx={ctx} top={<PracticeCard ctx={ctx} />} />;
   const rt = /^\/return\/([0-9a-f-]{36})$/.exec(ctx.path);
   if (rt) return <ReturnPage ctx={ctx} orderId={rt[1]!} />;
   const r = /^\/receipt\/([0-9a-f-]{36})$/.exec(ctx.path);

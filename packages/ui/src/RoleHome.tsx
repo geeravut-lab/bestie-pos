@@ -2,16 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fmt, useI18n } from '@bestie/i18n';
 import { Illustration } from './Illustration';
+import { Icon } from './Icons';
 import {
   NAV_BY_ID,
   WIDE_CARDS,
   disabledNavIds,
+  groupNavIds,
+  idsForMode,
   layoutFor,
+  navGroupLabelKey,
   roleLabelKey,
   ungatePlatform,
 } from './nav';
-import type { AppRole, ArtId, NavContext } from './nav';
+import type { AppRole, ArtId, NavContext, WorkMode } from './nav';
 import { Spinner } from './Spinner';
+import { WorkModeSwitch } from './WorkModeSwitch';
 
 export type RoleHomeProps = {
   role: AppRole;
@@ -26,6 +31,11 @@ export type RoleHomeProps = {
   platformAdmin?: boolean;
   /** Under the greeting (the shop switcher of a member of several shops, shown on phones). */
   top?: ReactNode;
+  /** Front of house / back office for an owner or manager: the page shows that half as grouped tiles. */
+  workMode?: WorkMode | null;
+  onWorkMode?: (m: WorkMode) => void;
+  /** Above the tiles: today's figures, things to look at, the first-day checklist (owner, manager). */
+  extra?: ReactNode;
 };
 
 /**
@@ -41,14 +51,22 @@ export function RoleHome({
   roleName = null,
   platformAdmin = false,
   top,
+  workMode = null,
+  onWorkMode,
+  extra,
 }: RoleHomeProps) {
   const { t } = useI18n();
   const layout = layoutFor(role, platformAdmin);
   const disabled = ungatePlatform(disabledNavIds(ctx), platformAdmin);
   // only what this shop uses (owner order 3 Dec 2026, round 1); the owner is told how many are hidden and where to switch them on
-  const shown = layout.cards.filter((id) => !disabled.has(id));
-  const hidden = layout.cards.length - shown.length;
+  const shown = idsForMode(layout.cards, workMode).filter((id) => !disabled.has(id));
+  const hidden = layout.cards.filter((id) => disabled.has(id)).length;
   const modulesPath = NAV_BY_ID.modules.path;
+  const open = (path: string) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    if (pendingPath !== path) onNavigate(path);
+  };
 
   return (
     <div className="home">
@@ -57,60 +75,102 @@ export function RoleHome({
         <h1>{t.homeGreeting}</h1>
       </section>
       {top ? <div className="home-top">{top}</div> : null}
+      {workMode && onWorkMode ? (
+        <WorkModeSwitch mode={workMode} onChange={onWorkMode} className="work-switch-home" />
+      ) : null}
+      {extra}
 
-      <ul className="card-grid">
-        {shown.map((id) => {
-          const n = NAV_BY_ID[id];
-          const off = disabled.has(id);
-          const pending = pendingPath === n.path;
-          const title = t[n.label];
-          const body = (
-            <>
-              <span className="card-art">
-                {imageUrls[id] ? (
-                  <img
-                    src={imageUrls[id]}
-                    alt={fmt(t.cardImageAlt, { name: title })}
-                    loading="lazy"
-                  />
+      {workMode ? (
+        // owner / manager: the pages of this half as small tiles in their groups (Wongnai / GPOS "menu by topic")
+        groupNavIds(shown).map((g) => (
+          <section key={g.group} className="home-group" aria-labelledby={`home-group-${g.group}`}>
+            <h2 id={`home-group-${g.group}`} className="home-group-title">
+              {t[navGroupLabelKey(g.group)]}
+            </h2>
+            <ul className="tile-grid">
+              {g.ids.map((id) => {
+                const n = NAV_BY_ID[id];
+                const pending = pendingPath === n.path;
+                return (
+                  <li key={id}>
+                    <a
+                      className="tile nav-card"
+                      href={n.path}
+                      aria-busy={pending || undefined}
+                      onClick={open(n.path)}
+                    >
+                      <span className="tile-icon" aria-hidden="true">
+                        <Icon name={id} />
+                      </span>
+                      <span className="tile-text">
+                        <span className="tile-title">
+                          {t[n.label]}
+                          {pending ? <Spinner /> : null}
+                        </span>
+                        {n.hint ? <span className="tile-hint">{t[n.hint]}</span> : null}
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <ul className="card-grid">
+          {shown.map((id) => {
+            const n = NAV_BY_ID[id];
+            const off = disabled.has(id);
+            const pending = pendingPath === n.path;
+            const title = t[n.label];
+            const body = (
+              <>
+                <span className="card-art">
+                  {imageUrls[id] ? (
+                    <img
+                      src={imageUrls[id]}
+                      alt={fmt(t.cardImageAlt, { name: title })}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Illustration art={id} />
+                  )}
+                  {off ? <span className="card-off">{t.navDisabled}</span> : null}
+                </span>
+                <span className="card-text">
+                  <span className="card-title">
+                    {title}
+                    {pending ? <Spinner /> : null}
+                  </span>
+                  {n.hint ? <span className="card-hint">{t[n.hint]}</span> : null}
+                </span>
+              </>
+            );
+            return (
+              <li key={id} className={`card-cell${WIDE_CARDS.has(id) ? ' is-wide' : ''}`}>
+                {off ? (
+                  <span className="card nav-card is-disabled" role="link" aria-disabled="true">
+                    {body}
+                  </span>
                 ) : (
-                  <Illustration art={id} />
+                  <a
+                    className="card nav-card"
+                    href={n.path}
+                    aria-busy={pending || undefined}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                      e.preventDefault();
+                      if (!pending) onNavigate(n.path);
+                    }}
+                  >
+                    {body}
+                  </a>
                 )}
-                {off ? <span className="card-off">{t.navDisabled}</span> : null}
-              </span>
-              <span className="card-text">
-                <span className="card-title">
-                  {title}
-                  {pending ? <Spinner /> : null}
-                </span>
-                {n.hint ? <span className="card-hint">{t[n.hint]}</span> : null}
-              </span>
-            </>
-          );
-          return (
-            <li key={id} className={`card-cell${WIDE_CARDS.has(id) ? ' is-wide' : ''}`}>
-              {off ? (
-                <span className="card nav-card is-disabled" role="link" aria-disabled="true">
-                  {body}
-                </span>
-              ) : (
-                <a
-                  className="card nav-card"
-                  href={n.path}
-                  aria-busy={pending || undefined}
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    e.preventDefault();
-                    if (!pending) onNavigate(n.path);
-                  }}
-                >
-                  {body}
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {role === 'owner' && hidden > 0 ? (
         <p className="home-hidden">
           <span>{fmt(t.homeHiddenOff, { n: hidden })}</span>
@@ -118,14 +178,17 @@ export function RoleHome({
             className="btn btn-secondary"
             href={modulesPath}
             aria-busy={pendingPath === modulesPath || undefined}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              if (pendingPath !== modulesPath) onNavigate(modulesPath);
-            }}
+            onClick={open(modulesPath)}
           >
             {t.homeTurnOnMore}
             {pendingPath === modulesPath ? <Spinner /> : null}
+          </a>
+        </p>
+      ) : null}
+      {role !== 'guest' ? (
+        <p className="home-help">
+          <a href="/help" aria-busy={pendingPath === '/help' || undefined} onClick={open('/help')}>
+            {t.helpOpen}
           </a>
         </p>
       ) : null}

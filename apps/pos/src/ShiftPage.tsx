@@ -115,6 +115,71 @@ function varianceText(
       : fmt(t.shiftVarianceOver, { amount: formatTHB(v, locale) });
 }
 
+type Binding = NonNullable<ReturnType<typeof usePosStore>['binding']>;
+
+/** Open this device's shift with the cash in the drawer (works offline). False = the amount is not a valid number. */
+async function openShiftNow(ctx: PageContext, binding: Binding, cash: string): Promise<boolean> {
+  const v = parsePriceInput(cash);
+  if (v === null) return false;
+  await saveShift(
+    openShift({
+      id: crypto.randomUUID(),
+      orgId: binding.orgId,
+      storeId: binding.storeId,
+      deviceId: binding.deviceId,
+      openedBy: ctx.staffId ?? null,
+      openingCash: v,
+      now: Date.now(),
+    }),
+    'open',
+    ctx.staffId ?? null,
+  );
+  return true;
+}
+
+/**
+ * Open the shift where selling starts (owner order 3 Dec 2026, round 2; like the "open round" of Wongnai and StoreHub's "Open Shift"): on the
+ * sell screen and the floor plan of a device with no open shift, one field for the opening cash and one button.
+ */
+export function ShiftOpenBar({ ctx }: { ctx: PageContext }) {
+  const { t } = useI18n();
+  const { binding } = usePosStore(ctx);
+  const shift = useOpenShift(binding?.deviceId ?? null);
+  const canRun = ctx.isOwner || ctx.permissions.includes('shift.open_close');
+  const [cash, setCash] = useState('');
+  const [error, setError] = useState<ErrorKey | null>(null);
+  if (!binding || shift !== null || !canRun) return null; // undefined = still reading this device's shift
+  const open = async () => {
+    setError(null);
+    if (!(await openShiftNow(ctx, binding, cash))) setError('err_shift_invalid');
+  };
+  return (
+    <section className="card shift-open-bar" aria-labelledby="shift-bar-title">
+      <div className="shift-open-text">
+        <h2 id="shift-bar-title">{t.shiftBarTitle}</h2>
+        <p className="muted">{t.shiftBarHint}</p>
+      </div>
+      <form className="shift-open-row" onSubmit={(e) => e.preventDefault()}>
+        <label className="label" htmlFor="shift-bar-cash">
+          {t.shiftOpeningCash}
+        </label>
+        <input
+          id="shift-bar-cash"
+          className="field tabular"
+          inputMode="decimal"
+          placeholder="0"
+          value={cash}
+          onChange={(e) => setCash(e.target.value)}
+        />
+        <AsyncButton type="submit" onClick={open}>
+          {t.shiftOpenButton}
+        </AsyncButton>
+      </form>
+      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+    </section>
+  );
+}
+
 function OpenForm({
   ctx,
   binding,
@@ -129,21 +194,7 @@ function OpenForm({
   const [error, setError] = useState<ErrorKey | null>(null);
   const open = async () => {
     setError(null);
-    const v = parsePriceInput(cash);
-    if (v === null) return setError('err_shift_invalid');
-    await saveShift(
-      openShift({
-        id: crypto.randomUUID(),
-        orgId: binding.orgId,
-        storeId: binding.storeId,
-        deviceId: binding.deviceId,
-        openedBy: ctx.staffId ?? null,
-        openingCash: v,
-        now: Date.now(),
-      }),
-      'open',
-      ctx.staffId ?? null,
-    );
+    if (!(await openShiftNow(ctx, binding, cash))) setError('err_shift_invalid');
   };
   return (
     <section className="card admin-card">

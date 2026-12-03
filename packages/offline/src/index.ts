@@ -31,3 +31,4 @@ export {
   useClosedShifts,
   useOpenShift,
 } from './shiftStore';
+export { PracticeError, endPractice, isPractice, startPractice, usePractice } from './practice';

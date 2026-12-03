@@ -56,6 +56,8 @@ const STEP_FILES = {
   recipes: () => ['00_helpers.sql', 'r1_recipes.sql'],
   // areas / floors for rooms and the spa's room plan (needs migration 97); safe to run again
   zones: () => ['00_helpers.sql', 't3_room_zones.sql'],
+  // restaurant ops round 1: packs, goods in by pack (FIFO lots, a price rise), yield tests, preps, set menus, hidden cost (needs migrations 98 + 99); safe to run again
+  cost: () => ['00_helpers.sql', 'r1_recipes.sql', 'r2_cost.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

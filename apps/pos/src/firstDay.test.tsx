@@ -5,6 +5,7 @@ import {
   db,
   endPractice,
   enqueue,
+  getDeviceBinding,
   getOpenShift,
   isPractice,
   resetOfflineDb,
@@ -13,6 +14,7 @@ import {
 import { landingRights, tillLanding } from './App';
 type Landing = Parameters<typeof tillLanding>[1] & object;
 import { PracticeCard } from './PracticeCard';
+import { OtherShopNotice } from './PosBits';
 import { ShiftOpenBar } from './ShiftPage';
 import { bindTablet, mountEn, pageCtx, posClient } from './testKit';
 
@@ -45,7 +47,10 @@ describe("a till opens straight on the person's own work", () => {
     expect(tillLanding('cashier', who('kitchen', ['kds.use']), tables)).toBe('/kds');
     expect(tillLanding('cashier', who('waiter', ['order.create']), tables)).toBe('/take-order');
     expect(tillLanding('staff', null, tables)).toBe('/take-order');
-    expect(tillLanding('kds', cashier, tables)).toBe('/kds');
+    // a kitchen screen: tickets when nobody identified, else the person decides (owner report 3 Dec 2026)
+    expect(tillLanding('kds', null, tables)).toBe('/kds');
+    expect(tillLanding('kds', cashier, tables)).toBe('/tables');
+    expect(tillLanding('kds', who('kitchen', ['kds.use']), tables)).toBe('/kds');
   });
 
   it('a resort, spa, salon, karaoke or tours shop opens on its own main page', () => {
@@ -137,5 +142,45 @@ describe('practice selling (round 4)', () => {
       screen.getAllByRole('button', { name: 'End practice and delete the practice bills' }).at(-1)!,
     );
     await waitFor(() => expect(isPractice()).toBe(false));
+  });
+});
+
+describe('a till screen of a device set up for another shop (owner report 3 Dec 2026)', () => {
+  const stores = [
+    { id: 'store-1', name: 'Island Kitchen' },
+    { id: 'store-2', name: 'Palm Resort' },
+  ];
+  const devices = [
+    {
+      id: 'dev-9',
+      store_id: 'store-2',
+      name: 'Front desk',
+      code: 'A',
+      role: 'cashier',
+      station: null,
+      revenue_pos_id: null,
+      reader_id: null,
+    },
+  ];
+
+  it("says whose screen it is and offers the chosen shop's devices", async () => {
+    bindTablet();
+    const client = posClient({ stores, devices });
+    mountEn(<OtherShopNotice ctx={pageCtx(client, { homeStoreId: 'store-2' })} />);
+    expect(
+      await screen.findByText('This page shows Island Kitchen (the shop of this device)'),
+    ).toBeTruthy();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Use this device as "Front desk"/ }),
+    );
+    await waitFor(() => expect(getDeviceBinding()?.storeId).toBe('store-2'));
+  });
+
+  it('shows nothing when the device works for the shop on screen', () => {
+    bindTablet();
+    const { container } = mountEn(
+      <OtherShopNotice ctx={pageCtx(posClient({ stores, devices }))} />,
+    );
+    expect(container.textContent).toBe('');
   });
 });

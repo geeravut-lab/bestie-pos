@@ -12,9 +12,36 @@ import { PrintersPage } from './printing/PrintersPage';
 import { PrintStationPage } from './printing/PrintStationPage';
 import { CustomerDisplayPage } from './customerDisplay';
 import { PracticeCard } from './PracticeCard';
+import { OtherShopNotice } from './PosBits';
 
 /** Till screens first, then the back-office pages (a manager at the till can still open /menu, /staff …). */
 export function posPages(ctx: PageContext): ReactNode | null {
+  const page = tillPage(ctx);
+  // a till screen of a device set up for another shop than the one chosen says so, with the way to move the device
+  return page && TILL_LISTS.has(ctx.path) ? (
+    <>
+      <OtherShopNotice ctx={ctx} />
+      {page}
+    </>
+  ) : (
+    page
+  );
+}
+
+/** The till screens that list one shop's work (full-screen and single-bill screens are left alone). */
+const TILL_LISTS = new Set([
+  '/tables',
+  '/take-order',
+  '/kds',
+  '/ready',
+  '/queue',
+  '/sell',
+  '/orders',
+  '/shift',
+  '/receipts',
+]);
+
+function tillPage(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/tables' || ctx.path === '/take-order') return <FloorPlanPage ctx={ctx} />;
   if (ctx.path === '/kds') return <KitchenPage ctx={ctx} />;
   if (ctx.path === '/ready') return <ReadyPage ctx={ctx} />;

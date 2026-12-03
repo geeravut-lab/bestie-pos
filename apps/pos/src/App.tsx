@@ -86,7 +86,10 @@ export function tillLanding(
   isModuleOn: PageContext['isModuleOn'],
   profile?: PageContext['profile'],
 ): string {
-  if (deviceRole === 'kds') return '/kds';
+  // nobody identified yet (setup mode): a kitchen screen shows its tickets. Otherwise the PERSON decides (owner
+  // report 3 Dec 2026: a tablet set up as the kitchen screen sent every role to the kitchen); on a real kitchen tablet
+  // signed in with the Kitchen account every person works with the kitchen's rights, so they still land on /kds.
+  if (deviceRole === 'kds' && !person) return '/kds';
   const on = (m: Parameters<NonNullable<PageContext['isModuleOn']>>[0]) =>
     isModuleOn ? isModuleOn(m) : false;
   const tables = on('tables.floorplan');
@@ -172,12 +175,7 @@ function PosHome({ ctx, onRebound }: { ctx: PageContext; onRebound: () => void }
               device: binding.name,
             })}
           </p>
-          <DeviceChoices
-            ctx={ctx}
-            storeId={storeId}
-            kitchen={binding.role === 'kds'}
-            onPicked={onRebound}
-          />
+          <DeviceChoices ctx={ctx} storeId={storeId} all onPicked={onRebound} />
         </section>
       ) : null}
       <HomeToday ctx={ctx} />
@@ -200,6 +198,13 @@ export function App() {
     setSetupMode(false);
   }, []);
   useIdleLock(binding !== null && acting !== null, lock);
+  // a device moved to another shop asks "Who's working?" again: the people of that shop are other people
+  const boundShop = binding?.storeId ?? null;
+  const lastShop = useRef(boundShop);
+  useEffect(() => {
+    if (lastShop.current !== null && boundShop !== null && lastShop.current !== boundShop) lock();
+    lastShop.current = boundShop;
+  }, [boundShop, lock]);
 
   const deviceMode = useMemo<DeviceMode>(
     () => ({

@@ -5,6 +5,7 @@ import { I18nProvider } from '@bestie/i18n';
 import type { StoreModuleConfig } from '@bestie/core';
 import { AppShell } from './AppShell';
 import { ROLE_LAYOUT, navSide, roleHasModes } from './nav';
+import { CARD_PHOTOS } from './cardPhotos';
 import { RoleHome } from './RoleHome';
 
 afterEach(cleanup);
@@ -27,7 +28,8 @@ describe('<RoleHome>', () => {
     expect(screen.queryByRole('link', { name: /Queue/ })).toBeNull(); // restaurant has no queue module
     const sell = cards.find((c) => within(c).queryByText('Sell'))!;
     expect(sell.getAttribute('href')).toBe('/sell');
-    expect(sell.querySelector('svg.illustration')).not.toBeNull();
+    // the big cards carry a realistic photo in the theme's colours
+    expect(sell.querySelector('img')?.getAttribute('src')).toBe(CARD_PHOTOS.sell);
     expect(screen.queryByRole('link', { name: 'Turn on more features' })).toBeNull(); // not the owner
   });
 
@@ -50,6 +52,12 @@ describe('<RoleHome>', () => {
     );
     const img = screen.getByRole('img', { name: /Illustration for Sell/ });
     expect(img.getAttribute('src')).toBe('/img/sell.png');
+  });
+
+  it('has a photo for every big card of the till roles and the guest', () => {
+    for (const role of ['cashier', 'waiter', 'kitchen', 'guest'] as const)
+      for (const id of ROLE_LAYOUT[role].cards)
+        expect(CARD_PHOTOS[id], `${role}: ${id}`).toBeTruthy();
   });
 
   it('navigates on tap and shows a spinner on the pending card', async () => {

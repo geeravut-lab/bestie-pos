@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fmt, useI18n } from '@bestie/i18n';
 import { Illustration } from './Illustration';
+import { CARD_PHOTOS } from './cardPhotos';
 import { Icon } from './Icons';
 import {
   NAV_BY_ID,
@@ -126,9 +127,9 @@ export function RoleHome({
             const body = (
               <>
                 <span className="card-art">
-                  {imageUrls[id] ? (
+                  {(imageUrls[id] ?? CARD_PHOTOS[id]) ? (
                     <img
-                      src={imageUrls[id]}
+                      src={imageUrls[id] ?? CARD_PHOTOS[id]}
                       alt={fmt(t.cardImageAlt, { name: title })}
                       loading="lazy"
                     />

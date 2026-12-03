@@ -89,4 +89,26 @@ do $$ begin
   end if;
   raise notice 'PASS layout changes are audited';
 end $$;
+
+-- migration 97: areas / floors, and spa / salon resources on the plan
+update public.stores set module_overrides = module_overrides || '{"appointments": true, "resources": true}'::jsonb where name = 'Acme';
+insert into public.resources (id, org_id, store_id, name, kind) values
+  ('30000000-0000-4000-8000-000000000021', (select v::uuid from t_out where k='org'), (select v::uuid from t_out where k='store'), 'Bed 1', 'bed'),
+  ('30000000-0000-4000-8000-000000000022', (select v::uuid from t_out where k='org'), (select v::uuid from t_out where k='store'), 'Mia', 'stylist');
+select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 where public.save_room_layout(jsonb_build_object('kind','karaoke','store_id',(select v from t_out where k='store'),'rooms',jsonb_build_array(jsonb_build_object('id','30000000-0000-4000-8000-000000000001','x',40,'y',60,'w',280,'h',180,'zone','  2nd floor  ')))) = 1$$, 1, 'a karaoke room is moved to an area');
+select t_rows('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select 1 from public.karaoke_rooms where id = '30000000-0000-4000-8000-000000000001' and zone = '2nd floor'$$, 1, 'the area is trimmed and readable by the till');
+select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 where public.save_room_layout(jsonb_build_object('kind','karaoke','store_id',(select v from t_out where k='store'),'rooms',jsonb_build_array(jsonb_build_object('id','30000000-0000-4000-8000-000000000001','x',80,'y',60,'w',280,'h',180)))) = 1$$, 1, 'moving without a zone keeps the area');
+select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 from public.karaoke_rooms where id = '30000000-0000-4000-8000-000000000001' and zone = '2nd floor' and pos_x = 80$$, 1, 'the area stays when only the spot changes');
+select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 where public.save_room_layout(jsonb_build_object('kind','folio','store_id',(select v from t_out where k='store'),'rooms',jsonb_build_array(jsonb_build_object('id','30000000-0000-4000-8000-000000000011','x',0,'y',0,'w',200,'h',160,'zone',repeat('x',60))))) = 1$$, 1, 'a long area name is accepted');
+select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 from public.folio_rooms where id = '30000000-0000-4000-8000-000000000011' and length(zone) = 40$$, 1, 'and cut to 40 characters');
+select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 where public.save_room_layout(jsonb_build_object('kind','resource','store_id',(select v from t_out where k='store'),'rooms',jsonb_build_array(jsonb_build_object('id','30000000-0000-4000-8000-000000000021','x',120,'y',40,'w',200,'h',120,'zone','Garden')))) = 1$$, 1, 'a spa bed is placed in the Garden area');
+select t_rows('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select 1 from public.resources where id = '30000000-0000-4000-8000-000000000021' and pos_x = 120 and zone = 'Garden'$$, 1, 'the till reads the bed on the plan');
+select t_err('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select public.save_room_layout(jsonb_build_object('kind','resource','store_id',(select v from t_out where k='store'),'rooms','[]'::jsonb))$$, '42501', 'a cashier cannot arrange the beds');
+select t_err('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$update public.resources set pos_y = null where id = '30000000-0000-4000-8000-000000000021'$$, '23514', 'a resource position needs both x and y');
+do $$ begin
+  if (select count(*) from public.audit_log where action = 'settings.change' and entity = 'resources' and detail ? 'room_layout') < 1 then
+    raise exception 'FAIL resource layout changes are audited';
+  end if;
+  raise notice 'PASS resource layout changes are audited';
+end $$;
 \echo ALL ROOM LAYOUT TESTS PASSED

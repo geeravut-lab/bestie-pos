@@ -686,7 +686,11 @@ describe('<ResourcesPage>', () => {
     const db = fakeDb(tables());
     mountR(rctx(db.client));
     expect(await screen.findByText('Nok')).toBeTruthy();
-    expect(screen.getByText('Room 1')).toBeTruthy();
+    expect(screen.getAllByText('Room 1').length).toBeGreaterThan(0);
+    // the rooms also stand on the plan, with what they are doing now
+    expect(
+      (await screen.findAllByRole('region', { name: 'Plan of rooms, beds and chairs' })).length,
+    ).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await userEvent.type(screen.getByLabelText('Name'), 'Fon');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -736,7 +740,9 @@ describe('<ResourcesPage>', () => {
     });
     // a room has nobody behind it
     expect(
-      within(screen.getByText('Room 1').closest('li')!).queryByLabelText(/Staff member behind/),
+      within(screen.getAllByText('Room 1')[0]!.closest('li')!).queryByLabelText(
+        /Staff member behind/,
+      ),
     ).toBeNull();
   });
 

@@ -48,6 +48,21 @@ describe("a till opens straight on the person's own work", () => {
     expect(tillLanding('kds', cashier, tables)).toBe('/kds');
   });
 
+  it('a resort, spa, salon, karaoke or tours shop opens on its own main page', () => {
+    const all = () => true;
+    expect(tillLanding('cashier', cashier, all, 'resort')).toBe('/folio');
+    expect(tillLanding('cashier', cashier, all, 'spa')).toBe('/calendar');
+    expect(tillLanding('cashier', cashier, all, 'salon')).toBe('/calendar');
+    expect(tillLanding('cashier', cashier, all, 'karaoke')).toBe('/karaoke');
+    expect(tillLanding('cashier', cashier, all, 'tours')).toBe('/tours');
+    expect(tillLanding('cashier', cashier, all, 'cafe')).toBe('/sell');
+    expect(tillLanding('cashier', cashier, all, 'restaurant')).toBe('/tables');
+    // the main page's feature switched off: the usual floor plan / sell screen
+    expect(tillLanding('cashier', cashier, (m) => m !== 'folio', 'resort')).toBe('/tables');
+    // a cook still goes to the kitchen in a resort
+    expect(tillLanding('cashier', who('kitchen', ['kds.use']), all, 'resort')).toBe('/kds');
+  });
+
   it('a custom role is placed by what it may do', () => {
     expect(tillLanding('cashier', who(null, ['kds.use']), tables)).toBe('/kds');
     expect(tillLanding('cashier', who(null, ['report.view']), tables)).toBe('/');

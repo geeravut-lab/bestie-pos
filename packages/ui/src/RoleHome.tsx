@@ -11,6 +11,8 @@ import {
   groupNavIds,
   idsForMode,
   layoutFor,
+  mainFirst,
+  PROFILE_MAIN,
   navGroupLabelKey,
   roleLabelKey,
   ungatePlatform,
@@ -60,7 +62,11 @@ export function RoleHome({
   const layout = layoutFor(role, platformAdmin);
   const disabled = ungatePlatform(disabledNavIds(ctx), platformAdmin);
   // only what this shop uses (owner order 3 Dec 2026, round 1); the owner is told how many are hidden and where to switch them on
-  const shown = idsForMode(layout.cards, workMode).filter((id) => !disabled.has(id));
+  const main = PROFILE_MAIN[ctx.store.profile] ?? null;
+  const shown = mainFirst(
+    idsForMode(layout.cards, workMode).filter((id) => !disabled.has(id)),
+    main,
+  );
   const hidden = layout.cards.filter((id) => disabled.has(id)).length;
   const modulesPath = NAV_BY_ID.modules.path;
   const open = (path: string) => (e: React.MouseEvent) => {
@@ -83,7 +89,7 @@ export function RoleHome({
 
       {workMode ? (
         // owner / manager: the pages of this half as small tiles in their groups (Wongnai / GPOS "menu by topic")
-        groupNavIds(shown).map((g) => (
+        groupNavIds(shown, main).map((g) => (
           <section key={g.group} className="home-group" aria-labelledby={`home-group-${g.group}`}>
             <h2 id={`home-group-${g.group}`} className="home-group-title">
               {t[navGroupLabelKey(g.group)]}

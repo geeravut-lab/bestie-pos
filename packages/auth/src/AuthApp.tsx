@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEnabledForStore } from '@bestie/core';
-import type { ModuleId, Permission } from '@bestie/core';
+import type { BusinessProfile, ModuleId, Permission } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import { createBrowserClient, readPublicEnv } from '@bestie/supabase';
 import type { PublicEnv } from '@bestie/supabase';
@@ -48,6 +48,8 @@ export type PageContext = {
   homeStoreId?: string | null;
   /** Is this module on in the person's shop (registry + the owner's switches + plan + legal gates)? Absent = no information, treat as on. */
   isModuleOn?: (id: ModuleId) => boolean;
+  /** The kind of business of the shop shown (decides the page a till opens on). */
+  profile?: BusinessProfile;
   /**
    * The SIGNED-IN account's own role, whoever unlocked the till with a PIN: the database applies this account's
    * rights to everything, so a till signed in as the owner hands the owner's rights to whoever holds it.
@@ -209,6 +211,7 @@ function Inner({
                 }
               : undefined,
             isModuleOn: store ? (id: ModuleId) => isEnabledForStore(store, id) : undefined,
+            profile: store?.profile,
           }
         : null,
     [auth.client, membership, baseMembership, my.data, store],

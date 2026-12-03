@@ -14,6 +14,8 @@ import {
   moreItems,
   ungatePlatform,
   groupNavIds,
+  PROFILE_MAIN,
+  tabsForProfile,
   navGroupLabelKey,
   navMatches,
 } from './nav';
@@ -167,10 +169,19 @@ export function AppShell({
   );
   const sideGroups: { group: NavGroup | null; ids: ArtId[] }[] = [
     { group: null, ids: sideIds.filter((id) => id === 'home') },
-    ...groupNavIds(sideIds.filter((id) => id !== 'home')),
+    ...groupNavIds(
+      sideIds.filter((id) => id !== 'home'),
+      PROFILE_MAIN[ctx.store.profile],
+    ),
   ];
 
-  const tabs = layout.tabs;
+  // a resort / spa / karaoke works from its own main page: it takes the floor plan's tab
+  const tabs = tabsForProfile(
+    layout.tabs,
+    PROFILE_MAIN[ctx.store.profile],
+    disabled,
+    layout.center,
+  );
   const barItem = (id: ArtId) =>
     link(id, 'bar-item', (n) => (
       <>

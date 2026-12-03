@@ -111,9 +111,15 @@ export function PlanEditor<T extends PlanThing>({
   setDraft,
   onSave,
   onDone,
+  selectedExtra,
+  extraDirty = false,
 }: {
   things: readonly T[];
   texts: PlanEditorTexts;
+  /** More controls for the selected thing (a room's area / floor). */
+  selectedExtra?: (id: string) => ReactNode;
+  /** Something besides positions changed (the save button is enabled). */
+  extraDirty?: boolean;
   /** The shapes offered (tables); none = rectangles only (rooms). */
   shapes?: readonly TableShape[];
   rotate?: boolean;
@@ -245,6 +251,7 @@ export function PlanEditor<T extends PlanThing>({
               ))}
             </div>
           ) : null}
+          {selectedExtra ? selectedExtra(selThing.id) : null}
           <div className="actions">
             <button
               type="button"
@@ -291,10 +298,10 @@ export function PlanEditor<T extends PlanThing>({
           </div>
         </div>
       ) : null}
-      {draft.size > 0 ? <Notice kind="info">{t.planUnsaved}</Notice> : null}
+      {draft.size > 0 || extraDirty ? <Notice kind="info">{t.planUnsaved}</Notice> : null}
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
       <div className="actions">
-        <AsyncButton disabled={draft.size === 0} onClick={save}>
+        <AsyncButton disabled={draft.size === 0 && !extraDirty} onClick={save}>
           {t.planSave}
         </AsyncButton>
         <button
@@ -343,12 +350,15 @@ function firstView(key: string): View {
 export type RoomPlanItem = BoardItem & { box: TableBox | null };
 
 /**
- * Rooms placed where they really are (karaoke rooms, resort rooms): the same canvas, tiles and words as the tables, a list
- * on a narrow phone, and — for people who may change the rooms — "Arrange the rooms" with the floor plan's editor.
+ * Rooms placed where they really are (karaoke rooms, resort rooms, spa / salon rooms, beds and chairs): the same canvas,
+ * tiles and words as the tables, one tab per area / floor (owner order 3 Dec 2026), a list on a narrow phone, and — for
+ * people who may change the rooms — "Arrange the rooms" with the floor plan's editor, where a selected room can also be
+ * moved to another area or a new one.
  */
 export function RoomPlan({
   label,
   items,
+  zones = {},
   onPick,
   viewKey,
   canArrange,
@@ -357,23 +367,31 @@ export function RoomPlan({
 }: {
   label: string;
   items: readonly RoomPlanItem[];
+  /** The area / floor of each room by id ('' or missing = no area). */
+  zones?: Readonly<Record<string, string>>;
   onPick: (id: string) => void;
   viewKey: string;
   canArrange: boolean;
-  onSaveLayout: (changed: Map<string, TableBox>) => Promise<ErrorKey | null>;
+  onSaveLayout: (
+    changed: Map<string, TableBox>,
+    zoneChanges: Map<string, string>,
+  ) => Promise<ErrorKey | null>;
   onSaved: () => void;
 }) {
   const { t } = useI18n();
   const [view, setView] = useState<View>(() => firstView(viewKey));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Map<string, TableBox>>(() => new Map());
-  const things: (PlanThing & { item: RoomPlanItem })[] = items.map((x) => ({
-    id: x.id,
-    name: x.name,
-    box: x.box,
-    size: ROOM_SIZE,
-    item: x,
-  }));
+  const [zoneDraft, setZoneDraft] = useState<Map<string, string>>(() => new Map());
+  const [zone, setZone] = useState<string | null>(null);
+  const zoneOf = (id: string) => (zones[id] ?? '').trim();
+  const zoneKeys = [...new Set(items.map((x) => zoneOf(x.id)))];
+  const currentZone = zone !== null && zoneKeys.includes(zone) ? zone : (zoneKeys[0] ?? '');
+  const zoneName = (z: string) => z || t.tablesNoZone;
+  const showZones = zoneKeys.length > 1 || (zoneKeys.length === 1 && zoneKeys[0] !== '');
+  const things: (PlanThing & { item: RoomPlanItem })[] = items
+    .filter((x) => zoneOf(x.id) === currentZone)
+    .map((x) => ({ id: x.id, name: x.name, box: x.box, size: ROOM_SIZE, item: x }));
   const choose = (v: View) => {
     setView(v);
     try {
@@ -382,9 +400,38 @@ export function RoomPlan({
       /* storage blocked: the choice lasts for this visit */
     }
   };
+  const zoneChanges = new Map(
+    [...zoneDraft].filter(([id, z]) => z.trim() !== zoneOf(id)).map(([id, z]) => [id, z.trim()]),
+  );
+  const save = (changed: Map<string, TableBox>) => {
+    // a room that only changed area still sends its spot (the database writes both together)
+    const all = new Map(changed);
+    const placed = new Map(placeAll(things));
+    for (const id of zoneChanges.keys()) {
+      const b = all.get(id) ?? placed.get(id);
+      if (b) all.set(id, b);
+    }
+    return onSaveLayout(all, zoneChanges);
+  };
   return (
     <div className="room-plan">
       <div className="plan-toolbar">
+        {showZones ? (
+          <div className="plan-zones" role="group" aria-label={t.roomZones}>
+            {zoneKeys.map((z) => (
+              <button
+                key={z || '-'}
+                type="button"
+                className="chip"
+                aria-pressed={z === currentZone}
+                disabled={editing}
+                onClick={() => setZone(z)}
+              >
+                {zoneName(z)}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="plan-view" role="group" aria-label={t.planView}>
           <button
             type="button"
@@ -411,6 +458,7 @@ export function RoomPlan({
             className="btn btn-secondary"
             onClick={() => {
               setDraft(new Map());
+              setZoneDraft(new Map());
               setEditing(true);
             }}
           >
@@ -418,7 +466,13 @@ export function RoomPlan({
           </button>
         ) : null}
       </div>
-      {view === 'list' ? <RoomBoard label={label} items={items} onPick={onPick} /> : null}
+      {view === 'list' ? (
+        <RoomBoard
+          label={label}
+          items={items.filter((x) => zoneOf(x.id) === currentZone)}
+          onPick={onPick}
+        />
+      ) : null}
       {view === 'plan' && editing ? (
         <PlanEditor
           things={things}
@@ -430,17 +484,43 @@ export function RoomPlan({
           }}
           draft={draft}
           setDraft={setDraft}
-          onSave={onSaveLayout}
+          extraDirty={zoneChanges.size > 0}
+          selectedExtra={(id) => (
+            <div className="field room-zone-field">
+              <label htmlFor={`room-zone-${id}`}>{t.roomZoneLabel}</label>
+              <input
+                id={`room-zone-${id}`}
+                list="room-zone-list"
+                maxLength={40}
+                value={zoneDraft.get(id) ?? zoneOf(id)}
+                onChange={(e) => {
+                  const next = new Map(zoneDraft);
+                  next.set(id, e.target.value);
+                  setZoneDraft(next);
+                }}
+              />
+              <datalist id="room-zone-list">
+                {zoneKeys
+                  .filter((z) => z)
+                  .map((z) => (
+                    <option key={z} value={z} />
+                  ))}
+              </datalist>
+              <small className="muted">{t.roomZoneHint}</small>
+            </div>
+          )}
+          onSave={save}
           onDone={(saved) => {
             setEditing(false);
             setDraft(new Map());
+            setZoneDraft(new Map());
             if (saved) onSaved();
           }}
         />
       ) : null}
       {view === 'plan' && !editing ? (
         <section className="card admin-card plan-card" aria-label={label}>
-          <h2 className="visually-hidden">{label}</h2>
+          <h2 className="visually-hidden">{showZones ? zoneName(currentZone) : label}</h2>
           <PlanCanvas
             things={things}
             render={(x) => (
@@ -464,14 +544,26 @@ export function RoomPlan({
   );
 }
 
+/** A room's area / floor from a database row ('' when the column is not there yet). */
+export const roomZone = (r: Record<string, unknown>): string =>
+  typeof r.zone === 'string' ? r.zone : '';
+
 /** Save changed room positions through the one database door (`save_room_layout`: menu.edit in that shop, audited). */
 export async function saveRoomLayout(
   client: PageContext['client'],
-  kind: 'karaoke' | 'folio',
+  kind: 'karaoke' | 'folio' | 'resource',
   storeId: string,
   changed: Map<string, TableBox>,
+  zoneChanges: Map<string, string> = new Map(),
 ): Promise<ErrorKey | null> {
-  const rooms = [...changed].map(([id, b]) => ({ id, x: b.x, y: b.y, w: b.w, h: b.h }));
+  const rooms = [...changed].map(([id, b]) => ({
+    id,
+    x: Math.round(b.x),
+    y: Math.round(b.y),
+    w: Math.round(b.w),
+    h: Math.round(b.h),
+    ...(zoneChanges.has(id) ? { zone: zoneChanges.get(id) } : {}),
+  }));
   const r = await client.rpc('save_room_layout', {
     p: { kind, store_id: storeId, rooms },
   });

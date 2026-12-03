@@ -414,11 +414,51 @@ export const NAV_GROUP: Readonly<Record<ArtId, NavGroup>> = {
 };
 
 /** Ids split into their groups (group order fixed, the role's order kept inside a group); empty groups are left out. */
-export function groupNavIds(ids: readonly ArtId[]): { group: NavGroup; ids: ArtId[] }[] {
-  return NAV_GROUPS.map((group) => ({
+export function groupNavIds(
+  ids: readonly ArtId[],
+  main?: ArtId | null,
+): { group: NavGroup; ids: ArtId[] }[] {
+  const groups = NAV_GROUPS.map((group) => ({
     group,
-    ids: ids.filter((id) => NAV_GROUP[id] === group),
-  })).filter((g) => g.ids.length > 0);
+    ids: ids.filter((id) => NAV_GROUP[id] === group && id !== main),
+  }));
+  // the shop type's main page leads the first group (a resort's rooms, a spa's appointments)
+  if (main && ids.includes(main)) {
+    const first = groups.find((g) => g.ids.length > 0) ?? groups[0]!;
+    first.ids.unshift(main);
+  }
+  return groups.filter((g) => g.ids.length > 0);
+}
+
+/**
+ * The page a shop type works from (owner report 3 Dec 2026: "a resort shows a restaurant's menu"): it comes first on
+ * the home page, takes the floor plan's place in the bottom bar and is where a till opens after the PIN.
+ */
+export const PROFILE_MAIN: Readonly<Record<StoreModuleConfig['profile'], ArtId>> = {
+  restaurant: 'tables',
+  cafe: 'sell',
+  salon: 'calendar',
+  spa: 'calendar',
+  resort: 'folio',
+  retail: 'sell',
+  tours: 'tours',
+  karaoke: 'karaoke',
+};
+
+/** The list with the shop type's main page first (unchanged when the list does not hold it). */
+export const mainFirst = (ids: readonly ArtId[], main: ArtId | null | undefined): ArtId[] =>
+  main && ids.includes(main) ? [main, ...ids.filter((id) => id !== main)] : [...ids];
+
+/** Bottom-bar tabs for a shop type: the floor plan's slot shows the main page when the shop works from another one. */
+export function tabsForProfile(
+  tabs: RoleLayout['tabs'],
+  main: ArtId | null | undefined,
+  disabled: ReadonlySet<ArtId>,
+  center?: ArtId,
+): RoleLayout['tabs'] {
+  if (!main || main === 'tables' || main === center || tabs.includes(main) || disabled.has(main))
+    return tabs;
+  return tabs.map((id) => (id === 'tables' ? main : id)) as unknown as RoleLayout['tabs'];
 }
 
 /** Does a nav item match what was typed in the "More" sheet's search box (its label or its hint, any letter case)? */

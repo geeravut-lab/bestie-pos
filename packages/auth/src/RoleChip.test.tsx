@@ -50,4 +50,13 @@ describe('<RoleChip> (the top bar always says who works in which role)', () => {
       screen.getByLabelText('Role in use: Stock keeper · Group · Platform administrator'),
     ).toBeTruthy();
   });
+  it('a stronger person on a weaker device account: their own role, and what the device lets them do', () => {
+    mount('en', {
+      membership: m({ cappedFrom: { roleBuiltIn: 'owner', roleName: 'Owner' } }),
+      place: 'Breeze Café',
+      platformAdmin: false,
+    });
+    expect(screen.getByText('Owner')).toBeTruthy();
+    expect(screen.getByText('works as Cashier')).toBeTruthy();
+  });
 });

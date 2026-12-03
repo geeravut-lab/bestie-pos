@@ -40,6 +40,13 @@ const th = {
   navMore: 'เพิ่มเติม',
   navMoreClose: 'ปิด',
   navMoreAbove: 'มีเมนูด้านบน',
+  roleCappedAs: 'ใช้สิทธิ์เท่า{role}',
+  lockCappedBadge: 'ใช้ได้เท่าสิทธิ์ของเครื่องนี้',
+  lockCappedNote:
+    '{name} มีสิทธิ์มากกว่าบัญชีที่ล็อกอินเครื่องนี้ ({role}) จึงใช้งานได้เท่า{role} งานที่ต้องใช้สิทธิ์สูงกว่า ให้ใช้ปุ่ม "ด้วย PIN ผู้จัดการ" ตรงจุดนั้น หรือทำบนบัญชีของตัวเอง',
+  deviceOwnerAccountWarn:
+    'เครื่องนี้ล็อกอินด้วยบัญชีเจ้าของ: ใครที่ถือเครื่องนี้ก็ใช้สิทธิ์เจ้าของได้ แม้จะปลดล็อกด้วย PIN ของคนอื่น สำหรับเครื่องหน้าร้าน แนะนำให้สร้างบัญชีของเครื่อง: หน้าพนักงาน → สร้างรหัสเชิญด้วยบทบาทแคชเชียร์ เสิร์ฟ หรือครัว แล้วล็อกอินเครื่องนี้ด้วยบัญชีนั้น',
+  deviceOwnerAccountGo: 'ไปหน้าพนักงาน',
   shopSwitchLabel: 'ร้านที่กำลังดู',
   shopSwitchChange: 'เปลี่ยนร้าน',
   shopSwitchListLabel: 'เลือกร้านในเครือ',
@@ -3938,6 +3945,13 @@ const en = {
   navMore: 'More',
   navMoreClose: 'Close',
   navMoreAbove: 'More above',
+  roleCappedAs: 'works as {role}',
+  lockCappedBadge: 'Limited to this device',
+  lockCappedNote:
+    '{name} has more rights than the account this device is signed in with ({role}), so they work as {role} here. For anything more, use the "with a manager PIN" buttons where they appear, or their own account.',
+  deviceOwnerAccountWarn:
+    "This device is signed in with the owner's account: whoever holds it can use the owner's rights, even after another person unlocks it with their PIN. For a shop device, make a device account instead: Team → create an invite code with the Cashier, Waiter or Kitchen role, then sign this device in with that account.",
+  deviceOwnerAccountGo: 'Go to Team',
   shopSwitchLabel: 'Shop you are viewing',
   shopSwitchChange: 'Change shop',
   shopSwitchListLabel: 'Choose a shop of your business',

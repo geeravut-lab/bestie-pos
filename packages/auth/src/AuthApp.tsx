@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEnabledForStore } from '@bestie/core';
@@ -56,6 +56,23 @@ export type PageContext = {
 };
 
 /** Tablet mode (apps/pos): a lock screen in front of the app, the acting person's role, extra header controls. */
+/** Takes the app to the home page once (after a sign-in from the login screen). */
+function GoHome({
+  path,
+  navigate,
+  onDone,
+}: {
+  path: string;
+  navigate: (p: string) => void;
+  onDone: () => void;
+}) {
+  useEffect(() => {
+    if (path !== '/') navigate('/');
+    onDone();
+  }, [path, navigate, onDone]);
+  return <Loading />;
+}
+
 /** Pages of the guest role (`/g/…`): no shop, no account. */
 export type GuestPages = (p: {
   path: string;
@@ -200,6 +217,11 @@ function Inner({
   const cardImages = useCardImages(auth.client, auth.status === 'signedIn');
   useStoreTheme(store?.theme);
   const public_ = app === 'guest'; // guest pages need no account
+  // Signing in from the login screen always starts on the home page (owner order 3 Dec 2026): the login screen
+  // shows on whatever address was open (often /account, where people sign out), and that page used to stay.
+  const [fromLogin, setFromLogin] = useState(false);
+  if (auth.status === 'signedOut' && !fromLogin) setFromLogin(true);
+  const homeDone = useCallback(() => setFromLogin(false), []);
 
   const gate = useCallback(
     ({ path, navigate }: { path: string; navigate: (p: string) => void }) => {
@@ -216,6 +238,7 @@ function Inner({
       }
       if (auth.status === 'loading') return <Loading />;
       if (auth.status === 'signedOut') return <LoginPage env={env} />;
+      if (fromLogin) return <GoHome path={path} navigate={navigate} onDone={homeDone} />;
       if (my.status === 'idle' || my.status === 'loading') return <Loading />;
       if (my.status === 'error' || !my.data) return <LoadFailed onRetry={my.reload} />;
       if (my.data.memberships.length === 0 && !my.data.isPlatformAdmin)
@@ -226,7 +249,19 @@ function Inner({
       }
       return null;
     },
-    [env, public_, auth.status, my.status, my.data, my.reload, deviceMode, pageContext, acting],
+    [
+      env,
+      public_,
+      auth.status,
+      fromLogin,
+      homeDone,
+      my.status,
+      my.data,
+      my.reload,
+      deviceMode,
+      pageContext,
+      acting,
+    ],
   );
 
   const live = useMemo(() => {

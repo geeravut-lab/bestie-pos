@@ -19,6 +19,9 @@ const items: StockItem[] = [
     costPer1000: 3200,
     lowAt: 5000,
     active: true,
+    yieldBps: 10000,
+    reuseBps: 0,
+    priceAlertBps: 1000,
   },
   {
     id: '2',
@@ -29,6 +32,9 @@ const items: StockItem[] = [
     costPer1000: 5000,
     lowAt: 1000,
     active: true,
+    yieldBps: 10000,
+    reuseBps: 0,
+    priceAlertBps: 1000,
   },
 ];
 const mount = (list = items) =>

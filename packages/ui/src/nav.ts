@@ -285,6 +285,29 @@ export const WIDE_CARDS: ReadonlySet<ArtId> = new Set([
   'guestMenu',
 ]);
 
+/**
+ * Which cards span the full row in the 2-column phone grid, for the cards in THIS order. A card from WIDE_CARDS that
+ * would start in the right-hand column takes the card before it to a full row too, and a card that would sit alone in
+ * the last row spans it — so the grid never has a hole next to a card (owner report 3 Dec 2026).
+ */
+export function wideCards(ids: readonly ArtId[]): Set<ArtId> {
+  const wide = new Set<ArtId>();
+  let col = 0; // 0 = the next card starts a row, 1 = it goes on the right
+  ids.forEach((id, i) => {
+    const last = i === ids.length - 1;
+    if (WIDE_CARDS.has(id)) {
+      if (col === 1) wide.add(ids[i - 1]!); // the card alone on the left fills its row instead of leaving a hole
+      wide.add(id);
+      col = 0;
+    } else if (col === 0 && last) {
+      wide.add(id);
+    } else {
+      col = col === 0 ? 1 : 0;
+    }
+  });
+  return wide;
+}
+
 export type NavContext = {
   store: StoreModuleConfig;
   device?: DeviceModuleConfig;

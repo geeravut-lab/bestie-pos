@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatTHB, localizedName, validateSelection } from '@bestie/core';
 import type { Channel, OrderGroupInput, OrderItemInput } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 
 /** Pick the options of one menu item (min / max per group are checked as you go), a quantity and a note. */
 export function ModifierSheet({
@@ -27,11 +27,8 @@ export function ModifierSheet({
   const selected = Object.values(picked).flat();
   const ok = validateSelection(groups, selected).length === 0;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    globalThis.addEventListener('keydown', onKey);
-    return () => globalThis.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Back / Esc close this sheet only (the page under it stays)
+  useBackLayer(true, onClose);
 
   const toggle = (g: OrderGroupInput, id: string) =>
     setPicked((p) => {

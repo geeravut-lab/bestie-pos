@@ -682,8 +682,16 @@ a.nav-card[aria-busy='true'] {
     bottom: 1rem;
   }
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    /* wider screens: the cards of the last row widen to fill it (no hole after the last card) */
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.6rem;
+  }
+  .card-grid > .card-cell {
+    flex: 1 1 165px;
+  }
+  .card-grid .card-art {
+    max-height: 11rem; /* a card stretched over a whole row keeps a picture of normal height */
   }
   .card-cell.is-wide {
     grid-column: auto; /* a wide card only makes sense in the 2-column phone grid */
@@ -3147,12 +3155,18 @@ a.nav-card[aria-busy='true'] {
   letter-spacing: 0.04em;
 }
 .tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  /* a wrapping row, not a grid: the tiles of the last row widen to fill it, so a group never ends with a hole
+     next to its last tile (owner report 3 Dec 2026) */
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.tile-grid > li {
+  flex: 1 1 10.5rem;
+  min-width: min(100%, 10.5rem);
 }
 .tile {
   display: flex;

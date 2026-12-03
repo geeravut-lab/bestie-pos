@@ -3,7 +3,7 @@ import { parsePointsHistory } from '@bestie/core';
 import type { CustomerCard } from '@bestie/core';
 import { errorText, fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { ClientRecordPanel } from './ClientRecordPanel';
@@ -18,6 +18,8 @@ export function CustomersPage({ ctx }: { ctx: PageContext }) {
   const { t } = useI18n();
   const canView = ctx.isOwner || ctx.permissions.includes('customer.view');
   const [picked, setPicked] = useState<CustomerCard | null>(null);
+  // Back closes the member's card and returns to the search
+  useBackLayer(picked !== null, () => setPicked(null));
   if (!canView)
     return (
       <div className="admin-page">

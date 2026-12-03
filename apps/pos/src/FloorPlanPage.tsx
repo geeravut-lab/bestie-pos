@@ -11,7 +11,7 @@ import {
 import type { OrderDoc, TableBox, TableShape, TableStatus } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner, useAsyncAction } from '@bestie/ui';
+import { AsyncButton, Spinner, useAsyncAction, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import { PlanCanvas, PlanEditor, PlanSeats, drawnBox } from '@bestie/admin-ui';
 import type { PageContext } from '@bestie/auth';
@@ -385,6 +385,7 @@ function OpenTableSheet({
   const [error, setError] = useState<ErrorKey | null>(null);
   const { run, pending } = useAsyncAction(() => onOpen(n), { onError: setError });
   const choices = Array.from({ length: Math.max(8, Math.min(table.seats, 12)) }, (_, i) => i + 1);
+  useBackLayer(true, onClose);
   return (
     <div className="sheet-backdrop">
       <div
@@ -469,6 +470,7 @@ function TableSheet({
   >({});
   const [cancelled, setCancelled] = useState(false);
   const onCancelled = () => setCancelled(true);
+  useBackLayer(true, onClose);
   const go = (o: OrderDoc, tool?: 'pay' | 'more') => {
     if (tool) setTillIntent(o.id, tool);
     ctx.navigate(`/order/${o.id}`);
@@ -616,6 +618,7 @@ function PickDeviceSheet({
   onPicked: () => void;
 }) {
   const { t } = useI18n();
+  useBackLayer(true, onClose);
   return (
     <div className="sheet-backdrop">
       <div className="sheet" role="dialog" aria-modal="true" aria-label={t.planPickTitle}>

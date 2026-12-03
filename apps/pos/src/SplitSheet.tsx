@@ -3,7 +3,7 @@ import { formatTHB, liveLines, localizedName, picksForSeat, seatsOf } from '@bes
 import type { OrderDoc, SplitPick } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 
 /** Split a bill: pick items (any quantity, sent or not) or take a whole seat. Each result is paid on its own. */
@@ -24,6 +24,8 @@ export function SplitSheet({
   const [qty, setQty] = useState<Record<string, number>>({});
   const [seat, setSeat] = useState<number | null>(seats[0] ?? null);
   const [error, setError] = useState<ErrorKey | null>(null);
+  // Back / Esc close this sheet only (the page under it stays)
+  useBackLayer(true, onClose);
 
   const picks: SplitPick[] =
     mode === 'seats'

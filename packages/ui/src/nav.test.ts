@@ -10,6 +10,7 @@ import {
   PLATFORM_CARDS,
   ROLE_LAYOUT,
   activeNavId,
+  wideCards,
   disabledNavIds,
   layoutFor,
   moreItems,
@@ -148,5 +149,46 @@ describe('the shop type leads (owner report 3 Dec 2026)', () => {
       'orders',
       'tables',
     ]);
+  });
+});
+
+describe('home cards leave no holes in the 2-column phone grid (owner report 3 Dec 2026)', () => {
+  // every row is either one wide card or two normal cards
+  const rows = (ids: ArtId[]) => {
+    const wide = wideCards(ids);
+    const out: number[] = [];
+    let open = 0;
+    for (const id of ids) {
+      if (wide.has(id)) {
+        expect(open).toBe(0); // a wide card never starts next to a card on its left
+        out.push(1);
+      } else if (open === 0) open = 1;
+      else {
+        out.push(2);
+        open = 0;
+      }
+    }
+    expect(open).toBe(0); // nothing alone at the end
+    return out;
+  };
+
+  it('a wide card after a single card takes that card to a full row too', () => {
+    expect([...wideCards(['tables', 'takeOrder', 'ready', 'customers'])]).toEqual([
+      'tables',
+      'takeOrder',
+    ]);
+  });
+
+  it('the last card alone spans its row', () => {
+    expect(wideCards(['ready', 'customers', 'timeclock']).has('timeclock')).toBe(true);
+  });
+
+  it('every role layout fills its rows', () => {
+    for (const role of Object.keys(ROLE_LAYOUT) as (keyof typeof ROLE_LAYOUT)[]) {
+      const cards = ROLE_LAYOUT[role].cards;
+      for (let n = 1; n <= cards.length; n++) rows(cards.slice(0, n));
+      // and with any one card hidden (a switched-off feature)
+      cards.forEach((_, i) => rows(cards.filter((__, j) => j !== i)));
+    }
   });
 });

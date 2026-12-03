@@ -14,7 +14,7 @@ import {
 import type { Channel } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { translateName } from './aiApi';
@@ -34,6 +34,8 @@ type Props = {
 export function MenuOptionsTab({ ctx, storeId, menu, canEdit, onChanged }: Props) {
   const { t, lang } = useI18n();
   const [editing, setEditing] = useState<string | 'new' | null>(null);
+  // Back closes the option-group form and returns to the list
+  useBackLayer(editing !== null, () => setEditing(null));
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [inUse, setInUse] = useState<{ id: string; n: number } | null>(null);

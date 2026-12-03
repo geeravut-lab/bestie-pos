@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { localizedName, parsePriceInput, parseQty, perPortion } from '@bestie/core';
-import type { InputUnit, SetPart, StockItem } from '@bestie/core';
+import { draftRows, localizedName, parsePriceInput, parseQty, perPortion } from '@bestie/core';
+import type { DraftRow, InputUnit, SetPart, StockItem } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import { AsyncButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { draftRecipe } from './aiApi';
 import { bpsToPct, pctToBps } from './StockLots';
 import { tx } from './stockInput';
 
@@ -394,5 +395,183 @@ export function OilHelper({
         </button>
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * AI recipe draft (round 1c): the cook pastes a recipe as they wrote it; the model returns names, amounts and units; code
+ * matches the shop's items and converts to an amount per portion; the person ticks the lines to keep (and fixes what is
+ * unmatched) before anything is saved.
+ */
+export function RecipeDraftPanel({
+  ctx,
+  storeId,
+  dishId,
+  items,
+  existing,
+  fail,
+  done,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  dishId: string;
+  items: StockItem[];
+  existing: string[];
+  fail: (code?: string) => void;
+  done: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [rows, setRows] = useState<(DraftRow & { keep: boolean; qtyText: string })[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const ask = async () => {
+    setNote(null);
+    try {
+      const r = await draftRecipe(ctx.client, storeId, text);
+      if (!r.available) return setNote(t.rdNotAvailable);
+      const d = draftRows(r.draft, items);
+      setRows(
+        d.map((x) => ({
+          ...x,
+          keep: !!x.itemId && x.perPortion !== null && !existing.includes(x.itemId),
+          qtyText: x.perPortion === null ? '' : String(x.perPortion),
+        })),
+      );
+      if (d.length === 0) setNote(t.rdEmpty);
+    } catch {
+      setNote(t.rdFailed);
+    }
+  };
+  const save = async () => {
+    if (!rows) return;
+    const pick = rows.filter(
+      (r) => r.keep && r.itemId && /^\d{1,9}$/.test(r.qtyText.trim()) && Number(r.qtyText) > 0,
+    );
+    const seen = new Set(existing);
+    const values = pick
+      .filter((r) => !seen.has(r.itemId!) && (seen.add(r.itemId!), true))
+      .map((r) => ({
+        org_id: ctx.orgId,
+        store_id: storeId,
+        menu_item_id: dishId,
+        item_id: r.itemId!,
+        quantity: Number(r.qtyText.trim()),
+      }));
+    if (values.length === 0) return setNote(t.rdNothing);
+    const { error } = await ctx.client.from('recipe_lines').insert(values);
+    if (error) return fail(error.code);
+    setRows(null);
+    setText('');
+    setOpen(false);
+    done();
+  };
+  if (!open)
+    return (
+      <div className="actions">
+        <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
+          {t.rdOpen}
+        </button>
+      </div>
+    );
+  return (
+    <section className="card admin-card" aria-label={t.rdTitle}>
+      <h3>{t.rdTitle}</h3>
+      <p className="muted">{t.rdHint}</p>
+      <div className="form-row">
+        <label className="label" htmlFor="rd-text">
+          {t.rdText}
+        </label>
+        <textarea
+          id="rd-text"
+          className="field"
+          rows={6}
+          maxLength={4000}
+          value={text}
+          placeholder={t.rdPlaceholder}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      <div className="actions">
+        <AsyncButton variant="secondary" disabled={text.trim().length < 3} onClick={ask}>
+          {t.rdAsk}
+        </AsyncButton>
+        <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>
+          {t.slClose}
+        </button>
+      </div>
+      {note ? <Notice kind="info">{note}</Notice> : null}
+      {rows && rows.length > 0 ? (
+        <>
+          <p className="muted">{t.rdCheck}</p>
+          <ul className="member-list">
+            {rows.map((r, i) => {
+              const it = items.find((x) => x.id === r.itemId);
+              return (
+                <li key={`${r.name}-${i}`} className="member-row">
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={r.keep}
+                      onChange={(e) =>
+                        setRows(
+                          rows.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)),
+                        )
+                      }
+                    />{' '}
+                    <strong>{r.name}</strong>{' '}
+                    <span className="muted tabular">
+                      {r.qty} {r.unit}
+                    </span>
+                  </label>
+                  <div className="form-row">
+                    <select
+                      aria-label={fmt(t.rdItemFor, { name: r.name })}
+                      className="field"
+                      value={r.itemId ?? ''}
+                      onChange={(e) =>
+                        setRows(
+                          rows.map((x, j) =>
+                            j === i ? { ...x, itemId: e.target.value || null } : x,
+                          ),
+                        )
+                      }
+                    >
+                      <option value="">{t.rdNoMatch}</option>
+                      {items.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {localizedName(x.name, lang)}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      aria-label={fmt(t.rdQtyFor, { name: r.name })}
+                      className="field tabular"
+                      inputMode="numeric"
+                      value={r.qtyText}
+                      onChange={(e) =>
+                        setRows(
+                          rows.map((x, j) => (j === i ? { ...x, qtyText: e.target.value } : x)),
+                        )
+                      }
+                    />
+                    <span className="muted">{it ? tx(t, `stockU_${it.unit}`) : ''}</span>
+                  </div>
+                  {r.itemId && existing.includes(r.itemId) ? (
+                    <p className="muted">{t.rdAlready}</p>
+                  ) : null}
+                  {r.perPortion === null && r.itemId ? (
+                    <p className="muted">{t.rdUnitCheck}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="actions">
+            <AsyncButton onClick={save}>{t.rdSave}</AsyncButton>
+          </div>
+        </>
+      ) : null}
+    </section>
   );
 }

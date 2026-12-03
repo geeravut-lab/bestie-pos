@@ -142,4 +142,13 @@ update public.stock_items set hidden = true where id = (select v::uuid from t_ou
 select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 where (public.hidden_cost_suggestion(jsonb_build_object('store_id', (select v from t_out where k='store'))) ->> 'hidden_bought')::bigint = 20000$$, 1, 'the suggestion counts what was bought of seasoning items (chilli 200.00)');
 select t_err('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select public.hidden_cost_suggestion(jsonb_build_object('store_id', (select v from t_out where k='store')))$$, '42501', 'a cashier cannot read it');
 select t_err('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$update public.stock_items set prep_mode = 'simple' where id = (select v::uuid from t_out where k='soup')$$, '23514', 'a prep item with stock cannot become made to order');
+
+-- ── import from a spreadsheet ──
+select t_err('00000000-0000-0000-0000-0000000000d4', 'authenticated', $$select public.import_stock_items(jsonb_build_object('store_id', (select v from t_out where k='store'), 'rows', '[]'::jsonb))$$, '42501', 'a cashier cannot import stock');
+select t_val('00000000-0000-0000-0000-0000000000a1', 'authenticated', 'imp', $$select public.import_stock_items(jsonb_build_object('store_id', (select v from t_out where k='store'), 'rows', jsonb_build_array(
+  jsonb_build_object('th', 'ไก่ป๊อบ', 'unit', 'g', 'cost_per_1000', 12000, 'quantity', 1000, 'low_at', 200),
+  jsonb_build_object('th', 'น้ำปลา', 'unit', 'ml', 'cost_per_1000', 4000, 'quantity', 0, 'low_at', 0),
+  jsonb_build_object('th', 'ผิดหน่วย', 'unit', 'oz', 'cost_per_1000', 1, 'quantity', 0, 'low_at', 0))))::text$$);
+select t_rows(null, 'service_role', $$select 1 from t_out where k='imp' and (v::jsonb ->> 'created') = '1' and (v::jsonb ->> 'skipped') = '2'$$, 1, 'one new item; fish sauce already exists and a bad unit is skipped (never overwritten)');
+select t_rows(null, 'service_role', $$select 1 from public.stock_items i join public.stock_lots l on l.item_id = i.id where i.name ->> 'th' = 'ไก่ป๊อบ' and i.quantity = 1000 and i.low_at = 200 and l.qty_in = 1000 and l.cost_per_1000 = 12000$$, 1, 'the stock on the sheet becomes an opening lot at its cost');
 do $$ begin raise notice 'ALL PREP AND SET TESTS PASSED'; end $$;

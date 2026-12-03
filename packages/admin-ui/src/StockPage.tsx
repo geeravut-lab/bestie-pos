@@ -42,8 +42,15 @@ import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
+import { StockImport } from './StockImport';
 import { bpsToPct, pctToBps, ReceiveForm, StockItemDetail } from './StockLots';
-import { DishCostOverride, OilHelper, SetPartsEditor, ShopCostSettings } from './StockRecipeExtras';
+import {
+  DishCostOverride,
+  OilHelper,
+  RecipeDraftPanel,
+  SetPartsEditor,
+  ShopCostSettings,
+} from './StockRecipeExtras';
 import { OptionsTab } from './StockOptions';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
@@ -497,6 +504,9 @@ function ItemsTab({
       {scanMsg ? <Notice kind="info">{scanMsg}</Notice> : null}
       {d.items.length === 0 ? <p className="muted">{t.stockEmpty}</p> : null}
       <CountSheet items={d.items} shop={d.shop} />
+      {canEdit ? (
+        <StockImport ctx={ctx} storeId={storeId} money={money} fail={fail} done={done} />
+      ) : null}
       <ul className="member-list">
         {d.items.map((i) => {
           const q = splitQty(i.quantity, i.unit);
@@ -1040,6 +1050,18 @@ function RecipesTab({
             </p>
           ) : null}
           <p className="muted">{t.slCostBasis}</p>
+          {canEdit ? (
+            <RecipeDraftPanel
+              key={`draft-${dish}`}
+              ctx={ctx}
+              storeId={storeId}
+              dishId={dish}
+              items={d.items}
+              existing={lines.map((l) => l.itemId)}
+              fail={fail}
+              done={done}
+            />
+          ) : null}
           <SetPartsEditor
             ctx={ctx}
             storeId={storeId}

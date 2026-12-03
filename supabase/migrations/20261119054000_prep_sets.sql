@@ -408,3 +408,56 @@ language sql stable security definer set search_path = '' as $$
              (select cs.hidden_bps from public.store_cost_settings cs join public.menu_items m on m.store_id = cs.store_id where m.id = p_item), 0)) / 10000.0 end
     from own
 $$;
+
+-- ── import stock items from a spreadsheet (round 1c) ──────────────────────────
+-- p = { store_id, rows: [{ th, en?, unit, cost_per_1000, quantity, low_at, barcode? }] (≤ 1000) } → { created, skipped }   (stock.manage)
+-- One transaction: an item whose Thai name + unit already exists in the shop is skipped (never overwritten); a row with stock on
+-- the shelf gets one goods-in move at its cost, i.e. an opening lot. A barcode already used in the shop is dropped, not refused.
+create or replace function public.import_stock_items(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  s public.stores%rowtype;
+  r jsonb;
+  v_id uuid;
+  v_created integer := 0;
+  v_skipped integer := 0;
+  v_staff uuid;
+  v_code text;
+begin
+  select * into s from public.stores where id = (p ->> 'store_id')::uuid and deleted_at is null;
+  if not found or not public.can_manage_stock(s.id) then raise exception 'importing stock needs stock.manage in this shop' using errcode = '42501'; end if;
+  if jsonb_typeof(p -> 'rows') <> 'array' or jsonb_array_length(p -> 'rows') > 1000 then
+    raise exception 'at most 1,000 rows' using errcode = '22023';
+  end if;
+  select st.id into v_staff from public.staff st where st.org_id = s.org_id and st.user_id = auth.uid() and st.active limit 1;
+  for r in select * from jsonb_array_elements(p -> 'rows') loop
+    if coalesce(btrim(r ->> 'th'), '') = '' or (r ->> 'unit') not in ('g', 'ml', 'pcs')
+       or coalesce(r ->> 'cost_per_1000', '') !~ '^[0-9]{1,9}$' or coalesce(r ->> 'quantity', '0') !~ '^[0-9]{1,10}$'
+       or coalesce(r ->> 'low_at', '0') !~ '^[0-9]{1,10}$' then
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+    if exists (select 1 from public.stock_items i where i.store_id = s.id and i.deleted_at is null
+                and lower(btrim(i.name ->> 'th')) = lower(btrim(r ->> 'th')) and i.unit = r ->> 'unit') then
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+    v_code := case when (r ->> 'barcode') ~ '^[0-9A-Za-z-]{4,40}$'
+                    and not exists (select 1 from public.stock_items i where i.store_id = s.id and i.deleted_at is null and lower(i.barcode) = lower(r ->> 'barcode'))
+                    and not exists (select 1 from public.stock_packs k where k.store_id = s.id and k.active and lower(k.barcode) = lower(r ->> 'barcode'))
+                   then r ->> 'barcode' end;
+    insert into public.stock_items (org_id, store_id, name, unit, cost_per_1000, low_at, barcode)
+    values (s.org_id, s.id,
+            jsonb_strip_nulls(jsonb_build_object('th', left(btrim(r ->> 'th'), 80), 'en', nullif(left(btrim(coalesce(r ->> 'en', '')), 80), ''))),
+            r ->> 'unit', least((r ->> 'cost_per_1000')::bigint, 100000000), least(coalesce((r ->> 'low_at')::bigint, 0), 1000000000), v_code)
+    returning id into v_id;
+    if coalesce((r ->> 'quantity')::bigint, 0) > 0 then
+      insert into public.stock_moves (org_id, store_id, item_id, kind, qty_delta, cost_per_1000, note, created_by)
+      values (s.org_id, s.id, v_id, 'receive', least((r ->> 'quantity')::bigint, 1000000000), least((r ->> 'cost_per_1000')::bigint, 100000000), 'import', v_staff);
+    end if;
+    v_created := v_created + 1;
+  end loop;
+  return jsonb_build_object('created', v_created, 'skipped', v_skipped);
+end $$;
+revoke all on function public.import_stock_items(jsonb) from public, anon;
+grant execute on function public.import_stock_items(jsonb) to authenticated, service_role;

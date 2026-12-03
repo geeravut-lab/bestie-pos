@@ -1,12 +1,15 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@bestie/i18n';
 import type { PageContext } from '@bestie/auth';
 import { StockPage } from './StockPage';
 import { fakeDb } from './fakeDb';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 const item = (o: Record<string, unknown>) => ({
   unit: 'g',
   quantity: 0,
@@ -143,5 +146,75 @@ describe('prep items, batches, sets and hidden cost (round 1b)', () => {
     expect(
       db.writes.find((w) => w.table === 'modifier_option_dishes' && w.op === 'insert')?.values,
     ).toMatchObject({ option_id: 'o1', menu_item_id: 'tea' });
+  });
+
+  it('AI drafts a recipe from text; only the ticked, matched lines are added', async () => {
+    const db = fakeDb(tables());
+    const client = {
+      ...(db.client as object),
+      auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) },
+    };
+    const f = vi.fn(async () =>
+      Response.json({
+        available: true,
+        portions: 2,
+        lines: [
+          { name: 'ใบชา', qty: 40, unit: 'g' },
+          { name: 'นมข้นหวาน', qty: 4, unit: 'tbsp' },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', f);
+    mount(ctx(client));
+    await screen.findByText('Tea leaves');
+    await userEvent.click(screen.getByRole('tab', { name: 'Recipes and cost' }));
+    await userEvent.selectOptions(screen.getByLabelText('Pick a menu item'), 'lunch');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Draft the recipe with AI from text' }),
+    );
+    await userEvent.type(
+      screen.getByLabelText('Recipe (text)'),
+      'ชาเย็น 2 แก้ว ใบชา 40 กรัม นมข้น 4 ช้อนโต๊ะ',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ask AI for a draft' }));
+    // tea leaves matched, 40 g ÷ 2 portions = 20 g; the condensed milk has no shop item and stays unticked
+    expect(
+      ((await screen.findByLabelText('Amount per portion of ใบชา')) as HTMLInputElement).value,
+    ).toBe('20');
+    expect((screen.getByLabelText('Shop item for นมข้นหวาน') as HTMLSelectElement).value).toBe('');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add the ticked lines to the recipe' }),
+    );
+    await waitFor(() => expect(db.writes.some((w) => w.table === 'recipe_lines')).toBe(true));
+    expect(db.writes.find((w) => w.table === 'recipe_lines')?.values).toEqual([
+      { org_id: 'o1', store_id: 's1', menu_item_id: 'lunch', item_id: 'leaf', quantity: 20 },
+    ]);
+  });
+
+  it('imports stock items from a CSV in one call, after showing what it found', async () => {
+    const db = fakeDb(tables());
+    mount(ctx(db.client));
+    await screen.findByText('Tea leaves');
+    await userEvent.click(screen.getByRole('button', { name: 'Import stock items from a file' }));
+    const file = new File(
+      ['name,unit,price,stock\nPop chicken,g,0.12,1000\nBad,ounce,1,1\n'],
+      'items.csv',
+      {
+        type: 'text/csv',
+      },
+    );
+    await userEvent.upload(screen.getByLabelText('Choose a CSV file'), file);
+    expect(await screen.findByText('1 items can be imported · 1 rows have a problem')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Import 1 items' }));
+    await waitFor(() => expect(db.rpcs).toHaveLength(1));
+    expect(db.rpcs[0]).toMatchObject({
+      fn: 'import_stock_items',
+      args: {
+        p: {
+          store_id: 's1',
+          rows: [{ th: 'Pop chicken', unit: 'g', cost_per_1000: 12000, quantity: 1000 }],
+        },
+      },
+    });
   });
 });

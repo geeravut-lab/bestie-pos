@@ -48,6 +48,8 @@ export * from './kitchenTicket';
 export * from './printJobs';
 export * from './shopInfo';
 export * from './stock';
+export * from './recipeDraft';
+export * from './stockImport';
 export * from './purchasing';
 export * from './appointments';
 export * from './onlineBooking';

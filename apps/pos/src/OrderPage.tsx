@@ -36,7 +36,7 @@ import type {
 import type { Item, Menu } from '@bestie/admin-ui';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 import {
   BarButton,
   ItemRows,
@@ -169,6 +169,23 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   const [section, setSection] = useState('');
   const [tool, setTool] = useState<TillTool>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // the bill slides over the menu only in portrait / narrow screens; there Back closes it instead of leaving the bill
+  const [panelIsSheet, setPanelIsSheet] = useState(
+    () => !globalThis.matchMedia?.('(orientation: landscape) and (min-width: 900px)').matches,
+  );
+  useEffect(() => {
+    const mq = globalThis.matchMedia?.('(orientation: landscape) and (min-width: 900px)');
+    if (!mq) return;
+    const on = () => setPanelIsSheet(!mq.matches);
+    // older Safari (and test doubles) only have the deprecated addListener
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', on);
+      return () => mq.removeEventListener('change', on);
+    }
+    mq.addListener?.(on);
+    return () => mq.removeListener?.(on);
+  }, []);
+  useBackLayer(panelOpen && panelIsSheet, () => setPanelOpen(false));
   const [checkNote, setCheckNote] = useState<{ kind: 'success' | 'error'; text: string } | null>(
     null,
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   cashSettlement,
   deliveryCommission,
@@ -10,7 +10,7 @@ import {
 import type { OnlineTender, RoundingRule, Satang, SplitLeg } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { OnlinePay } from './onlinePay';
 import { OnlinePane } from './OnlinePane';
@@ -72,11 +72,8 @@ export function PaySheet({
   const [tab, setTab] = useState<Tab>(held > 0 ? 'split' : 'cash');
   const [releaseError, setReleaseError] = useState<ErrorKey | null>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    globalThis.addEventListener('keydown', onKey);
-    return () => globalThis.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Back / Esc close this sheet only (the page under it stays)
+  useBackLayer(true, onClose);
 
   // with shares held on the bill only the split screen can finish it (the rest is split between cash, Credit and further QR / card)
   const tabs: { id: Tab; label: string }[] =

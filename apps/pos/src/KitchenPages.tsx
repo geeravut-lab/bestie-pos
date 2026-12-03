@@ -3,7 +3,7 @@ import { bangkokDate, kitchenTickets, localizedName, pickupList, queueBoard } fr
 import type { Station, Ticket } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { useOnline, useShopOrders } from '@bestie/offline';
@@ -96,6 +96,8 @@ export function KitchenPage({ ctx }: { ctx: PageContext }) {
   const online = useOnline();
   const now = useNow(15_000);
   const [pick, setPick] = useState<Station | 'all' | null>(null);
+  // choosing the station is a step: Back returns to the station choice, not to the home page
+  useBackLayer(pick !== null && binding?.role !== 'kds', () => setPick(null));
   const [sound, setSound] = useState(false);
   const [dark, setDark] = useState(() => {
     try {

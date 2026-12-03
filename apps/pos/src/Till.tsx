@@ -7,6 +7,7 @@ import { formatTHB, localizedName, menuImageUrl, searchMenu } from '@bestie/core
 import type { Channel } from '@bestie/core';
 import type { Item } from '@bestie/admin-ui';
 import { fmt, useI18n } from '@bestie/i18n';
+import { useBackLayer } from '@bestie/ui';
 
 export type TillTool = 'search' | 'customer' | 'discount' | 'more' | null;
 
@@ -153,6 +154,8 @@ export function TillDrawer({
   wide?: boolean;
 }) {
   const { t } = useI18n();
+  // Back closes the drawer, not the order screen under it
+  useBackLayer(open, onClose);
   return (
     <div className={`till-drawer${open ? ' is-open' : ''}${wide ? ' is-wide' : ''}`}>
       <button

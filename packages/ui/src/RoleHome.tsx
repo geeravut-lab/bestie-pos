@@ -6,7 +6,7 @@ import { CARD_PHOTOS } from './cardPhotos';
 import { Icon } from './Icons';
 import {
   NAV_BY_ID,
-  WIDE_CARDS,
+  wideCards,
   disabledNavIds,
   groupNavIds,
   idsForMode,
@@ -67,6 +67,8 @@ export function RoleHome({
     idsForMode(layout.cards, workMode).filter((id) => !disabled.has(id)),
     main,
   );
+  // which cards take a whole row on a phone, so the 2-column grid has no holes
+  const wide = wideCards(shown);
   const hidden = layout.cards.filter((id) => disabled.has(id)).length;
   const modulesPath = NAV_BY_ID.modules.path;
   const open = (path: string) => (e: React.MouseEvent) => {
@@ -154,7 +156,7 @@ export function RoleHome({
               </>
             );
             return (
-              <li key={id} className={`card-cell${WIDE_CARDS.has(id) ? ' is-wide' : ''}`}>
+              <li key={id} className={`card-cell${wide.has(id) ? ' is-wide' : ''}`}>
                 {off ? (
                   <span className="card nav-card is-disabled" role="link" aria-disabled="true">
                     {body}

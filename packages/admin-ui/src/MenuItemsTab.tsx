@@ -17,7 +17,7 @@ import {
 import type { Channel, ChannelPrices, ItemFood } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { translateName } from './aiApi';
@@ -45,6 +45,8 @@ export function MenuItemsTab({ ctx, storeId, menu, canEdit, onChanged }: Props) 
   const locale = lang === 'th' ? 'th-TH' : 'en-GB';
   const [filter, setFilter] = useState('');
   const [editing, setEditing] = useState<string | 'new' | null>(null);
+  // Back closes the item form and returns to the list
+  useBackLayer(editing !== null, () => setEditing(null));
   const shown = menu.items.filter((i) => filter === '' || i.category_id === filter);
   const catName = (id: string) => {
     const c = menu.cats.find((x) => x.id === id);

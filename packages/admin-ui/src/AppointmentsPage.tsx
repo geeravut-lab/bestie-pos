@@ -42,7 +42,7 @@ import type {
 } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CustomerPicker } from './CustomerPicker';
@@ -108,6 +108,9 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
     placeId: string;
   } | null>(null);
   const [error, setError] = useState<ErrorKey | null>(null);
+  // Back closes the open booking / the new-booking form and returns to the day
+  useBackLayer(selected !== null, () => setSelected(null));
+  useBackLayer(draft !== null, () => setDraft(null));
   const [problem, setProblem] = useState<
     'bad' | 'provider' | 'place' | 'off' | 'deposit' | 'tip' | null
   >(null);

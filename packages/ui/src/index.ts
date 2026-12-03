@@ -15,7 +15,7 @@ export { RoleHome } from './RoleHome';
 export type { RoleHomeProps } from './RoleHome';
 export { Spinner } from './Spinner';
 export { useAsyncAction } from './useAsyncAction';
-export { useBackClosableSheet } from './useBackClosableSheet';
+export { useBackClosableSheet, useBackLayer, resetBackLayers } from './useBackClosableSheet';
 export { isIosDevice, isPhoneDevice, promptInstall, useInstallApp } from './useInstallApp';
 export type { InstallState } from './useInstallApp';
 export * from './RoomBoard';

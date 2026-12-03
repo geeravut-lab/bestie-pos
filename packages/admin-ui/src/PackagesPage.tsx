@@ -12,7 +12,7 @@ import {
 import type { CustomerCard, ServicePackage } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CustomerPicker } from './CustomerPicker';
@@ -43,6 +43,9 @@ export function PackagesPage({ ctx }: { ctx: PageContext }) {
   const [error, setError] = useState<ErrorKey | null>(null);
   const [member, setMember] = useState<CustomerCard | null>(null);
   const [sellId, setSellId] = useState('');
+  // Back closes the package form / the chosen member before leaving the page
+  useBackLayer(form !== null, () => setForm(null));
+  useBackLayer(member !== null, () => setMember(null));
   const today = bangkokToday();
 
   const data = useRemote<ServicePackage[]>(async () => {

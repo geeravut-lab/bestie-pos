@@ -21,7 +21,7 @@ import {
 import type { CartLine, DietFilter, GuestGroup, GuestItem } from '@bestie/core';
 import { GUEST_LANGS, fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
-import { AsyncButton, LangSwitch, Spinner } from '@bestie/ui';
+import { AsyncButton, LangSwitch, Spinner, useBackLayer } from '@bestie/ui';
 import { FeedbackForm, ShopInfo } from './ShopInfo';
 import {
   callStaff,
@@ -678,12 +678,8 @@ function ItemSheet({
   const [note, setNote] = useState('');
   const selected = Object.values(picked).flat();
   const ok = guestSelectionProblem(groups, selected) === null;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    globalThis.addEventListener('keydown', onKey);
-    return () => globalThis.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // the phone's Back closes this dish, not the whole menu
+  useBackLayer(true, onClose);
 
   const toggle = (g: GuestGroup, id: string) =>
     setPicked((p) => {

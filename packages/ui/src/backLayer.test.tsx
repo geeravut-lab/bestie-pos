@@ -1,7 +1,12 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resetBackLayers, useBackLayer } from './useBackClosableSheet';
+import {
+  keepLayerForReturn,
+  pendingReturn,
+  resetBackLayers,
+  useBackLayer,
+} from './useBackClosableSheet';
 
 /** Wait for the browser's history traversal (jsdom fires popstate asynchronously) and any deferred release. */
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)));
@@ -73,5 +78,35 @@ describe('Back goes back one step (owner report 3 Dec 2026)', () => {
     await settle();
     expect(location.pathname).toBe('/page');
     expect(history.state?.bestieLayer ?? null).toBeNull();
+  });
+
+  it('a layer that opened another page comes back when Back returns to it (table sheet → order screen)', async () => {
+    const { container, unmount } = render(<Layer name="sheet" />);
+    act(() => api.sheet!(true));
+    act(() => {
+      keepLayerForReturn({ table: 't3' });
+      history.pushState({ idx: 9 }, '', '/order/1'); // the order screen opens
+    });
+    unmount(); // the floor plan leaves the screen
+    await settle();
+    expect(location.pathname).toBe('/order/1');
+
+    act(() => history.back());
+    await settle();
+    // the page lands on the sheet's own entry and is asked to reopen the table
+    expect(location.pathname).toBe('/page');
+    expect(pendingReturn()).toEqual({ table: 't3' });
+    const again = render(<Layer name="sheet" />);
+    const start = history.length;
+    act(() => api.sheet!(true)); // the reopened sheet takes the same entry again (no extra step)
+    expect(history.length).toBe(start);
+    expect(pendingReturn()).toBeNull();
+    expect(again.container.textContent).toBe('sheet:open');
+
+    act(() => history.back()); // one more Back closes it and stays on the page
+    await settle();
+    expect(again.container.textContent).toBe('sheet:closed');
+    expect(location.pathname).toBe('/page');
+    expect(container.textContent).toBe('');
   });
 });

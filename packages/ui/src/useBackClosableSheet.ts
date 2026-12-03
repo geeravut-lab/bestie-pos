@@ -13,10 +13,13 @@ import { useEffect, useRef } from 'react';
  * AND opens another page in the same tap is never undone. An entry left behind that way is skipped by the next Back.
  */
 
-type Layer = { id: number; close: () => void };
+type Layer = { id: number; close: () => void; kept: boolean };
 
 const KEY = 'bestieLayer';
-let seq = 0;
+/** A layer left for another page that wants to come back when Back returns here (e.g. the table sheet). */
+const RETURN = 'bestieReturn';
+// numbers stay unique across page loads: an entry left in the history by an earlier load is never mistaken for a live one
+let seq = Date.now();
 const stack: Layer[] = [];
 let listening = false;
 
@@ -35,8 +38,46 @@ function onPop() {
     stack.splice(i, 1);
     l.close();
   }
-  // an entry whose layer was closed by a button while another page opened: it shows nothing, step over it
-  if (here !== null && !stack.some((l) => l.id === here)) globalThis.history?.back();
+  // an entry whose layer was closed by a button while another page opened: it shows nothing, step over it —
+  // unless the page asked to have that layer back (it reopens it and the layer takes this entry again)
+  if (
+    here !== null &&
+    !stack.some((l) => l.id === here) &&
+    returnOf(globalThis.history?.state) === null
+  )
+    globalThis.history?.back();
+}
+
+function returnOf(state: unknown): unknown {
+  if (!state || typeof state !== 'object') return null;
+  return (state as Record<string, unknown>)[RETURN] ?? null;
+}
+
+/**
+ * Before an open layer opens another page (the table sheet → the order screen): keep the layer's entry and note
+ * what to reopen, so Back from that page shows the layer again instead of the bare page under it.
+ */
+export function keepLayerForReturn(data: unknown): void {
+  const top = stack[stack.length - 1];
+  if (!top || layerOf(globalThis.history?.state) !== top.id) return;
+  top.kept = true;
+  history.replaceState({ ...(history.state as object), [RETURN]: data }, '');
+}
+
+/** What the page was asked to reopen when Back landed on its entry (null when nothing). */
+export function pendingReturn(): unknown {
+  const here = layerOf(globalThis.history?.state);
+  if (here === null || stack.some((l) => l.id === here)) return null;
+  return returnOf(globalThis.history?.state);
+}
+
+/** The page cannot reopen what was asked (the bill was paid meanwhile): drop the entry and show the page as it is. */
+export function dropReturn(): void {
+  if (pendingReturn() === null) return;
+  const rest = { ...(history.state as Record<string, unknown>) };
+  delete rest[RETURN];
+  history.replaceState(rest, '');
+  history.back();
 }
 
 function onKey(e: KeyboardEvent) {
@@ -62,7 +103,7 @@ export function useBackClosableSheet(
   onClose: () => void,
 ): { keepEntry: () => void } {
   const closeRef = useRef(onClose);
-  const kept = useRef(false);
+  const current = useRef<Layer | null>(null);
   useEffect(() => {
     closeRef.current = onClose;
   });
@@ -70,17 +111,26 @@ export function useBackClosableSheet(
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     listen();
-    const id = ++seq;
-    const layer: Layer = { id, close: () => closeRef.current() };
-    kept.current = false;
-    const base = history.state && typeof history.state === 'object' ? history.state : {};
-    history.pushState({ ...(base as object), [KEY]: id }, '');
+    const base = (
+      history.state && typeof history.state === 'object' ? history.state : {}
+    ) as Record<string, unknown>;
+    const here = layerOf(base);
+    // reopened on the entry it left for another page: take that entry again instead of adding one
+    const adopt = here !== null && returnOf(base) !== null && !stack.some((l) => l.id === here);
+    const id = adopt ? here : ++seq;
+    const layer: Layer = { id, close: () => closeRef.current(), kept: false };
+    current.current = layer;
+    if (adopt) {
+      const rest = { ...base };
+      delete rest[RETURN];
+      history.replaceState(rest, '');
+    } else history.pushState({ ...base, [KEY]: id }, '');
     stack.push(layer);
     return () => {
       const at = stack.indexOf(layer);
       if (at < 0) return; // Back already popped it
       stack.splice(at, 1);
-      if (kept.current) return;
+      if (layer.kept) return;
       // closed by a button: release the entry once the click is done, unless a new page took its place
       setTimeout(() => {
         if (layerOf(history.state) === id) history.back();
@@ -90,7 +140,7 @@ export function useBackClosableSheet(
 
   return {
     keepEntry: () => {
-      kept.current = true;
+      if (current.current) current.current.kept = true;
     },
   };
 }

@@ -38,6 +38,16 @@ describe('tableLink / QrSvg', () => {
 });
 
 describe('<TableQr>', () => {
+  it('opens the QR in its own sheet and Close / Back closes only that sheet', async () => {
+    const { client: c } = client();
+    mountEn(<TableQr ctx={pageCtx(c)} table={TABLE} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Ordering QR' }));
+    expect(await screen.findByRole('dialog', { name: 'QR for table T1' })).toBeTruthy();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ordering QR' })).toBeTruthy();
+  });
+
   it('shows the table’s own QR link after the code is fetched', async () => {
     const { client: c } = client();
     mountEn(<TableQr ctx={pageCtx(c)} table={TABLE} />);
@@ -52,6 +62,9 @@ describe('<TableQr>', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ordering QR' }));
     await screen.findByText(`${window.location.origin}/t/${TOKEN}`);
     await userEvent.click(screen.getByRole('button', { name: 'Create a new code' }));
+    // one more press: the printed QR stops working
+    expect(screen.getByText(/print the new one to replace it/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, make a new code' }));
     expect(await screen.findByText(`${window.location.origin}/t/${'b'.repeat(32)}`)).toBeTruthy();
     expect(screen.getByText(/old one no longer works/)).toBeTruthy();
     expect(rpc).toHaveBeenCalledWith('rotate_table_qr', { p_table: 't1' });
@@ -63,6 +76,7 @@ describe('<TableQr>', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ordering QR' }));
     await screen.findByText(`${window.location.origin}/t/${TOKEN}`);
     await userEvent.click(screen.getByRole('button', { name: 'Create a new code' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, make a new code' }));
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.getByText(`${window.location.origin}/t/${TOKEN}`)).toBeTruthy();
   });

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { parseFood } from '@bestie/core';
-import type { AskPreset, DietTag } from '@bestie/core';
+import { parseFood, parseRecipeDraft } from '@bestie/core';
+import type { AskPreset, DietTag, RecipeDraft } from '@bestie/core';
 import { AppError } from '@bestie/i18n';
 
 /** Call /api/ai with the signed-in admin's JWT. Only a code ever reaches the screen, never a provider message. */
@@ -186,4 +186,30 @@ export async function translateText(
   if (!res.ok) throw new AppError('err_unknown');
   const b = (await res.json().catch(() => null)) as { available?: unknown; text?: unknown } | null;
   return b && b.available === true && typeof b.text === 'string' ? b.text : null;
+}
+
+export type RecipeDraftAnswer = { available: true; draft: RecipeDraft } | { available: false };
+
+/** Ask for a DRAFT recipe from a cook's text (stock.manage). Nothing is saved: a person ticks every line first. */
+export async function draftRecipe(
+  client: SupabaseClient,
+  storeId: string,
+  text: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RecipeDraftAnswer> {
+  const { data } = await client.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AppError('err_forbidden');
+  const res = await fetchImpl('/api/stock/recipe-draft', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ store_id: storeId, text }),
+  });
+  if (res.status === 403) throw new AppError('err_forbidden');
+  if (res.status === 429) throw new AppError('err_rate_limited');
+  if (!res.ok) throw new AppError('err_unknown');
+  const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!b || b.available !== true) return { available: false };
+  const draft = parseRecipeDraft(JSON.stringify({ portions: b.portions, lines: b.lines }));
+  return draft ? { available: true, draft } : { available: false };
 }

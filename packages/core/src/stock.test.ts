@@ -120,6 +120,13 @@ describe('reading rows', () => {
         costPer1000: 4000,
         lowAt: 500,
         active: true,
+        yieldBps: 10000,
+        reuseBps: 0,
+        priceAlertBps: 1000,
+        kind: 'raw',
+        prepMode: null,
+        batchQty: null,
+        hidden: false,
       },
     ]);
     expect(
@@ -127,7 +134,7 @@ describe('reading rows', () => {
         { menu_item_id: 'm', item_id: 'a', quantity: 150 },
         { menu_item_id: 'm', item_id: 'b', quantity: 0 },
       ]),
-    ).toEqual([{ menuItemId: 'm', itemId: 'a', quantity: 150 }]);
+    ).toEqual([{ menuItemId: 'm', itemId: 'a', quantity: 150, yieldBps: null }]);
   });
 });
 

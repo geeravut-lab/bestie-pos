@@ -82,21 +82,84 @@ describe('<StockPage>', () => {
     expect(screen.getAllByText('Negative')).toHaveLength(1); // the oil
   });
 
-  it('goods in: sends whole base units (1.5 kg = 1500 g) with the cost per kg, through the database function', async () => {
+  it('goods in without a pack: 1.5 kg for 63.00 sends whole base units and what was paid, through the database function', async () => {
     const db = fakeDb(tables());
     mount(ctx(db.client));
     const card = (await screen.findByText('Rice noodles')).closest('li')!;
     await userEvent.click(within(card).getByRole('button', { name: 'Goods in' }));
     await userEvent.type(screen.getByLabelText('Quantity'), '1.5');
-    await userEvent.type(screen.getByLabelText('Cost per kg (THB)'), '42');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.type(screen.getByLabelText('Total paid (baht)'), '63');
+    expect(await screen.findByText(/= 1\.5 kg at/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Save goods in' }));
     await waitFor(() => expect(db.rpcs).toHaveLength(1));
-    expect(db.rpcs[0]).toEqual({
-      fn: 'stock_move',
-      args: {
-        p: { item_id: 'i1', kind: 'receive', quantity: 1500, cost_per_1000: 4200, note: undefined },
-      },
+    expect(db.rpcs[0]).toMatchObject({
+      fn: 'receive_stock',
+      args: { p: { item_id: 'i1', quantity: 1500, paid: 6300 } },
     });
+    expect((db.rpcs[0]!.args as { p: { client_id: string } }).p.client_id).toMatch(
+      /^[0-9a-f-]{36}$/,
+    );
+  });
+
+  it('goods in by pack: 2 bags of 2 kg for 160.00 → the pack and the count, 40.00 per kg shown before saving', async () => {
+    const db = fakeDb({
+      ...tables(),
+      stock_packs: [{ id: 'p1', item_id: 'i1', name: 'Bag 2 kg', qty: 2000, active: true }],
+    });
+    mount(ctx(db.client));
+    const card = (await screen.findByText('Rice noodles')).closest('li')!;
+    await userEvent.click(within(card).getByRole('button', { name: 'Goods in' }));
+    await userEvent.clear(screen.getByLabelText('Number of packs'));
+    await userEvent.type(screen.getByLabelText('Number of packs'), '2');
+    await userEvent.type(screen.getByLabelText('Total paid (baht)'), '160');
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('status')
+          .map((el) => el.textContent ?? '')
+          .join(' | '),
+      ).toMatch(/= 4 kg at ฿40 per kg/),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save goods in' }));
+    await waitFor(() => expect(db.rpcs).toHaveLength(1));
+    expect(db.rpcs[0]).toMatchObject({
+      fn: 'receive_stock',
+      args: { p: { item_id: 'i1', pack_id: 'p1', packs: 2, paid: 16000 } },
+    });
+  });
+
+  it('scanning a pack barcode opens goods in with that pack chosen', async () => {
+    const db = fakeDb({
+      ...tables(),
+      stock_packs: [
+        {
+          id: 'p1',
+          item_id: 'i1',
+          name: 'Bag 2 kg',
+          qty: 2000,
+          active: true,
+          barcode: '8850001112223',
+        },
+      ],
+    });
+    mount(ctx(db.client));
+    await screen.findByText('Rice noodles');
+    await userEvent.type(screen.getByLabelText('Scan or type a barcode'), '8850001112223{Enter}');
+    expect(await screen.findByRole('heading', { name: 'Goods in: Rice noodles' })).toBeTruthy();
+    expect((screen.getByLabelText('Pack bought') as HTMLSelectElement).value).toBe('p1');
+  });
+
+  it('shows how many dishes use an ingredient and opens the dish recipe from its details', async () => {
+    const db = fakeDb(tables());
+    mount(ctx(db.client));
+    const card = (await screen.findByText('Rice noodles')).closest('li')!;
+    await userEvent.click(within(card).getByRole('button', { name: /Used in 1 dishes/ }));
+    const panel = await screen.findByRole('region', { name: 'Details: Rice noodles' });
+    expect(within(panel).getByText('Pad Thai')).toBeTruthy();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Open the recipe' }));
+    expect(((await screen.findByLabelText('Pick a menu item')) as HTMLSelectElement).value).toBe(
+      'm1',
+    );
   });
 
   it('a wrong number is refused before anything is sent', async () => {

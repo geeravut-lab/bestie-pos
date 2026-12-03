@@ -52,6 +52,8 @@ const STEP_FILES = {
   till: () => ['00_helpers.sql', 't1_till_layout.sql', 't2_room_layout.sql'],
   // real photos (tools/demo-data/photos, fetch-photos.mjs) saved over the placeholder pictures; safe to run again
   photos: () => ['00_helpers.sql'],
+  // a recipe for every menu item of the food and drink shops (Island Kitchen, Breeze Café, Palm Beach Café), so Menu profitability shows the whole menu; safe to run again
+  recipes: () => ['00_helpers.sql', 'r1_recipes.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

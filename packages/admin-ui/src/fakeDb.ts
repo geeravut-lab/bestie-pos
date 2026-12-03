@@ -58,6 +58,11 @@ export function fakeDb(
       writes.push({ table, op, values });
       return chain;
     };
+    chain.upsert = (values: unknown) => {
+      op = 'insert';
+      writes.push({ table, op, values });
+      return chain;
+    };
     chain.insert = (values: unknown) => {
       op = 'insert';
       writes.push({ table, op, values });

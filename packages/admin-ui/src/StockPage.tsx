@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import {
+  costedItems,
   dishCost,
+  isSimplePrep,
   lotsOnHand,
+  parsePrepLines,
+  parseSetParts,
+  setCost,
+  withHidden,
   normalizeBarcode,
   parseStockLots,
   parseStockPacks,
@@ -21,7 +27,15 @@ import {
   STOCK_UNITS,
   WASTE_REASONS,
 } from '@bestie/core';
-import type { InputUnit, StockItem, StockLot, StockPack, StockUnit } from '@bestie/core';
+import type {
+  InputUnit,
+  PrepLine,
+  SetPart,
+  StockItem,
+  StockLot,
+  StockPack,
+  StockUnit,
+} from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
@@ -29,6 +43,7 @@ import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
 import { bpsToPct, pctToBps, ReceiveForm, StockItemDetail } from './StockLots';
+import { DishCostOverride, OilHelper, SetPartsEditor, ShopCostSettings } from './StockRecipeExtras';
 import { OptionsTab } from './StockOptions';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
@@ -55,6 +70,12 @@ type Loaded = {
   lots: StockLot[];
   /** the items with their cost = what the lots on hand cost (FIFO), the latest price when the shelf is empty */
   costed: StockItem[];
+  prepLines: PrepLine[];
+  setParts: SetPart[];
+  /** the shop's hidden-cost % and energy per portion */
+  costs: { hiddenBps: number; energy: number };
+  /** per dish: its own hidden % / energy (null = the shop's) */
+  dishCosts: Record<string, { hiddenBps: number | null; energy: number | null }>;
   shop: string;
   vat: { vatBps: number; inclusive: boolean };
 };
@@ -75,42 +96,47 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
   const data = useRemote<Loaded>(
     async () => {
       if (!storeId) throw new Error('shop');
-      const [items, recipes, menu, moves, store, packs, lots] = await Promise.all([
-        ctx.client
-          .from('stock_items')
-          .select('*')
-          .eq('store_id', storeId)
-          .is('deleted_at', null)
-          .order('created_at'),
-        ctx.client
-          .from('recipe_lines')
-          .select('menu_item_id, item_id, quantity, yield_bps')
-          .eq('store_id', storeId),
-        ctx.client
-          .from('menu_items')
-          .select('id, name, prices')
-          .eq('store_id', storeId)
-          .is('deleted_at', null)
-          .order('sort'),
-        ctx.client
-          .from('stock_moves')
-          .select('id, item_id, kind, qty_delta, note, created_at')
-          .eq('store_id', storeId)
-          .order('created_at', { ascending: false })
-          .limit(60),
-        ctx.client
-          .from('stores')
-          .select('name, vat_registered, vat_bps, price_mode')
-          .eq('id', storeId)
-          .maybeSingle(),
-        ctx.client.from('stock_packs').select('*').eq('store_id', storeId).order('created_at'),
-        ctx.client
-          .from('stock_lots')
-          .select('*')
-          .eq('store_id', storeId)
-          .gt('qty_left', 0)
-          .order('received_at'),
-      ]);
+      const [items, recipes, menu, moves, store, packs, lots, preps, parts, shopCost, dishCost_] =
+        await Promise.all([
+          ctx.client
+            .from('stock_items')
+            .select('*')
+            .eq('store_id', storeId)
+            .is('deleted_at', null)
+            .order('created_at'),
+          ctx.client
+            .from('recipe_lines')
+            .select('menu_item_id, item_id, quantity, yield_bps')
+            .eq('store_id', storeId),
+          ctx.client
+            .from('menu_items')
+            .select('id, name, prices')
+            .eq('store_id', storeId)
+            .is('deleted_at', null)
+            .order('sort'),
+          ctx.client
+            .from('stock_moves')
+            .select('id, item_id, kind, qty_delta, note, created_at')
+            .eq('store_id', storeId)
+            .order('created_at', { ascending: false })
+            .limit(60),
+          ctx.client
+            .from('stores')
+            .select('name, vat_registered, vat_bps, price_mode')
+            .eq('id', storeId)
+            .maybeSingle(),
+          ctx.client.from('stock_packs').select('*').eq('store_id', storeId).order('created_at'),
+          ctx.client
+            .from('stock_lots')
+            .select('*')
+            .eq('store_id', storeId)
+            .gt('qty_left', 0)
+            .order('received_at'),
+          ctx.client.from('prep_lines').select('*').eq('store_id', storeId),
+          ctx.client.from('menu_set_parts').select('*').eq('store_id', storeId),
+          ctx.client.from('store_cost_settings').select('*').eq('store_id', storeId).maybeSingle(),
+          ctx.client.from('menu_item_costs').select('*').eq('store_id', storeId),
+        ]);
       if (items.error || recipes.error || menu.error || moves.error) throw new Error('load');
       const st = (store.data ?? {}) as {
         name?: string;
@@ -121,15 +147,29 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       const parsed = parseStockItems(items.data);
       // packs / lots arrive with migration 98: a database without it still shows the page
       const openLots = lots.error ? [] : parseStockLots(lots.data);
-      const costed = parsed.map((i) => {
-        const c = lotsOnHand(openLots.filter((l) => l.itemId === i.id)).costPer1000;
-        return c === null ? i : { ...i, costPer1000: c };
-      });
+      // prep items, sets and cost settings arrive with migration 99: a database without it still shows the page
+      const prepLines = preps.error ? [] : parsePrepLines(preps.data);
+      const costed = costedItems(parsed, openLots, prepLines);
+      const sc = (shopCost.error ? null : shopCost.data) as {
+        hidden_bps?: number;
+        energy_per_portion?: number;
+      } | null;
+      const dishCosts: Loaded['dishCosts'] = {};
+      for (const r of (dishCost_.error ? [] : (dishCost_.data ?? [])) as {
+        menu_item_id: string;
+        hidden_bps: number | null;
+        energy_cost: number | null;
+      }[])
+        dishCosts[r.menu_item_id] = { hiddenBps: r.hidden_bps, energy: r.energy_cost };
       return {
         items: parsed,
         packs: packs.error ? [] : parseStockPacks(packs.data),
         lots: openLots,
         costed,
+        prepLines,
+        setParts: parts.error ? [] : parseSetParts(parts.data),
+        costs: { hiddenBps: sc?.hidden_bps ?? 0, energy: sc?.energy_per_portion ?? 0 },
+        dishCosts,
         recipes: parseRecipeLines(recipes.data),
         menu: (menu.data ?? []) as MenuRow[],
         moves: (moves.data ?? []) as Move[],
@@ -255,6 +295,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           ctx={ctx}
           storeId={storeId!}
           items={d.items}
+          menu={d.menu}
           canEdit={canEdit}
           fail={fail}
           done={done}
@@ -327,6 +368,9 @@ function ItemsTab({
     cost: string;
     low: string;
     barcode: string;
+    kind: 'raw' | 'simple' | 'batch';
+    batch: string;
+    hidden: boolean;
   } | null>(null);
   const [scan, setScan] = useState('');
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -351,7 +395,17 @@ function ItemsTab({
       form.unit === 'g' ? 'kg' : form.unit === 'ml' ? 'l' : 'pcs',
     );
     const code = form.barcode.trim() ? normalizeBarcode(form.barcode) : null;
-    if (!form.th.trim() || cost === null || low === null || (form.barcode.trim() && !code))
+    const batch =
+      form.kind === 'raw'
+        ? null
+        : parseQty(form.batch, form.unit === 'g' ? 'kg' : form.unit === 'ml' ? 'l' : 'pcs');
+    if (
+      !form.th.trim() ||
+      cost === null ||
+      low === null ||
+      (form.barcode.trim() && !code) ||
+      (form.kind !== 'raw' && (batch === null || batch < 1))
+    )
       return setProblem(true);
     void inputUnit;
     const values = {
@@ -360,6 +414,10 @@ function ItemsTab({
       cost_per_1000: cost,
       low_at: low,
       barcode: code,
+      kind: form.kind === 'raw' ? 'raw' : 'prep',
+      prep_mode: form.kind === 'raw' ? null : form.kind,
+      batch_qty: batch,
+      hidden: form.hidden,
     };
     const r = form.id
       ? await ctx.client.from('stock_items').update(values).eq('id', form.id).select('id')
@@ -449,7 +507,8 @@ function ItemsTab({
                 <span className="tabular">
                   {q.value} {tx(t, `stockU_${q.unit}`)}
                 </span>
-                {i.quantity < 0 ? (
+                {i.kind === 'prep' ? <span className="badge">{t.ppPrepTag}</span> : null}
+                {i.quantity < 0 && !isSimplePrep(i) ? (
                   <span className="badge">{t.stockNegative}</span>
                 ) : isLow(i) ? (
                   <span className="badge">{t.stockLow}</span>
@@ -511,6 +570,9 @@ function ItemsTab({
                         cost: priceInputValue(fromCost1000(i.costPer1000, i.unit)),
                         low: low.value,
                         barcode: i.barcode ?? '',
+                        kind: i.kind === 'prep' ? (i.prepMode ?? 'simple') : 'raw',
+                        batch: i.batchQty ? splitQty(i.batchQty, i.unit).value : '',
+                        hidden: i.hidden === true,
                       });
                     }}
                   >
@@ -531,6 +593,9 @@ function ItemsTab({
           packs={d.packs}
           recipes={d.recipes}
           menu={d.menu}
+          items={d.items}
+          costed={d.costed}
+          prepLines={d.prepLines}
           canEdit={canEdit}
           money={money}
           onClose={() => setDetail(null)}
@@ -735,6 +800,46 @@ function ItemsTab({
               onChange={(e) => setForm({ ...form, low: e.target.value })}
             />
           </div>
+          <div className="form-row">
+            <label className="label" htmlFor="st-kind">
+              {t.ppKind}
+            </label>
+            <select
+              id="st-kind"
+              className="field"
+              value={form.kind}
+              onChange={(e) => setForm({ ...form, kind: e.target.value as typeof form.kind })}
+            >
+              {(['raw', 'simple', 'batch'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {tx(t, `ppKind_${k}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {form.kind !== 'raw' ? (
+            <div className="form-row">
+              <label className="label" htmlFor="st-batch">
+                {fmt(t.ppBatchQty, { unit: tx(t, `stockBig_${form.unit}`) })}
+              </label>
+              <input
+                id="st-batch"
+                className="field tabular"
+                inputMode="decimal"
+                value={form.batch}
+                onChange={(e) => setForm({ ...form, batch: e.target.value })}
+              />
+            </div>
+          ) : null}
+          <p className="muted">{t.ppKindHint}</p>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={form.hidden}
+              onChange={(e) => setForm({ ...form, hidden: e.target.checked })}
+            />{' '}
+            {t.ppHidden}
+          </label>
           {problem ? <Notice kind="error">{t.stockInvalid}</Notice> : null}
           <div className="actions">
             <AsyncButton type="submit" onClick={saveItem}>
@@ -751,7 +856,18 @@ function ItemsTab({
             type="button"
             className="btn btn-primary"
             onClick={() =>
-              setForm({ id: null, th: '', en: '', unit: 'g', cost: '', low: '', barcode: '' })
+              setForm({
+                id: null,
+                th: '',
+                en: '',
+                unit: 'g',
+                cost: '',
+                low: '',
+                barcode: '',
+                kind: 'raw',
+                batch: '',
+                hidden: false,
+              })
             }
           >
             {t.stockAddItem}
@@ -782,10 +898,13 @@ function RecipesTab({
   const menu = d.menu.find((m) => m.id === dish);
   const lines = d.recipes.filter((r) => r.menuItemId === dish);
   const picked = d.items.find((i) => i.id === ing);
-  const cost = dishCost(lines, d.costed);
+  const cost = setCost(dish, d.recipes, d.setParts, d.costed);
+  const hiddenBps = d.dishCosts[dish]?.hiddenBps ?? d.costs.hiddenBps;
+  const food = withHidden(cost.cost, hiddenBps);
+  const energy = d.dishCosts[dish]?.energy ?? d.costs.energy;
   const price = menu?.prices.base ?? 0;
   const net = priceBeforeVat(price, d.vat.vatBps, d.vat.inclusive);
-  const m = menu ? margin(net, cost.cost) : null;
+  const m = menu ? margin(net, food) : null;
 
   const add = async () => {
     setBad(false);
@@ -818,6 +937,15 @@ function RecipesTab({
 
   return (
     <>
+      <ShopCostSettings
+        ctx={ctx}
+        storeId={storeId}
+        costs={d.costs}
+        canEdit={canEdit}
+        money={money}
+        fail={fail}
+        done={done}
+      />
       <div className="form-row">
         <label className="label" htmlFor="rc-dish">
           {t.stockPickDish}
@@ -838,7 +966,9 @@ function RecipesTab({
       </div>
       {menu ? (
         <>
-          {lines.length === 0 ? <p className="muted">{t.stockNoRecipe}</p> : null}
+          {lines.length === 0 && !d.setParts.some((x) => x.setItemId === dish) ? (
+            <p className="muted">{t.stockNoRecipe}</p>
+          ) : null}
           <ul className="member-list">
             {lines.map((l) => {
               const it = d.items.find((i) => i.id === l.itemId);
@@ -871,9 +1001,21 @@ function RecipesTab({
             })}
           </ul>
           <dl className="preview-list tabular">
+            {hiddenBps > 0 ? (
+              <>
+                <div>
+                  <dt>{t.ppIngredientsCost}</dt>
+                  <dd>{money(cost.cost)}</dd>
+                </div>
+                <div>
+                  <dt>{fmt(t.ppHiddenLine, { pct: bpsToPct(hiddenBps) })}</dt>
+                  <dd>{money(food - cost.cost)}</dd>
+                </div>
+              </>
+            ) : null}
             <div>
               <dt>{t.stockCostOfDish}</dt>
-              <dd>{money(cost.cost)}</dd>
+              <dd>{money(food)}</dd>
             </div>
             <div>
               <dt>{d.vat.vatBps > 0 && d.vat.inclusive ? t.stockPriceNet : t.stockPrice}</dt>
@@ -892,7 +1034,33 @@ function RecipesTab({
               </>
             ) : null}
           </dl>
+          {energy > 0 ? (
+            <p className="tabular">
+              {t.ppEnergyLine}: {money(energy)}
+            </p>
+          ) : null}
           <p className="muted">{t.slCostBasis}</p>
+          <SetPartsEditor
+            ctx={ctx}
+            storeId={storeId}
+            setItemId={dish}
+            menu={d.menu}
+            parts={d.setParts}
+            canEdit={canEdit}
+            fail={fail}
+            done={done}
+          />
+          {canEdit ? (
+            <DishCostOverride
+              key={dish}
+              ctx={ctx}
+              storeId={storeId}
+              menuItemId={dish}
+              current={d.dishCosts[dish]}
+              fail={fail}
+              done={done}
+            />
+          ) : null}
           {cost.missing.length > 0 ? (
             <Notice kind="error">{t.stockMissingIngredient}</Notice>
           ) : null}
@@ -920,6 +1088,7 @@ function RecipesTab({
                   {d.items.map((i) => (
                     <option key={i.id} value={i.id}>
                       {localizedName(i.name, lang)}
+                      {i.kind === 'prep' ? ` (${t.ppPrepTag})` : ''}
                     </option>
                   ))}
                 </select>
@@ -952,6 +1121,14 @@ function RecipesTab({
                   <span className="muted">{picked ? tx(t, `stockU_${picked.unit}`) : ''}</span>
                 )}
               </div>
+              <OilHelper
+                item={picked}
+                onUse={(q) => {
+                  if (!picked) return;
+                  setUnit(inputUnitsFor(picked.unit)[0]!);
+                  setQty(String(q));
+                }}
+              />
               <div className="form-row">
                 <label className="label" htmlFor="rc-yield">
                   {t.slLineYield}

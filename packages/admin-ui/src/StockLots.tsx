@@ -14,7 +14,7 @@ import {
   whereUsed,
   yieldFromTest,
 } from '@bestie/core';
-import type { InputUnit, RecipeLine, StockItem, StockLot, StockPack } from '@bestie/core';
+import type { InputUnit, PrepLine, RecipeLine, StockItem, StockLot, StockPack } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
@@ -250,6 +250,9 @@ export function StockItemDetail({
   packs,
   recipes,
   menu,
+  items,
+  costed,
+  prepLines,
   canEdit,
   money,
   onClose,
@@ -263,6 +266,9 @@ export function StockItemDetail({
   packs: StockPack[];
   recipes: RecipeLine[];
   menu: MenuRow[];
+  items: StockItem[];
+  costed: StockItem[];
+  prepLines: PrepLine[];
   canEdit: boolean;
   money: (n: number) => string;
   onClose: () => void;
@@ -299,7 +305,9 @@ export function StockItemDetail({
   const used = whereUsed(item.id, recipes);
   const onHand = detail.data ? lotsOnHand(detail.data.lots) : null;
   const per = tx(t, `stockPer_${item.unit}`);
-  const unitCost = onHand?.costPer1000 ?? item.costPer1000;
+  const simple = item.kind === 'prep' && item.prepMode === 'simple';
+  const recipeCost = costed.find((c) => c.id === item.id)?.costPer1000 ?? item.costPer1000;
+  const unitCost = simple ? recipeCost : (onHand?.costPer1000 ?? item.costPer1000);
 
   // packs
   const [pName, setPName] = useState('');
@@ -391,17 +399,52 @@ export function StockItemDetail({
           {t.slClose}
         </button>
       </div>
-      <p className="tabular">
-        {qtyText(t, item.quantity, item.unit)} ·{' '}
-        {fmt(t.slLatestCost, {
-          amount: money(fromCost1000(item.costPer1000, item.unit)),
-          unit: per,
-        })}
-        {onHand?.costPer1000 != null
-          ? ` · ${fmt(t.slLotCost, { amount: money(fromCost1000(onHand.costPer1000, item.unit)), unit: per })}`
-          : ''}
-      </p>
+      {simple ? (
+        <p className="tabular">
+          {fmt(t.ppRecipeCost, { amount: money(fromCost1000(recipeCost, item.unit)), unit: per })}
+        </p>
+      ) : (
+        <p className="tabular">
+          {qtyText(t, item.quantity, item.unit)} ·{' '}
+          {fmt(t.slLatestCost, {
+            amount: money(fromCost1000(item.costPer1000, item.unit)),
+            unit: per,
+          })}
+          {onHand?.costPer1000 != null
+            ? ` · ${fmt(t.slLotCost, { amount: money(fromCost1000(onHand.costPer1000, item.unit)), unit: per })}`
+            : ''}
+        </p>
+      )}
 
+      {item.kind === 'prep' ? (
+        <PrepSection
+          ctx={ctx}
+          storeId={storeId}
+          item={item}
+          items={items}
+          costed={costed}
+          prepLines={prepLines}
+          canEdit={canEdit}
+          money={money}
+          onDone={onDone}
+          fail={fail}
+        />
+      ) : null}
+      {(() => {
+        const inPreps = prepLines.filter((l) => l.itemId === item.id);
+        return inPreps.length > 0 ? (
+          <p className="muted">
+            {fmt(t.ppUsedInPreps, {
+              list: inPreps
+                .map((l) => {
+                  const pi = items.find((x) => x.id === l.prepItemId);
+                  return pi ? localizedName(pi.name, lang) : '—';
+                })
+                .join(', '),
+            })}
+          </p>
+        ) : null;
+      })()}
       <h3>{fmt(t.slUsedIn, { n: String(used.dishes.length) })}</h3>
       {used.dishes.length === 0 ? <p className="muted">{t.slWhereNone}</p> : null}
       <ul className="member-list">
@@ -432,58 +475,554 @@ export function StockItemDetail({
         })}
       </ul>
 
-      <h3>{t.slPacksTitle}</h3>
-      {mine.filter((p) => p.active).length === 0 ? <p className="muted">{t.slPacksNone}</p> : null}
+      {item.kind !== 'prep' ? (
+        <>
+          <h3>{t.slPacksTitle}</h3>
+          {mine.filter((p) => p.active).length === 0 ? (
+            <p className="muted">{t.slPacksNone}</p>
+          ) : null}
+          <ul className="member-list">
+            {mine
+              .filter((p) => p.active)
+              .map((p) => (
+                <li key={p.id} className="member-row">
+                  <strong>{p.name}</strong>{' '}
+                  <span className="tabular">{qtyText(t, p.qty, item.unit)}</span>
+                  {p.barcode ? <span className="muted tabular">{p.barcode}</span> : null}
+                  {canEdit ? (
+                    <div className="actions">
+                      <AsyncButton variant="secondary" onClick={() => stopPack(p.id)}>
+                        {t.slPackOff}
+                      </AsyncButton>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+          </ul>
+          {canEdit ? (
+            <form
+              className="auth-form"
+              onSubmit={(e) => e.preventDefault()}
+              aria-label={t.slPackAdd}
+            >
+              <div className="form-row">
+                <label className="label" htmlFor="pk-name">
+                  {t.slPackName}
+                </label>
+                <input
+                  id="pk-name"
+                  className="field"
+                  maxLength={40}
+                  value={pName}
+                  placeholder={t.slPackNameHint}
+                  onChange={(e) => setPName(e.target.value)}
+                />
+              </div>
+              <div className="form-row">
+                <label className="label" htmlFor="pk-qty">
+                  {t.slPackQty}
+                </label>
+                <input
+                  id="pk-qty"
+                  className="field tabular"
+                  inputMode="decimal"
+                  value={pQty}
+                  onChange={(e) => setPQty(e.target.value)}
+                />
+                {inputUnitsFor(item.unit).length > 1 ? (
+                  <select
+                    aria-label={t.stockUnit}
+                    className="field"
+                    value={pUnit}
+                    onChange={(e) => setPUnit(e.target.value as InputUnit)}
+                  >
+                    {inputUnitsFor(item.unit).map((u) => (
+                      <option key={u} value={u}>
+                        {tx(t, `stockU_${u}`)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="muted">{tx(t, `stockU_${item.unit}`)}</span>
+                )}
+              </div>
+              <div className="form-row">
+                <label className="label" htmlFor="pk-code">
+                  {t.slPackBarcode}
+                </label>
+                <input
+                  id="pk-code"
+                  className="field tabular"
+                  value={pCode}
+                  onChange={(e) => setPCode(e.target.value)}
+                />
+              </div>
+              {pBad ? <Notice kind="error">{pBad}</Notice> : null}
+              <div className="actions">
+                <AsyncButton type="submit" variant="secondary" onClick={addPack}>
+                  {t.slPackAdd}
+                </AsyncButton>
+              </div>
+            </form>
+          ) : null}
+        </>
+      ) : null}
+      {!simple ? (
+        <>
+          <h3>{t.slLotsTitle}</h3>
+          {detail.status === 'loading' ? (
+            <p className="sso-working" role="status">
+              <Spinner /> {t.loading}
+            </p>
+          ) : null}
+          {detail.status === 'error' ? (
+            <Notice kind="error">{errorText('err_load_failed', t)}</Notice>
+          ) : null}
+          {detail.data && detail.data.lots.length === 0 ? (
+            <p className="muted">{t.slLotsNone}</p>
+          ) : null}
+          {detail.data && detail.data.lots.length > 0 ? (
+            <div className="table-wrap">
+              <table className="table tabular">
+                <thead>
+                  <tr>
+                    <th>{t.slColReceived}</th>
+                    <th>{t.slColLeft}</th>
+                    <th>{fmt(t.slColCost, { unit: per })}</th>
+                    <th>{t.slColExpires}</th>
+                    <th>{t.slColSource}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.data.lots.map((l) => (
+                    <tr key={l.id}>
+                      <td>{l.receivedAt ? day(l.receivedAt) : '—'}</td>
+                      <td>
+                        {qtyText(t, l.qtyLeft, item.unit)} / {qtyText(t, l.qtyIn, item.unit)}
+                      </td>
+                      <td>{money(fromCost1000(l.costPer1000, item.unit))}</td>
+                      <td>{l.expiresOn ? day(`${l.expiresOn}T00:00:00+07:00`) : '—'}</td>
+                      <td>{tx(t, `slSource_${l.source}`)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          {onHand && onHand.qty > 0 ? (
+            <p className="muted tabular">{fmt(t.slLotsValue, { amount: money(onHand.value) })}</p>
+          ) : null}
+
+          <h3>{t.slPriceTitle}</h3>
+          {detail.data && detail.data.prices.length === 0 ? (
+            <p className="muted">{t.slPriceNone}</p>
+          ) : null}
+          {detail.data && detail.data.prices.length > 0 ? (
+            <div className="table-wrap">
+              <table className="table tabular">
+                <thead>
+                  <tr>
+                    <th>{t.slColReceived}</th>
+                    <th>{fmt(t.slColCost, { unit: per })}</th>
+                    <th>{t.slColChange}</th>
+                    <th>{t.stockQty}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.data.prices.map((l, i, all) => {
+                    const prev = all[i + 1];
+                    const ch =
+                      prev && prev.costPer1000 > 0
+                        ? Math.round(((l.costPer1000 - prev.costPer1000) * 1000) / prev.costPer1000)
+                        : null;
+                    return (
+                      <tr key={l.id}>
+                        <td>{day(l.receivedAt)}</td>
+                        <td>{money(fromCost1000(l.costPer1000, item.unit))}</td>
+                        <td>{ch === null ? '—' : `${ch > 0 ? '+' : ''}${formatPctX10(ch)}%`}</td>
+                        <td>{qtyText(t, l.qtyIn, item.unit)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          <h3>{t.slYieldTitle}</h3>
+          <p className="muted">{t.slYieldHint}</p>
+          {canEdit ? (
+            <>
+              <form
+                className="auth-form"
+                onSubmit={(e) => e.preventDefault()}
+                aria-label={t.slYieldTitle}
+              >
+                <div className="form-row">
+                  <label className="label" htmlFor="yl-y">
+                    {t.slYield}
+                  </label>
+                  <input
+                    id="yl-y"
+                    className="field tabular"
+                    inputMode="decimal"
+                    value={y}
+                    onChange={(e) => setY(e.target.value)}
+                  />
+                </div>
+                <div className="form-row">
+                  <label className="label" htmlFor="yl-r">
+                    {t.slReuse}
+                  </label>
+                  <input
+                    id="yl-r"
+                    className="field tabular"
+                    inputMode="decimal"
+                    value={r}
+                    onChange={(e) => setR(e.target.value)}
+                  />
+                </div>
+                <div className="form-row">
+                  <label className="label" htmlFor="yl-a">
+                    {t.slAlert}
+                  </label>
+                  <input
+                    id="yl-a"
+                    className="field tabular"
+                    inputMode="decimal"
+                    value={a}
+                    onChange={(e) => setA(e.target.value)}
+                  />
+                  <span className="muted">{t.slAlertOff}</span>
+                </div>
+                {yBad ? <Notice kind="error">{t.slYieldBad}</Notice> : null}
+                <div className="actions">
+                  <AsyncButton type="submit" variant="secondary" onClick={saveYield}>
+                    {t.stockSaveMove}
+                  </AsyncButton>
+                </div>
+              </form>
+              <form
+                className="auth-form"
+                onSubmit={(e) => e.preventDefault()}
+                aria-label={t.slTestTitle}
+              >
+                <h4>{t.slTestTitle}</h4>
+                {(
+                  [
+                    ['yt-b', t.slTestBefore, tb, setTb],
+                    ['yt-u', t.slTestUsable, tu, setTu],
+                    ['yt-r', t.slTestReuse, tr, setTr],
+                  ] as const
+                ).map(([id, label, value, set]) => (
+                  <div className="form-row" key={id}>
+                    <label className="label" htmlFor={id}>
+                      {label}
+                    </label>
+                    <input
+                      id={id}
+                      className="field tabular"
+                      inputMode="decimal"
+                      value={value}
+                      onChange={(e) => set(e.target.value)}
+                    />
+                    <span className="muted">{tx(t, `stockU_${tUnit}`)}</span>
+                  </div>
+                ))}
+                {inputUnitsFor(item.unit).length > 1 ? (
+                  <div className="form-row">
+                    <label className="label" htmlFor="yt-unit">
+                      {t.stockUnit}
+                    </label>
+                    <select
+                      id="yt-unit"
+                      className="field"
+                      value={tUnit}
+                      onChange={(e) => setTUnit(e.target.value as InputUnit)}
+                    >
+                      {inputUnitsFor(item.unit).map((u) => (
+                        <option key={u} value={u}>
+                          {tx(t, `stockU_${u}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                {test ? (
+                  <p className="tabular" role="status">
+                    {fmt(t.slTestResult, {
+                      y: bpsToPct(test.yieldBps),
+                      r: bpsToPct(test.reuseBps),
+                    })}
+                  </p>
+                ) : null}
+                <div className="actions">
+                  <AsyncButton
+                    type="submit"
+                    variant="secondary"
+                    disabled={!test}
+                    onClick={saveTest}
+                  >
+                    {t.slTestSave}
+                  </AsyncButton>
+                </div>
+              </form>
+            </>
+          ) : (
+            <p className="tabular">
+              {fmt(t.slTestResult, { y: bpsToPct(item.yieldBps), r: bpsToPct(item.reuseBps) })}
+            </p>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+type Run = {
+  id: string;
+  batches: number;
+  made_qty: number;
+  cost_total: number;
+  created_at: string;
+};
+
+/** A prep item's own recipe (what one batch uses) and, for batches kept in stock, "make a batch" (round 1b, items 4 and 5). */
+function PrepSection({
+  ctx,
+  storeId,
+  item,
+  items,
+  costed,
+  prepLines,
+  canEdit,
+  money,
+  onDone,
+  fail,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  item: StockItem;
+  items: StockItem[];
+  costed: StockItem[];
+  prepLines: PrepLine[];
+  canEdit: boolean;
+  money: (n: number) => string;
+  onDone: () => void;
+  fail: (code?: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const locale = lang === 'th' ? 'th-TH' : 'en-GB';
+  const lines = prepLines.filter((l) => l.prepItemId === item.id);
+  const batch = item.batchQty ?? 1;
+  const costOf = (l: PrepLine) => {
+    const c = costed.find((x) => x.id === l.itemId);
+    return c
+      ? Math.round(
+          (costedQty(l.quantity, l.yieldBps ?? c.yieldBps, c.reuseBps) * c.costPer1000) / 1000,
+        )
+      : 0;
+  };
+  const batchCost = lines.reduce((a, l) => a + costOf(l), 0);
+  const [ing, setIng] = useState('');
+  const [qty, setQty] = useState('');
+  const picked = items.find((x) => x.id === ing);
+  const [unit, setUnit] = useState<InputUnit>('g');
+  const [bad, setBad] = useState(false);
+  const add = async () => {
+    setBad(false);
+    const q = parseQty(qty, unit);
+    if (!picked || q === null || q < 1) return setBad(true);
+    const { error } = await ctx.client.from('prep_lines').insert({
+      org_id: ctx.orgId,
+      store_id: storeId,
+      prep_item_id: item.id,
+      item_id: picked.id,
+      quantity: q,
+    });
+    if (error)
+      return error.code === '23514' || error.code === '23505' ? setBad(true) : fail(error.code);
+    setQty('');
+    onDone();
+  };
+  const remove = async (itemId: string) => {
+    const { error } = await ctx.client
+      .from('prep_lines')
+      .delete()
+      .eq('prep_item_id', item.id)
+      .eq('item_id', itemId);
+    if (error) return fail(error.code);
+    onDone();
+  };
+
+  // make a batch
+  const [batches, setBatches] = useState('1');
+  const [made, setMade] = useState('');
+  const [madeUnit, setMadeUnit] = useState<InputUnit>(bigUnit(item.unit));
+  const [exp, setExp] = useState('');
+  const [mBad, setMBad] = useState(false);
+  const [clientId, setClientId] = useState(() => crypto.randomUUID());
+  const runs = useRemote<Run[]>(async () => {
+    if (item.prepMode !== 'batch') return [];
+    const r = await ctx.client
+      .from('production_runs')
+      .select('id, batches, made_qty, cost_total, created_at')
+      .eq('item_id', item.id)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    return r.error ? [] : ((r.data ?? []) as Run[]);
+  }, `${item.id}:${item.quantity}`);
+  const make = async () => {
+    setMBad(false);
+    const n = /^\d{1,4}$/.test(batches.trim()) ? Number(batches.trim()) : 0;
+    const m = made.trim() ? parseQty(made, madeUnit) : null;
+    if (n < 1 || (made.trim() && (m === null || m < 1))) return setMBad(true);
+    const { error } = await ctx.client.rpc('produce_prep', {
+      p: {
+        item_id: item.id,
+        batches: n,
+        ...(m !== null ? { made: m } : {}),
+        ...(exp ? { expires_on: exp } : {}),
+        client_id: clientId,
+      },
+    });
+    if (error) return error.code === '22023' ? setMBad(true) : fail(error.code);
+    setClientId(crypto.randomUUID());
+    setMade('');
+    onDone();
+  };
+  const name = (id: string) => {
+    const x = items.find((i) => i.id === id);
+    return x ? localizedName(x.name, lang) : '—';
+  };
+
+  return (
+    <section aria-label={t.ppRecipeTitleShort}>
+      <h3>{fmt(t.ppRecipeTitle, { qty: qtyText(t, batch, item.unit) })}</h3>
+      <p className="muted">{item.prepMode === 'batch' ? t.ppMakeHint : t.ppSimpleHint}</p>
+      {lines.length === 0 ? <p className="muted">{t.ppRecipeNone}</p> : null}
       <ul className="member-list">
-        {mine
-          .filter((p) => p.active)
-          .map((p) => (
-            <li key={p.id} className="member-row">
-              <strong>{p.name}</strong>{' '}
-              <span className="tabular">{qtyText(t, p.qty, item.unit)}</span>
-              {p.barcode ? <span className="muted tabular">{p.barcode}</span> : null}
+        {lines.map((l) => {
+          const c = items.find((x) => x.id === l.itemId);
+          return (
+            <li key={l.itemId} className="member-row">
+              <strong>{name(l.itemId)}</strong>{' '}
+              <span className="tabular">{c ? qtyText(t, l.quantity, c.unit) : l.quantity}</span>{' '}
+              <span className="muted tabular">{money(costOf(l))}</span>
               {canEdit ? (
                 <div className="actions">
-                  <AsyncButton variant="secondary" onClick={() => stopPack(p.id)}>
-                    {t.slPackOff}
+                  <AsyncButton variant="secondary" onClick={() => remove(l.itemId)}>
+                    {t.stockRemoveLine}
                   </AsyncButton>
                 </div>
               ) : null}
             </li>
-          ))}
+          );
+        })}
       </ul>
+      {lines.length > 0 ? (
+        <p className="tabular">
+          {fmt(t.ppBatchCost, {
+            amount: money(batchCost),
+            unit: tx(t, `stockPer_${item.unit}`),
+            per: money(fromCost1000(Math.round((batchCost * 1000) / batch), item.unit)),
+          })}
+        </p>
+      ) : null}
       {canEdit ? (
-        <form className="auth-form" onSubmit={(e) => e.preventDefault()} aria-label={t.slPackAdd}>
+        <form className="auth-form" onSubmit={(e) => e.preventDefault()} aria-label={t.ppAddLine}>
           <div className="form-row">
-            <label className="label" htmlFor="pk-name">
-              {t.slPackName}
+            <label className="label" htmlFor="pp-ing">
+              {t.stockIngredient}
+            </label>
+            <select
+              id="pp-ing"
+              className="field"
+              value={ing}
+              onChange={(e) => {
+                setIng(e.target.value);
+                const it = items.find((x) => x.id === e.target.value);
+                if (it) setUnit(inputUnitsFor(it.unit)[0]!);
+              }}
+            >
+              <option value="">—</option>
+              {items
+                .filter((x) => x.id !== item.id)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {localizedName(x.name, lang)}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="form-row">
+            <label className="label" htmlFor="pp-qty">
+              {t.ppPerBatch}
             </label>
             <input
-              id="pk-name"
-              className="field"
-              maxLength={40}
-              value={pName}
-              placeholder={t.slPackNameHint}
-              onChange={(e) => setPName(e.target.value)}
+              id="pp-qty"
+              className="field tabular"
+              inputMode="decimal"
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+            />
+            {picked && inputUnitsFor(picked.unit).length > 1 ? (
+              <select
+                aria-label={t.stockUnit}
+                className="field"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as InputUnit)}
+              >
+                {inputUnitsFor(picked.unit).map((u) => (
+                  <option key={u} value={u}>
+                    {tx(t, `stockU_${u}`)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="muted">{picked ? tx(t, `stockU_${picked.unit}`) : ''}</span>
+            )}
+          </div>
+          {bad ? <Notice kind="error">{t.stockInvalid}</Notice> : null}
+          <div className="actions">
+            <AsyncButton type="submit" variant="secondary" onClick={add}>
+              {t.ppAddLine}
+            </AsyncButton>
+          </div>
+        </form>
+      ) : null}
+      {item.prepMode === 'batch' && canEdit && lines.length > 0 ? (
+        <form className="auth-form" onSubmit={(e) => e.preventDefault()} aria-label={t.ppMakeTitle}>
+          <h4>{t.ppMakeTitle}</h4>
+          <div className="form-row">
+            <label className="label" htmlFor="pp-batches">
+              {t.ppBatches}
+            </label>
+            <input
+              id="pp-batches"
+              className="field tabular"
+              inputMode="numeric"
+              value={batches}
+              onChange={(e) => setBatches(e.target.value)}
             />
           </div>
           <div className="form-row">
-            <label className="label" htmlFor="pk-qty">
-              {t.slPackQty}
+            <label className="label" htmlFor="pp-made">
+              {t.ppMade}
             </label>
             <input
-              id="pk-qty"
+              id="pp-made"
               className="field tabular"
               inputMode="decimal"
-              value={pQty}
-              onChange={(e) => setPQty(e.target.value)}
+              value={made}
+              onChange={(e) => setMade(e.target.value)}
             />
             {inputUnitsFor(item.unit).length > 1 ? (
               <select
                 aria-label={t.stockUnit}
                 className="field"
-                value={pUnit}
-                onChange={(e) => setPUnit(e.target.value as InputUnit)}
+                value={madeUnit}
+                onChange={(e) => setMadeUnit(e.target.value as InputUnit)}
               >
                 {inputUnitsFor(item.unit).map((u) => (
                   <option key={u} value={u}>
@@ -491,226 +1030,49 @@ export function StockItemDetail({
                   </option>
                 ))}
               </select>
-            ) : (
-              <span className="muted">{tx(t, `stockU_${item.unit}`)}</span>
-            )}
+            ) : null}
           </div>
           <div className="form-row">
-            <label className="label" htmlFor="pk-code">
-              {t.slPackBarcode}
+            <label className="label" htmlFor="pp-exp">
+              {t.slExpires}
             </label>
             <input
-              id="pk-code"
-              className="field tabular"
-              value={pCode}
-              onChange={(e) => setPCode(e.target.value)}
+              id="pp-exp"
+              type="date"
+              className="field"
+              value={exp}
+              onChange={(e) => setExp(e.target.value)}
             />
           </div>
-          {pBad ? <Notice kind="error">{pBad}</Notice> : null}
+          {mBad ? <Notice kind="error">{t.stockInvalid}</Notice> : null}
           <div className="actions">
-            <AsyncButton type="submit" variant="secondary" onClick={addPack}>
-              {t.slPackAdd}
+            <AsyncButton type="submit" onClick={make}>
+              {t.ppMakeSave}
             </AsyncButton>
           </div>
         </form>
       ) : null}
-
-      <h3>{t.slLotsTitle}</h3>
-      {detail.status === 'loading' ? (
-        <p className="sso-working" role="status">
-          <Spinner /> {t.loading}
-        </p>
-      ) : null}
-      {detail.status === 'error' ? (
-        <Notice kind="error">{errorText('err_load_failed', t)}</Notice>
-      ) : null}
-      {detail.data && detail.data.lots.length === 0 ? (
-        <p className="muted">{t.slLotsNone}</p>
-      ) : null}
-      {detail.data && detail.data.lots.length > 0 ? (
-        <div className="table-wrap">
-          <table className="table tabular">
-            <thead>
-              <tr>
-                <th>{t.slColReceived}</th>
-                <th>{t.slColLeft}</th>
-                <th>{fmt(t.slColCost, { unit: per })}</th>
-                <th>{t.slColExpires}</th>
-                <th>{t.slColSource}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.data.lots.map((l) => (
-                <tr key={l.id}>
-                  <td>{l.receivedAt ? day(l.receivedAt) : '—'}</td>
-                  <td>
-                    {qtyText(t, l.qtyLeft, item.unit)} / {qtyText(t, l.qtyIn, item.unit)}
-                  </td>
-                  <td>{money(fromCost1000(l.costPer1000, item.unit))}</td>
-                  <td>{l.expiresOn ? day(`${l.expiresOn}T00:00:00+07:00`) : '—'}</td>
-                  <td>{tx(t, `slSource_${l.source}`)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-      {onHand && onHand.qty > 0 ? (
-        <p className="muted tabular">{fmt(t.slLotsValue, { amount: money(onHand.value) })}</p>
-      ) : null}
-
-      <h3>{t.slPriceTitle}</h3>
-      {detail.data && detail.data.prices.length === 0 ? (
-        <p className="muted">{t.slPriceNone}</p>
-      ) : null}
-      {detail.data && detail.data.prices.length > 0 ? (
-        <div className="table-wrap">
-          <table className="table tabular">
-            <thead>
-              <tr>
-                <th>{t.slColReceived}</th>
-                <th>{fmt(t.slColCost, { unit: per })}</th>
-                <th>{t.slColChange}</th>
-                <th>{t.stockQty}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.data.prices.map((l, i, all) => {
-                const prev = all[i + 1];
-                const ch =
-                  prev && prev.costPer1000 > 0
-                    ? Math.round(((l.costPer1000 - prev.costPer1000) * 1000) / prev.costPer1000)
-                    : null;
-                return (
-                  <tr key={l.id}>
-                    <td>{day(l.receivedAt)}</td>
-                    <td>{money(fromCost1000(l.costPer1000, item.unit))}</td>
-                    <td>{ch === null ? '—' : `${ch > 0 ? '+' : ''}${formatPctX10(ch)}%`}</td>
-                    <td>{qtyText(t, l.qtyIn, item.unit)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-
-      <h3>{t.slYieldTitle}</h3>
-      <p className="muted">{t.slYieldHint}</p>
-      {canEdit ? (
+      {runs.data && runs.data.length > 0 ? (
         <>
-          <form
-            className="auth-form"
-            onSubmit={(e) => e.preventDefault()}
-            aria-label={t.slYieldTitle}
-          >
-            <div className="form-row">
-              <label className="label" htmlFor="yl-y">
-                {t.slYield}
-              </label>
-              <input
-                id="yl-y"
-                className="field tabular"
-                inputMode="decimal"
-                value={y}
-                onChange={(e) => setY(e.target.value)}
-              />
-            </div>
-            <div className="form-row">
-              <label className="label" htmlFor="yl-r">
-                {t.slReuse}
-              </label>
-              <input
-                id="yl-r"
-                className="field tabular"
-                inputMode="decimal"
-                value={r}
-                onChange={(e) => setR(e.target.value)}
-              />
-            </div>
-            <div className="form-row">
-              <label className="label" htmlFor="yl-a">
-                {t.slAlert}
-              </label>
-              <input
-                id="yl-a"
-                className="field tabular"
-                inputMode="decimal"
-                value={a}
-                onChange={(e) => setA(e.target.value)}
-              />
-              <span className="muted">{t.slAlertOff}</span>
-            </div>
-            {yBad ? <Notice kind="error">{t.slYieldBad}</Notice> : null}
-            <div className="actions">
-              <AsyncButton type="submit" variant="secondary" onClick={saveYield}>
-                {t.stockSaveMove}
-              </AsyncButton>
-            </div>
-          </form>
-          <form
-            className="auth-form"
-            onSubmit={(e) => e.preventDefault()}
-            aria-label={t.slTestTitle}
-          >
-            <h4>{t.slTestTitle}</h4>
-            {(
-              [
-                ['yt-b', t.slTestBefore, tb, setTb],
-                ['yt-u', t.slTestUsable, tu, setTu],
-                ['yt-r', t.slTestReuse, tr, setTr],
-              ] as const
-            ).map(([id, label, value, set]) => (
-              <div className="form-row" key={id}>
-                <label className="label" htmlFor={id}>
-                  {label}
-                </label>
-                <input
-                  id={id}
-                  className="field tabular"
-                  inputMode="decimal"
-                  value={value}
-                  onChange={(e) => set(e.target.value)}
-                />
-                <span className="muted">{tx(t, `stockU_${tUnit}`)}</span>
-              </div>
+          <h4>{t.ppRunsTitle}</h4>
+          <ul className="member-list">
+            {runs.data.map((r) => (
+              <li key={r.id} className="member-row tabular">
+                {fmt(t.ppRunRow, {
+                  date: new Intl.DateTimeFormat(locale, {
+                    timeZone: 'Asia/Bangkok',
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(r.created_at)),
+                  batches: String(r.batches),
+                  qty: qtyText(t, r.made_qty, item.unit),
+                  amount: money(r.cost_total),
+                })}
+              </li>
             ))}
-            {inputUnitsFor(item.unit).length > 1 ? (
-              <div className="form-row">
-                <label className="label" htmlFor="yt-unit">
-                  {t.stockUnit}
-                </label>
-                <select
-                  id="yt-unit"
-                  className="field"
-                  value={tUnit}
-                  onChange={(e) => setTUnit(e.target.value as InputUnit)}
-                >
-                  {inputUnitsFor(item.unit).map((u) => (
-                    <option key={u} value={u}>
-                      {tx(t, `stockU_${u}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-            {test ? (
-              <p className="tabular" role="status">
-                {fmt(t.slTestResult, { y: bpsToPct(test.yieldBps), r: bpsToPct(test.reuseBps) })}
-              </p>
-            ) : null}
-            <div className="actions">
-              <AsyncButton type="submit" variant="secondary" disabled={!test} onClick={saveTest}>
-                {t.slTestSave}
-              </AsyncButton>
-            </div>
-          </form>
+          </ul>
         </>
-      ) : (
-        <p className="tabular">
-          {fmt(t.slTestResult, { y: bpsToPct(item.yieldBps), r: bpsToPct(item.reuseBps) })}
-        </p>
-      )}
+      ) : null}
     </section>
   );
 }

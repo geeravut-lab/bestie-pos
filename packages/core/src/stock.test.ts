@@ -123,6 +123,10 @@ describe('reading rows', () => {
         yieldBps: 10000,
         reuseBps: 0,
         priceAlertBps: 1000,
+        kind: 'raw',
+        prepMode: null,
+        batchQty: null,
+        hidden: false,
       },
     ]);
     expect(

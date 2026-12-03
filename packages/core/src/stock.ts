@@ -28,7 +28,24 @@ export type StockItem = {
   reuseBps: number;
   /** Goods in this much above the latest price tells the managers (1000 = 10 %; 0 = off). */
   priceAlertBps: number;
+  /** `prep` = made in the shop from other items (nam pla prik, stock); `raw` = bought. */
+  kind?: 'raw' | 'prep';
+  /** `simple` = made to order, no stock of its own; `batch` = made in batches that become lots. */
+  prepMode?: 'simple' | 'batch' | null;
+  /** What ONE batch makes, in base units. */
+  batchQty?: number | null;
+  /** Seasoning not worth weighing: it feeds the hidden-cost suggestion instead of recipes. */
+  hidden?: boolean;
 };
+/** What one batch of a prep item uses (usable units). */
+export type PrepLine = {
+  prepItemId: string;
+  itemId: string;
+  quantity: number;
+  yieldBps?: number | null;
+};
+/** A set menu's fixed part: `quantity` portions of another dish. */
+export type SetPart = { setItemId: string; partItemId: string; quantity: number };
 /** One portion uses `quantity` USABLE base units; `yieldBps` overrides the item's yield for this dish. */
 export type RecipeLine = {
   menuItemId: string;
@@ -296,6 +313,10 @@ export function parseStockItems(raw: unknown): StockItem[] {
         r.price_alert_bps === undefined || r.price_alert_bps === null
           ? 1000
           : int(r.price_alert_bps),
+      kind: r.kind === 'prep' ? 'prep' : 'raw',
+      prepMode: r.prep_mode === 'simple' || r.prep_mode === 'batch' ? r.prep_mode : null,
+      batchQty: r.batch_qty === undefined || r.batch_qty === null ? null : int(r.batch_qty),
+      hidden: r.hidden === true,
     });
   }
   return out;
@@ -373,4 +394,145 @@ export function parseOptionUse(raw: unknown): OptionUse[] {
       insteadOf: typeof r.instead_of === 'string' ? r.instead_of : null,
     }))
     .filter((r) => r.quantity > 0);
+}
+
+export function parsePrepLines(raw: unknown): PrepLine[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRec(r) && typeof r.prep_item_id === 'string' && typeof r.item_id === 'string',
+    )
+    .map((r) => ({
+      prepItemId: String(r.prep_item_id),
+      itemId: String(r.item_id),
+      quantity: int(r.quantity),
+      yieldBps: r.yield_bps === undefined || r.yield_bps === null ? null : int(r.yield_bps),
+    }))
+    .filter((r) => r.quantity > 0);
+}
+export function parseSetParts(raw: unknown): SetPart[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRec(r) && typeof r.set_item_id === 'string' && typeof r.part_item_id === 'string',
+    )
+    .map((r) => ({
+      setItemId: String(r.set_item_id),
+      partItemId: String(r.part_item_id),
+      quantity: Math.max(1, int(r.quantity)),
+    }));
+}
+
+/** A prep item made to order (no stock of its own): sales and batches take its ingredients instead. */
+export const isSimplePrep = (
+  i: Pick<StockItem, 'kind' | 'prepMode' | 'batchQty'> | undefined,
+): boolean => !!i && i.kind === 'prep' && i.prepMode === 'simple' && (i.batchQty ?? 0) > 0;
+
+/**
+ * What `qty` shelf units of an item really take (the database's `stock_explode`): a prep item made to order becomes its
+ * ingredients (usable ÷ yield, scaled by the batch), up to 4 levels deep; anything else stays as it is. Unrounded.
+ */
+export function explode(
+  itemId: string,
+  qty: number,
+  items: readonly Pick<StockItem, 'id' | 'yieldBps' | 'kind' | 'prepMode' | 'batchQty'>[],
+  prepLines: readonly PrepLine[],
+): Map<string, number> {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const out = new Map<string, number>();
+  const walk = (id: string, q: number, depth: number) => {
+    const it = byId.get(id);
+    if (!it || !isSimplePrep(it)) {
+      out.set(id, (out.get(id) ?? 0) + q);
+      return;
+    }
+    if (depth >= 4) return;
+    for (const pl of prepLines)
+      if (pl.prepItemId === id) {
+        const child = byId.get(pl.itemId);
+        walk(
+          pl.itemId,
+          (((q * pl.quantity) / (it.batchQty ?? 1)) * 10_000) /
+            (pl.yieldBps ?? child?.yieldBps ?? 10_000),
+          depth + 1,
+        );
+      }
+  };
+  walk(itemId, qty, 0);
+  return out;
+}
+
+/**
+ * The items with the cost a plate uses: what the lots on hand cost (FIFO, weighted), the latest price when the shelf is empty,
+ * and for a prep item made to order what its ingredients cost per unit it makes (the database's `stock_unit_cost`).
+ */
+export function costedItems<T extends StockItem>(
+  items: readonly T[],
+  lots: readonly Pick<StockLot, 'itemId' | 'qtyLeft' | 'costPer1000'>[],
+  prepLines: readonly PrepLine[] = [],
+): T[] {
+  const base = new Map<string, number>();
+  for (const i of items) {
+    const c = lotsOnHand(lots.filter((l) => l.itemId === i.id)).costPer1000;
+    base.set(i.id, c ?? i.costPer1000);
+  }
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const unit = (id: string, depth: number): number => {
+    const it = byId.get(id);
+    if (!it) return 0;
+    if (!isSimplePrep(it)) return base.get(id) ?? 0;
+    if (depth >= 4) return 0;
+    let sum = 0;
+    for (const pl of prepLines)
+      if (pl.prepItemId === id) {
+        const c = byId.get(pl.itemId);
+        if (!c) continue;
+        sum +=
+          costedQty(pl.quantity, pl.yieldBps ?? c.yieldBps, c.reuseBps) *
+          unit(pl.itemId, depth + 1);
+      }
+    return sum / (it.batchQty ?? 1);
+  };
+  return items.map((i) => ({
+    ...i,
+    costPer1000: isSimplePrep(i) ? Math.round(unit(i.id, 0)) : (base.get(i.id) ?? i.costPer1000),
+  }));
+}
+
+/** A set menu's ingredient cost: its own recipe plus every fixed part × quantity. */
+export function setCost(
+  setItemId: string,
+  recipes: readonly RecipeLine[],
+  parts: readonly SetPart[],
+  items: Parameters<typeof dishCost>[1],
+): { cost: Satang; missing: string[] } {
+  const own = dishCost(
+    recipes.filter((r) => r.menuItemId === setItemId),
+    items,
+  );
+  let cost = own.cost;
+  const missing = [...own.missing];
+  for (const p of parts)
+    if (p.setItemId === setItemId) {
+      const c = dishCost(
+        recipes.filter((r) => r.menuItemId === p.partItemId),
+        items,
+      );
+      cost += c.cost * p.quantity;
+      missing.push(...c.missing);
+    }
+  return { cost, missing };
+}
+
+/** The plate cost with the hidden share (seasoning, frying oil) on top, half up. */
+export const withHidden = (cost: Satang, hiddenBps: number): Satang =>
+  Math.round((cost * (10_000 + Math.max(0, hiddenBps))) / 10_000);
+
+/** Frying oil per portion: what one change uses ÷ the portions fried before it is changed (whole base units, at least 1). */
+export function perPortion(perChange: number, portions: number): number | null {
+  if (!Number.isInteger(perChange) || !Number.isInteger(portions) || perChange < 1 || portions < 1)
+    return null;
+  return Math.max(1, Math.round(perChange / portions));
 }

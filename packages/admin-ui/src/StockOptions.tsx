@@ -10,13 +10,14 @@ import { useRemote } from './useRemote';
 
 type Name = { th: string; en?: string };
 type Group = { id: string; name: Name; options: { id: string; name: Name }[] };
-type Loaded = { groups: Group[]; uses: OptionUse[] };
+type Loaded = { groups: Group[]; uses: OptionUse[]; dishes: Record<string, string> };
 
 /** Link menu options (oat milk, extra shot) to the ingredients they use; "instead of" replaces a recipe ingredient. */
 export function OptionsTab({
   ctx,
   storeId,
   items,
+  menu = [],
   canEdit,
   fail,
   done,
@@ -24,6 +25,7 @@ export function OptionsTab({
   ctx: PageContext;
   storeId: string;
   items: StockItem[];
+  menu?: { id: string; name: Name }[];
   canEdit: boolean;
   fail: (code?: string) => void;
   done: () => void;
@@ -37,7 +39,7 @@ export function OptionsTab({
   } | null>(null);
   const [bad, setBad] = useState(false);
   const data = useRemote<Loaded>(async () => {
-    const [groups, options, uses] = await Promise.all([
+    const [groups, options, uses, dishes] = await Promise.all([
       ctx.client
         .from('modifier_groups')
         .select('id, name')
@@ -54,6 +56,10 @@ export function OptionsTab({
         .from('modifier_option_stock')
         .select('option_id, item_id, quantity, instead_of')
         .eq('store_id', storeId),
+      ctx.client
+        .from('modifier_option_dishes')
+        .select('option_id, menu_item_id')
+        .eq('store_id', storeId),
     ]);
     if (groups.error || options.error || uses.error) throw new Error('load');
     const opts = (options.data ?? []) as { id: string; group_id: string; name: Name }[];
@@ -66,6 +72,12 @@ export function OptionsTab({
         }))
         .filter((g) => g.options.length > 0),
       uses: parseOptionUse(uses.data),
+      // option → dish arrives with migration 99; without it the tab still works
+      dishes: Object.fromEntries(
+        (
+          (dishes.error ? [] : (dishes.data ?? [])) as { option_id: string; menu_item_id: string }[]
+        ).map((r) => [r.option_id, r.menu_item_id]),
+      ),
     };
   }, storeId);
   const itemOf = (id: string) => items.find((i) => i.id === id);
@@ -107,6 +119,7 @@ export function OptionsTab({
   return (
     <>
       <p className="muted">{t.stockOptIntro}</p>
+      {menu.length > 0 ? <p className="muted">{t.ppOptDishHint}</p> : null}
       {data.status === 'loading' ? (
         <p className="sso-working" role="status">
           <Spinner /> {t.loading}
@@ -150,6 +163,22 @@ export function OptionsTab({
                       );
                     })}
                   </ul>
+                  {menu.length > 0 ? (
+                    <OptionDish
+                      key={`${o.id}:${data.data?.dishes[o.id] ?? ''}`}
+                      ctx={ctx}
+                      storeId={storeId}
+                      optionId={o.id}
+                      current={data.data?.dishes[o.id] ?? ''}
+                      menu={menu}
+                      canEdit={canEdit}
+                      fail={fail}
+                      onDone={() => {
+                        data.reload();
+                        done();
+                      }}
+                    />
+                  ) : null}
                   {canEdit ? (
                     <div className="actions">
                       <button
@@ -243,5 +272,71 @@ export function OptionsTab({
         </form>
       ) : null}
     </>
+  );
+}
+
+/** "This option is the dish …": a choice in a set ("one curry of three") uses that dish's recipe (round 1b, item 17). */
+function OptionDish({
+  ctx,
+  storeId,
+  optionId,
+  current,
+  menu,
+  canEdit,
+  fail,
+  onDone,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  optionId: string;
+  current: string;
+  menu: { id: string; name: Name }[];
+  canEdit: boolean;
+  fail: (code?: string) => void;
+  onDone: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const [dish, setDish] = useState(current);
+  const save = async () => {
+    const del = await ctx.client.from('modifier_option_dishes').delete().eq('option_id', optionId);
+    if (del.error) return fail(del.error.code);
+    if (dish) {
+      const ins = await ctx.client
+        .from('modifier_option_dishes')
+        .insert({ option_id: optionId, org_id: ctx.orgId, store_id: storeId, menu_item_id: dish });
+      if (ins.error) return fail(ins.error.code);
+    }
+    onDone();
+  };
+  if (!canEdit) {
+    const m = menu.find((x) => x.id === current);
+    return m ? (
+      <p className="muted">{fmt(t.ppOptDishIs, { name: localizedName(m.name, lang) })}</p>
+    ) : null;
+  }
+  return (
+    <div className="form-row">
+      <label className="label" htmlFor={`od-${optionId}`}>
+        {t.ppOptDish}
+      </label>
+      <select
+        id={`od-${optionId}`}
+        className="field"
+        value={dish}
+        onChange={(e) => setDish(e.target.value)}
+      >
+        <option value="">{t.ppOptDishNone}</option>
+        {menu.map((m) => (
+          <option key={m.id} value={m.id}>
+            {localizedName(m.name, lang)}
+          </option>
+        ))}
+      </select>
+      {dish !== current ? (
+        <AsyncButton variant="secondary" onClick={save}>
+          {t.stockSaveMove}
+        </AsyncButton>
+      ) : null}
+    </div>
   );
 }

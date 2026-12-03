@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   consumption,
+  costedItems,
+  explode,
+  perPortion,
+  setCost,
+  withHidden,
   costedQty,
   dishCost,
   fifoTake,
@@ -139,5 +144,65 @@ describe('where used and parsing', () => {
         },
       ])[0],
     ).toMatchObject({ qtyLeft: 10 });
+  });
+});
+
+describe('prep items, sets and hidden cost (round 1b)', () => {
+  const items = [
+    { id: 'sauce', costPer1000: 4000, yieldBps: 10000, reuseBps: 0, kind: 'raw' as const },
+    { id: 'chili', costPer1000: 20000, yieldBps: 10000, reuseBps: 0, kind: 'raw' as const },
+    { id: 'lime', costPer1000: 300000, yieldBps: 10000, reuseBps: 0, kind: 'raw' as const },
+    {
+      id: 'npp',
+      costPer1000: 0,
+      yieldBps: 10000,
+      reuseBps: 0,
+      kind: 'prep' as const,
+      prepMode: 'simple' as const,
+      batchQty: 1000,
+    },
+    { id: 'tea', costPer1000: 50000, yieldBps: 10000, reuseBps: 0, kind: 'raw' as const },
+  ].map((i) => ({
+    name: { th: i.id },
+    barcode: null,
+    unit: 'g' as const,
+    quantity: 0,
+    lowAt: 0,
+    active: true,
+    priceAlertBps: 0,
+    ...i,
+  }));
+  const prep = [
+    { prepItemId: 'npp', itemId: 'sauce', quantity: 800 },
+    { prepItemId: 'npp', itemId: 'chili', quantity: 100 },
+    { prepItemId: 'npp', itemId: 'lime', quantity: 10 },
+  ];
+  it('a prep made to order costs what its ingredients cost per unit it makes (82.00 per litre, like the SQL test)', () => {
+    expect(costedItems(items, [], prep).find((i) => i.id === 'npp')?.costPer1000).toBe(8200);
+  });
+  it('300 ml of the prep become 240 ml sauce, 30 g chilli and 3 limes', () => {
+    const e = explode('npp', 300, items, prep);
+    expect([...e.entries()].map(([k, v]) => [k, Math.round(v)])).toEqual([
+      ['sauce', 240],
+      ['chili', 30],
+      ['lime', 3],
+    ]);
+  });
+  it('a set costs its own recipe plus its parts; 5 % hidden on top', () => {
+    const recipes = [
+      { menuItemId: 'rice', itemId: 'npp', quantity: 30 },
+      { menuItemId: 'teaDrink', itemId: 'tea', quantity: 10 },
+    ];
+    const parts = [
+      { setItemId: 'lunch', partItemId: 'rice', quantity: 1 },
+      { setItemId: 'lunch', partItemId: 'teaDrink', quantity: 1 },
+    ];
+    const c = setCost('lunch', recipes, parts, costedItems(items, [], prep));
+    expect(c.cost).toBe(746);
+    expect(withHidden(c.cost, 500)).toBe(783);
+  });
+  it('frying oil per portion: 5 l per change fries 200 portions → 25 ml', () => {
+    expect(perPortion(5000, 200)).toBe(25);
+    expect(perPortion(0, 10)).toBeNull();
   });
 });

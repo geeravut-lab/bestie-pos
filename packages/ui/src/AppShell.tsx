@@ -30,6 +30,8 @@ export type ShellProps = {
   pendingPath?: string | null;
   /** Shown at the top of the phone "More" sheet (the shop switcher of a member of several shops). */
   moreTop?: ReactNode;
+  /** More rows for the top of the "More" sheet that navigate: `go` closes the sheet and opens the path. */
+  moreExtra?: (go: (path: string) => void) => ReactNode;
   /** Right side of the top bar (language switch, bell, …). */
   headerRight?: ReactNode;
   children: ReactNode;
@@ -104,6 +106,7 @@ export function AppShell({
   pendingPath = null,
   headerRight,
   moreTop,
+  moreExtra,
   children,
 }: ShellProps) {
   const { t } = useI18n();
@@ -241,7 +244,16 @@ export function AppShell({
                 <Icon name="close" />
               </button>
             </div>
-            {moreTop ? <div className="more-top">{moreTop}</div> : null}
+            {moreTop || moreExtra ? (
+              <div className="more-top">
+                {moreTop}
+                {moreExtra?.((p) => {
+                  sheet.keepEntry();
+                  setMoreOpen(false);
+                  onNavigate(p, true);
+                })}
+              </div>
+            ) : null}
             <MoreList>
               {more.map((id) =>
                 link(id, 'sheet-item', (n) => (

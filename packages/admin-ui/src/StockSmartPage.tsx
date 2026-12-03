@@ -192,44 +192,46 @@ export function StockSmartPage({ ctx }: { ctx: PageContext }) {
             <p className="muted">{d.fc.some((r) => r.avgDaily > 0) ? t.siNothing : t.siNoSales}</p>
           ) : null}
           {need.length > 0 ? (
-            <table className="table">
-              <thead>
-                <tr>
-                  {[
-                    t.siItem,
-                    t.siOnHand,
-                    t.siPerDay,
-                    t.siDaysLeft,
-                    t.siOnOrder,
-                    t.siNeed,
-                    t.siSuggest,
-                    t.siSupplier,
-                  ].map((h) => (
-                    <th key={h} scope="col">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {need.map((r) => (
-                  <tr key={r.itemId}>
-                    <td>{guestName(r.name, lang)}</td>
-                    <td className="tabular">
-                      {r.quantity} {r.unit}
-                    </td>
-                    <td className="tabular">{r.avgDaily}</td>
-                    <td className="tabular">{r.daysLeft ?? '—'}</td>
-                    <td className="tabular">{r.onOrder}</td>
-                    <td className="tabular">{r.forecast}</td>
-                    <td className="tabular">
-                      <strong>{r.suggested}</strong>
-                    </td>
-                    <td>{r.supplierName ?? '—'}</td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    {[
+                      t.siItem,
+                      t.siOnHand,
+                      t.siPerDay,
+                      t.siDaysLeft,
+                      t.siOnOrder,
+                      t.siNeed,
+                      t.siSuggest,
+                      t.siSupplier,
+                    ].map((h) => (
+                      <th key={h} scope="col">
+                        {h}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {need.map((r) => (
+                    <tr key={r.itemId}>
+                      <td>{guestName(r.name, lang)}</td>
+                      <td className="tabular">
+                        {r.quantity} {r.unit}
+                      </td>
+                      <td className="tabular">{r.avgDaily}</td>
+                      <td className="tabular">{r.daysLeft ?? '—'}</td>
+                      <td className="tabular">{r.onOrder}</td>
+                      <td className="tabular">{r.forecast}</td>
+                      <td className="tabular">
+                        <strong>{r.suggested}</strong>
+                      </td>
+                      <td>{r.supplierName ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
           {canManage && need.length > 0 ? (
             <div className="actions">

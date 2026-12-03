@@ -3,11 +3,40 @@ import { AuthApp, useAuth } from '@bestie/auth';
 import type { ActingIdentity, DeviceMode } from '@bestie/auth';
 import { guestHubPages } from '@bestie/guest-ui';
 import { useI18n } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, Icon } from '@bestie/ui';
 import { SyncIndicator, useDeviceBinding, useOutboxSync } from '@bestie/offline';
 import { loadActing, saveActing, useIdleLock } from './acting';
 import { LockScreen } from './LockScreen';
 import { posPages } from './posPages';
+
+/**
+ * Phones: the same control at the top of the "More" sheet, where it has room for words. A device that is set up locks at
+ * once (the lock screen then asks who is working); one that is not is sent to Shop devices to be set up first.
+ */
+export function MoreLock({
+  tillMode,
+  onLock,
+  go,
+}: {
+  tillMode: boolean;
+  onLock: () => void;
+  go: (path: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="more-lock"
+      onClick={() => (tillMode ? onLock() : go('/devices'))}
+    >
+      <Icon name="lock" size={20} />
+      <span>
+        {tillMode ? t.lockSwitchPerson : t.lockSetUpFirst}
+        <small>{tillMode ? t.lockSwitchPersonHint : t.lockSetUpFirstHint}</small>
+      </span>
+    </button>
+  );
+}
 
 /** Sync status + lock button in the top bar (needs the signed-in client, so it lives inside the auth provider). */
 function DeviceBar({ tillMode, onLock }: { tillMode: boolean; onLock: () => void }) {
@@ -23,8 +52,11 @@ function DeviceBar({ tillMode, onLock }: { tillMode: boolean; onLock: () => void
         onSyncNow={sync.syncNow}
       />
       {tillMode ? (
-        <AsyncButton variant="secondary" onClick={onLock}>
-          {t.lockButton}
+        <AsyncButton variant="secondary" className="lock-btn" onClick={onLock}>
+          <span className="lock-btn-icon" aria-hidden="true">
+            <Icon name="lock" size={20} />
+          </span>
+          <span className="lock-btn-text">{t.lockButton}</span>
         </AsyncButton>
       ) : null}
     </>
@@ -50,6 +82,7 @@ export function App() {
       acting,
       headerExtra: <DeviceBar tillMode={binding !== null} onLock={lock} />,
       boundStoreId: binding?.storeId ?? null,
+      moreExtra: (go) => <MoreLock tillMode={binding !== null} onLock={lock} go={go} />,
       gate: (ctx, effective) => {
         if (!binding) return null; // not a till (an owner at a desk): normal back-office behaviour
         if (effective || setupMode) return null;

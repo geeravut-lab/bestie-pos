@@ -167,6 +167,14 @@ describe('<LockScreen>', () => {
     );
   });
 
+  it('Start and Choose someone else sit together in the centred action row', async () => {
+    mount(client());
+    await userEvent.click(await screen.findByText('Nok'));
+    const row = screen.getByRole('button', { name: 'Start' }).closest('.lock-actions');
+    expect(row).toBeTruthy();
+    expect(row!.querySelectorAll('button').length).toBe(2);
+  });
+
   it('shows the lockout message', async () => {
     mount(client({ verify: 'locked' }));
     await userEvent.click(await screen.findByText('Nok'));

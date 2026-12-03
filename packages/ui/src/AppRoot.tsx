@@ -37,6 +37,8 @@ export type AppRootProps = {
   headerExtra?: ReactNode;
   /** Phones: under the home greeting and at the top of the "More" sheet (the shop switcher). */
   shopRow?: ReactNode;
+  /** Phones: more rows for the top of the "More" sheet (lock / switch person). `go` closes the sheet and opens a path. */
+  moreExtra?: (go: (path: string) => void) => ReactNode;
   /** Admin-chosen product name / logo / tab icon (BRANDING-KNOWLEDGE). Absent = Bestie defaults. */
   brand?: Brand;
   /** Admin-uploaded home-card pictures by card id (docs/UX-DESIGN.md §7). Missing = built-in illustration. */
@@ -88,6 +90,7 @@ function Frame({
   renderPage,
   headerExtra,
   shopRow,
+  moreExtra,
   cardImages,
   onPathChange,
 }: AppRootProps) {
@@ -134,6 +137,7 @@ function Frame({
       onNavigate={go}
       pendingPath={pendingPath}
       moreTop={shopRow}
+      moreExtra={moreExtra}
       headerRight={
         <>
           {headerExtra}

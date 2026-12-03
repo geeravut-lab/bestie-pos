@@ -934,9 +934,40 @@ a.nav-card[aria-busy='true'] {
   gap: 0.75rem;
 }
 .table-wrap {
+  max-width: 100%;
   overflow-x: auto; /* wide tables scroll inside their own box, never the page */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--bp-line);
   border-radius: var(--bp-radius-control);
+  /* a soft shadow on the side where more columns are hidden (it scrolls away at each end) */
+  background:
+    linear-gradient(to right, var(--bp-surface) 30%, transparent) left center / 2rem 100% no-repeat
+      local,
+    linear-gradient(to left, var(--bp-surface) 30%, transparent) right center / 2rem 100% no-repeat
+      local,
+    linear-gradient(to right, color-mix(in srgb, var(--bp-ink) 16%, transparent), transparent) left
+      center / 0.75rem 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--bp-ink) 16%, transparent), transparent) right
+      center / 0.75rem 100% no-repeat scroll;
+}
+.table-wrap > table {
+  width: 100%;
+  border-collapse: collapse;
+}
+/* phones and small tablets: never squeeze a column into a few letters per line — every cell keeps its text on one
+   line and the table scrolls sideways inside its card (long free text keeps a readable width and may wrap) */
+@media (max-width: 767px) {
+  .table-wrap th,
+  .table-wrap td {
+    white-space: nowrap;
+    padding-inline: 0.75rem;
+  }
+  .table-wrap td.detail,
+  .table-wrap td.cell-wrap {
+    min-width: 14rem;
+    white-space: normal;
+  }
 }
 .table {
   width: 100%;
@@ -2836,4 +2867,55 @@ a.nav-card[aria-busy='true'] {
   justify-items: start;
   gap: 0.5rem;
   margin: 0.5rem 0;
+}
+
+/* the lock screen's buttons sit under the centred PIN pad */
+.lock-actions {
+  justify-content: center;
+}
+/* phones: the lock button is its padlock only (the top bar has no room for the word) */
+.lock-btn-icon {
+  display: none;
+}
+@media (max-width: 30rem) {
+  .topbar .lock-btn {
+    min-width: var(--bp-touch);
+    padding-inline: 0;
+  }
+  .topbar .lock-btn .lock-btn-icon {
+    display: inline-grid;
+  }
+  .topbar .lock-btn .lock-btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* "More" sheet (phones): switch person / lock, under the shop row */
+.more-lock {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: var(--bp-touch);
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--bp-field-border);
+  border-radius: var(--bp-radius-card);
+  background: var(--bp-surface);
+  color: var(--bp-ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.more-lock small {
+  display: block;
+  color: var(--bp-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
 }

@@ -86,7 +86,7 @@ export function CreditLiabilityPanel({ ctx }: { ctx: PageContext }) {
         </div>
       </form>
       {rows ? (
-        <div className="table-scroll">
+        <div className="table-wrap">
           <table className="clearing-table">
             <thead>
               <tr>

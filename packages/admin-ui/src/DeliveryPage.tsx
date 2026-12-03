@@ -295,43 +295,45 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
               onChange={(e) => e.target.value && setTo(e.target.value)}
             />
           </div>
-          <table className="folio-lines">
-            <thead>
-              <tr>
-                <th>{t.dlvPlatform}</th>
-                <th>{t.dlBills}</th>
-                <th>{t.dlGross}</th>
-                <th>{t.dlCommissionCol}</th>
-                <th>{t.dlNet}</th>
-                <th>{t.dlPaidOut}</th>
-                <th>{t.dlOwed}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(d?.report ?? []).map((r) => (
-                <tr key={r.platformId}>
-                  <td>{r.name}</td>
-                  <td className="tabular">{r.bills}</td>
-                  <td className="tabular">{money(r.gross)}</td>
-                  <td className="tabular">{money(r.commission)}</td>
-                  <td className="tabular">{money(r.net)}</td>
-                  <td className="tabular">{money(r.paidOut)}</td>
-                  <td className="tabular">{money(r.owed)}</td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t.dlvPlatform}</th>
+                  <th>{t.dlBills}</th>
+                  <th>{t.dlGross}</th>
+                  <th>{t.dlCommissionCol}</th>
+                  <th>{t.dlNet}</th>
+                  <th>{t.dlPaidOut}</th>
+                  <th>{t.dlOwed}</th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th />
-                <th className="tabular">{totals.bills}</th>
-                <th className="tabular">{money(totals.gross)}</th>
-                <th className="tabular">{money(totals.commission)}</th>
-                <th className="tabular">{money(totals.net)}</th>
-                <th className="tabular">{money(totals.paidOut)}</th>
-                <th className="tabular">{money(totals.owed)}</th>
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {(d?.report ?? []).map((r) => (
+                  <tr key={r.platformId}>
+                    <td>{r.name}</td>
+                    <td className="tabular">{r.bills}</td>
+                    <td className="tabular">{money(r.gross)}</td>
+                    <td className="tabular">{money(r.commission)}</td>
+                    <td className="tabular">{money(r.net)}</td>
+                    <td className="tabular">{money(r.paidOut)}</td>
+                    <td className="tabular">{money(r.owed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th />
+                  <th className="tabular">{totals.bills}</th>
+                  <th className="tabular">{money(totals.gross)}</th>
+                  <th className="tabular">{money(totals.commission)}</th>
+                  <th className="tabular">{money(totals.net)}</th>
+                  <th className="tabular">{money(totals.paidOut)}</th>
+                  <th className="tabular">{money(totals.owed)}</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
           {canPay ? (
             payout ? (
               <form

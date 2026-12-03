@@ -91,36 +91,46 @@ export function MenuProfitPage({ ctx }: { ctx: PageContext }) {
             ))}
           </ul>
           <section className="card admin-card" aria-label={t.mpTitle}>
-            <table className="table">
-              <thead>
-                <tr>
-                  {[t.mpItem, t.mpQty, t.mpPrice, t.mpCost, t.mpMargin, t.mpProfit, t.mpGroup].map(
-                    (h) => (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    {[
+                      t.mpItem,
+                      t.mpQty,
+                      t.mpPrice,
+                      t.mpCost,
+                      t.mpMargin,
+                      t.mpProfit,
+                      t.mpGroup,
+                    ].map((h) => (
                       <th key={h} scope="col">
                         {h}
                       </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {e.rows.map((r) => (
-                  <tr key={r.itemId}>
-                    <td>{guestName(r.name, lang)}</td>
-                    <td className="tabular">{r.qty}</td>
-                    <td className="tabular">{money(r.unitPrice)}</td>
-                    <td className="tabular">
-                      {r.costUnit === null ? t.mpNoCost : money(Math.round(r.costUnit))}
-                    </td>
-                    <td className="tabular">{r.unitMargin === null ? '—' : money(r.unitMargin)}</td>
-                    <td className="tabular">{r.profit === null ? '—' : money(r.profit)}</td>
-                    <td>
-                      <span className={`badge quad-${r.quadrant}`}>{names[r.quadrant]}</span>
-                    </td>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {e.rows.map((r) => (
+                    <tr key={r.itemId}>
+                      <td>{guestName(r.name, lang)}</td>
+                      <td className="tabular">{r.qty}</td>
+                      <td className="tabular">{money(r.unitPrice)}</td>
+                      <td className="tabular">
+                        {r.costUnit === null ? t.mpNoCost : money(Math.round(r.costUnit))}
+                      </td>
+                      <td className="tabular">
+                        {r.unitMargin === null ? '—' : money(r.unitMargin)}
+                      </td>
+                      <td className="tabular">{r.profit === null ? '—' : money(r.profit)}</td>
+                      <td>
+                        <span className={`badge quad-${r.quadrant}`}>{names[r.quadrant]}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </>
       ) : null}

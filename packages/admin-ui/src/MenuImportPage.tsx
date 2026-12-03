@@ -102,28 +102,30 @@ export function MenuImportPage({ ctx }: { ctx: PageContext }) {
             <p className="muted">{fmt(t.miIssues, { n: parsed.issues.length })}</p>
           ) : null}
           {parsed.truncated ? <Notice kind="info">{t.miTrunc}</Notice> : null}
-          <table className="table">
-            <thead>
-              <tr>
-                {[t.miCategory, t.miName, t.miPrice].map((h) => (
-                  <th key={h} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {parsed.rows.slice(0, 20).map((r, i) => (
-                <tr key={i}>
-                  <td>{r.category}</td>
-                  <td>{r.name_th}</td>
-                  <td className="tabular">
-                    {formatTHB(r.price, lang === 'th' ? 'th-TH' : 'en-GB')}
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  {[t.miCategory, t.miName, t.miPrice].map((h) => (
+                    <th key={h} scope="col">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {parsed.rows.slice(0, 20).map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.category}</td>
+                    <td>{r.name_th}</td>
+                    <td className="tabular">
+                      {formatTHB(r.price, lang === 'th' ? 'th-TH' : 'en-GB')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div className="actions">
             <AsyncButton onClick={run}>{fmt(t.miImport, { n: parsed.rows.length })}</AsyncButton>
           </div>

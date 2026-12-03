@@ -248,43 +248,45 @@ export function CommissionPage({ ctx }: { ctx: PageContext }) {
           <h2 id="com-table">{t.commCommission}</h2>
           {d.rows.length === 0 ? <p className="muted">{t.commEmpty}</p> : null}
           {d.rows.length > 0 ? (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t.commStaff}</th>
-                  <th>{t.commServices}</th>
-                  <th>{t.commProducts}</th>
-                  <th>{t.commRate}</th>
-                  <th>{t.commCommission}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.rows.map((r) => (
-                  <tr key={`${r.storeId}-${r.staffId}`}>
-                    <td>{r.name}</td>
-                    <td className="tabular">{money(r.serviceSales)}</td>
-                    <td className="tabular">{money(r.productSales)}</td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t.commStaff}</th>
+                    <th>{t.commServices}</th>
+                    <th>{t.commProducts}</th>
+                    <th>{t.commRate}</th>
+                    <th>{t.commCommission}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.rows.map((r) => (
+                    <tr key={`${r.storeId}-${r.staffId}`}>
+                      <td>{r.name}</td>
+                      <td className="tabular">{money(r.serviceSales)}</td>
+                      <td className="tabular">{money(r.productSales)}</td>
+                      <td className="tabular">
+                        {bpsToPct(r.serviceBps)}% / {bpsToPct(r.productBps)}%
+                      </td>
+                      <td className="tabular">
+                        <strong>{money(r.commission)}</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th>{t.commTotal}</th>
+                    <td className="tabular">{money(totals.serviceSales)}</td>
+                    <td className="tabular">{money(totals.productSales)}</td>
+                    <td />
                     <td className="tabular">
-                      {bpsToPct(r.serviceBps)}% / {bpsToPct(r.productBps)}%
-                    </td>
-                    <td className="tabular">
-                      <strong>{money(r.commission)}</strong>
+                      <strong>{money(totals.commission)}</strong>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th>{t.commTotal}</th>
-                  <td className="tabular">{money(totals.serviceSales)}</td>
-                  <td className="tabular">{money(totals.productSales)}</td>
-                  <td />
-                  <td className="tabular">
-                    <strong>{money(totals.commission)}</strong>
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                </tfoot>
+              </table>
+            </div>
           ) : null}
           <div className="actions">
             <AsyncButton variant="secondary" onClick={exportCsv} disabled={d.rows.length === 0}>

@@ -158,3 +158,15 @@ Island Breeze look (no copy of their brand, colours or icons):
 - **A bill line is one row** — quantity, name, status, price and a ▾ button; seat, quantity, note and cancel open under it.
 - **Plans fit the screen height** (tables and rooms): a laptop shows the whole zone without scrolling.
 - Seated time reads "25 นาที", "2 ชม. 5 นาที", "9 วัน 20 ชม." (a bill left open for days stays readable).
+
+## 11. Phones: wide tables, the lock control (owner report 3 Dec 2026)
+
+- **A table is never squeezed.** Every on-screen `<table>` sits in a `.table-wrap`: below 768 px its cells do not wrap
+  (`white-space: nowrap`; a long text cell opts out with `.detail` / `.cell-wrap` and keeps a readable width), the wrap scrolls
+  sideways inside its card and a soft edge shadow shows that more columns are there. The page itself never scrolls sideways.
+  `scripts/check-conventions.mjs` (rule 4) fails the build for a table without the wrap; printed documents are exempt.
+- **Lock / switch person on a phone.** A phone set up as a shop device shows the lock button as an icon in the top bar (the
+  word needs room the bar does not have, it stays for screen readers) and a *Lock / switch person* row at the top of the *More*
+  sheet. A phone that is not set up shows *Switch person with a PIN* there instead, which opens *Shop devices*.
+- **Lock screen actions** (*Start*, *Someone else*) are centred under the keypad.
+

@@ -2,7 +2,7 @@ import type { ArtId } from './nav';
 
 /** 24×24 stroke icons for nav items. `currentColor` only — colour comes from the surrounding token. */
 const PATHS: Record<
-  ArtId | 'more' | 'close' | 'back' | 'bell' | 'shop' | 'check' | 'chevron',
+  ArtId | 'more' | 'close' | 'back' | 'bell' | 'shop' | 'check' | 'chevron' | 'lock',
   string[]
 > = {
   billing: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 9l6 6M9.5 9.5h.01M14.5 14.5h.01'],
@@ -109,6 +109,7 @@ const PATHS: Record<
     'M10 20v-5h4v5',
   ],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
+  lock: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 8 0v3', 'M12 15v2'],
   chevron: ['M6 9l6 6 6-6'],
 };
 
@@ -116,7 +117,7 @@ export function Icon({
   name,
   size = 24,
 }: {
-  name: ArtId | 'more' | 'close' | 'back' | 'bell' | 'shop' | 'check' | 'chevron';
+  name: ArtId | 'more' | 'close' | 'back' | 'bell' | 'shop' | 'check' | 'chevron' | 'lock';
   size?: number;
 }) {
   return (

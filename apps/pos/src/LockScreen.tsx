@@ -206,7 +206,7 @@ export function LockScreen({
               </button>
             </div>
             {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
-            <div className="actions">
+            <div className="actions lock-actions">
               <AsyncButton type="submit" disabled={pin.length < 4} onClick={submit}>
                 {t.lockUnlock}
               </AsyncButton>

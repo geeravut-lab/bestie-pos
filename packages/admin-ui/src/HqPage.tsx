@@ -112,37 +112,39 @@ export function HqPage({ ctx }: { ctx: PageContext }) {
           </section>
           <section className="card admin-card" aria-label={t.hqShops}>
             <h2>{t.hqShops}</h2>
-            <table className="folio-lines">
-              <thead>
-                <tr>
-                  <th>{t.hqShop}</th>
-                  <th>{t.hqSales}</th>
-                  <th>{t.hqBills}</th>
-                  <th>{t.hqAverage}</th>
-                  <th>{t.hqVsBefore}</th>
-                  <th>{t.hqShare}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.summary.rows.map((r) => (
-                  <tr key={r.storeId}>
-                    <td>{r.name}</td>
-                    <td className="tabular">{money(r.payable)}</td>
-                    <td className="tabular">{r.bills}</td>
-                    <td className="tabular">{money(r.average)}</td>
-                    <td className="tabular">{change(r.changePct)}</td>
-                    <td>
-                      <span
-                        className="hq-bar"
-                        style={{ width: `${Math.max(2, r.sharePct)}%` }}
-                        aria-hidden="true"
-                      />{' '}
-                      <span className="tabular">{r.sharePct}%</span>
-                    </td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t.hqShop}</th>
+                    <th>{t.hqSales}</th>
+                    <th>{t.hqBills}</th>
+                    <th>{t.hqAverage}</th>
+                    <th>{t.hqVsBefore}</th>
+                    <th>{t.hqShare}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.summary.rows.map((r) => (
+                    <tr key={r.storeId}>
+                      <td>{r.name}</td>
+                      <td className="tabular">{money(r.payable)}</td>
+                      <td className="tabular">{r.bills}</td>
+                      <td className="tabular">{money(r.average)}</td>
+                      <td className="tabular">{change(r.changePct)}</td>
+                      <td>
+                        <span
+                          className="hq-bar"
+                          style={{ width: `${Math.max(2, r.sharePct)}%` }}
+                          aria-hidden="true"
+                        />{' '}
+                        <span className="tabular">{r.sharePct}%</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
           <section className="card admin-card" aria-label={t.hqPayments}>
             <h2>{t.hqPayments}</h2>

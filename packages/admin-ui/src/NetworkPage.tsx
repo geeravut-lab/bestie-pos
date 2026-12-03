@@ -421,26 +421,28 @@ export function NetworkPage({ ctx }: { ctx: PageContext }) {
               {rows && rows.length === 0 ? <p className="muted">{t.nwClearingNone}</p> : null}
               {rows && rows.length > 0 && totals ? (
                 <>
-                  <table className="clearing-table">
-                    <thead>
-                      <tr>
-                        <th>{t.nwColIssuer}</th>
-                        <th>{t.nwColRedeemer}</th>
-                        <th>{t.nwColPoints}</th>
-                        <th>{t.nwColAmount}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <tr key={`${r.issuerOrg}-${r.redeemerOrg}`}>
-                          <td>{r.issuer}</td>
-                          <td>{r.redeemer}</td>
-                          <td>{r.points}</td>
-                          <td>{formatTHB(r.amount)}</td>
+                  <div className="table-wrap">
+                    <table className="clearing-table">
+                      <thead>
+                        <tr>
+                          <th>{t.nwColIssuer}</th>
+                          <th>{t.nwColRedeemer}</th>
+                          <th>{t.nwColPoints}</th>
+                          <th>{t.nwColAmount}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={`${r.issuerOrg}-${r.redeemerOrg}`}>
+                            <td>{r.issuer}</td>
+                            <td>{r.redeemer}</td>
+                            <td>{r.points}</td>
+                            <td>{formatTHB(r.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <p>
                     {t.nwOwedToMe}: <strong>{formatTHB(totals.owedToMe)}</strong>
                   </p>

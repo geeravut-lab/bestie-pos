@@ -126,6 +126,30 @@ describe('<AppShell>', () => {
     expect(onNavigate).toHaveBeenCalledWith('/shift', true); // replaces the entry the sheet reserved
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('More sheet shows an extra control from the app (the phone lock row) that can close the sheet and navigate', async () => {
+    const onNavigate = vi.fn();
+    wrap(
+      <AppShell
+        {...props}
+        onNavigate={onNavigate}
+        moreExtra={(go) => (
+          <button type="button" onClick={() => go('/devices')}>
+            Lock this device
+          </button>
+        )}
+      >
+        <p>content</p>
+      </AppShell>,
+    );
+    expect(screen.queryByRole('button', { name: 'Lock this device' })).toBeNull(); // only inside the sheet
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Lock this device' }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith('/devices', true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('More sheet opens on the current page and shows ↑ / ↓ hints while items are hidden above or below', async () => {
     // jsdom has no layout: give the list a fixed size (100 px window over 400 px of items)
     const proto = HTMLElement.prototype;

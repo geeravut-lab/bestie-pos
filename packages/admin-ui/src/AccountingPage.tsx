@@ -237,33 +237,35 @@ export function AccountingPage({ ctx }: { ctx: PageContext }) {
               </dl>
               {report.rows.length === 0 ? <p className="muted">{t.accNoPackages}</p> : null}
               {report.rows.length > 0 ? (
-                <table className="clearing-table">
-                  <thead>
-                    <tr>
-                      <th>{t.accColMember}</th>
-                      <th>{t.accColPackage}</th>
-                      <th>{t.accColPrice}</th>
-                      <th>{t.accColUsed}</th>
-                      <th>{t.accColUntil}</th>
-                      <th>{t.accColDeferred}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.rows.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.member}</td>
-                        <td>{guestLabel(r.name, lang)}</td>
-                        <td>{formatTHB(r.price)}</td>
-                        <td>{formatTHB(r.used)}</td>
-                        <td>
-                          {r.validUntil ?? '—'}
-                          {r.expired ? ` · ${t.accExpired}` : ''}
-                        </td>
-                        <td>{formatTHB(r.deferred)}</td>
+                <div className="table-wrap">
+                  <table className="clearing-table">
+                    <thead>
+                      <tr>
+                        <th>{t.accColMember}</th>
+                        <th>{t.accColPackage}</th>
+                        <th>{t.accColPrice}</th>
+                        <th>{t.accColUsed}</th>
+                        <th>{t.accColUntil}</th>
+                        <th>{t.accColDeferred}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {report.rows.map((r) => (
+                        <tr key={r.id}>
+                          <td>{r.member}</td>
+                          <td>{guestLabel(r.name, lang)}</td>
+                          <td>{formatTHB(r.price)}</td>
+                          <td>{formatTHB(r.used)}</td>
+                          <td>
+                            {r.validUntil ?? '—'}
+                            {r.expired ? ` · ${t.accExpired}` : ''}
+                          </td>
+                          <td>{formatTHB(r.deferred)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : null}
             </>
           ) : null}
@@ -278,28 +280,30 @@ export function AccountingPage({ ctx }: { ctx: PageContext }) {
             <p className="muted">{t.accNoTips}</p>
           ) : null}
           {tips.status === 'ready' && (tips.data ?? []).length > 0 ? (
-            <table className="clearing-table">
-              <thead>
-                <tr>
-                  <th>{t.accColMonth}</th>
-                  <th>{t.accColPerson}</th>
-                  <th>{t.accColTaken}</th>
-                  <th>{t.accColPaid}</th>
-                  <th>{t.accColOwed}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(tips.data ?? []).map((r) => (
-                  <tr key={`${r.month}-${r.staffId}`}>
-                    <td>{r.month}</td>
-                    <td>{r.name}</td>
-                    <td>{formatTHB(r.taken)}</td>
-                    <td>{formatTHB(r.paidOut)}</td>
-                    <td>{formatTHB(r.owed)}</td>
+            <div className="table-wrap">
+              <table className="clearing-table">
+                <thead>
+                  <tr>
+                    <th>{t.accColMonth}</th>
+                    <th>{t.accColPerson}</th>
+                    <th>{t.accColTaken}</th>
+                    <th>{t.accColPaid}</th>
+                    <th>{t.accColOwed}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(tips.data ?? []).map((r) => (
+                    <tr key={`${r.month}-${r.staffId}`}>
+                      <td>{r.month}</td>
+                      <td>{r.name}</td>
+                      <td>{formatTHB(r.taken)}</td>
+                      <td>{formatTHB(r.paidOut)}</td>
+                      <td>{formatTHB(r.owed)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
         </section>
       ) : null}

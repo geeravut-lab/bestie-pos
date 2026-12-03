@@ -70,6 +70,8 @@ export type DeviceMode = {
   headerExtra?: ReactNode;
   /** The shop this device is set up as: its sales screens stay with that shop whatever the shop switcher shows. */
   boundStoreId?: string | null;
+  /** Phones: rows for the top of the "More" sheet (lock this device / set it up to switch person with a PIN). */
+  moreExtra?: (go: (path: string) => void) => ReactNode;
 };
 
 /**
@@ -263,6 +265,7 @@ function Inner({
         // a page is mounted afresh for each shop, so it never shows one shop's data under another's name
         return keyedPage(ctx ? pages?.(ctx) : null, store?.id ?? 'none');
       }}
+      moreExtra={live ? deviceMode?.moreExtra : undefined}
       shopRow={
         live && switchable.length > 1 ? (
           <ShopSwitcher

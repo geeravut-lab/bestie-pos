@@ -6,6 +6,7 @@
 //  2. No Thai literals in .ts/.tsx — every user-facing string lives in packages/i18n
 //     (I18N-KNOWLEDGE.md §4.1; CLAUDE.md rule 8).
 //  3. Server-only secrets never get a client-exposed prefix (SSO-Aivora-Supabase.md).
+//  4. Every on-screen <table> sits in a `.table-wrap` (phones scroll it sideways; docs/UX-DESIGN.md §11).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -31,6 +32,13 @@ const COLOR_FN = /\b(?:rgb|rgba|hsl|hsla)\(\s*\d/;
 const THAI = /[฀-๿]/;
 const SECRET_PREFIX =
   /\b(?:VITE|NEXT_PUBLIC|PUBLIC)_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET|PRIVATE)[A-Z0-9_]*/;
+
+/** Documents laid out for paper: their tables are never shown on a phone screen. */
+const PRINT_ONLY = new Set([
+  'apps/pos/src/ReturnSlip.tsx',
+  'packages/admin-ui/src/CountSheet.tsx',
+  'packages/admin-ui/src/DepositSlip.tsx',
+]);
 
 const problems = [];
 const add = (file, line, msg) => problems.push(`${file}:${line}  ${msg}`);
@@ -78,6 +86,17 @@ for (const file of walk(ROOT)) {
   ) {
     lines.forEach((l, i) => {
       if (THAI.test(l)) add(r, i + 1, 'Thai text in code — put it in packages/i18n/src/dict.ts');
+    });
+  }
+
+  // 4. tables on screen: a table sits in a `.table-wrap` so a phone can scroll it sideways instead of squeezing
+  // its columns. Printed documents (slips, the folio statement, the tax invoice) are laid out for paper.
+  if (r.endsWith('.tsx') && !isTest(r) && !PRINT_ONLY.has(r)) {
+    lines.forEach((l, i) => {
+      if (!/<table\b/.test(l) || /folio-lines/.test(l)) return;
+      const before = lines.slice(Math.max(0, i - 2), i).join('\n');
+      if (!/table-wrap/.test(before))
+        add(r, i + 1, 'table without a .table-wrap parent — phones cannot scroll it sideways');
     });
   }
 }

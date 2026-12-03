@@ -112,31 +112,33 @@ export function SpaAdvisorPage({ ctx }: { ctx: PageContext }) {
   };
   const current = signoff && signoff.version === SPA_RULES_VERSION;
   const rulesTable = (
-    <table className="clearing-table">
-      <thead>
-        <tr>
-          <th />
-          <th>{t.saAvoid}</th>
-          <th>{t.saAsk}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {SPA_FLAGS.map((f) => {
-          const r = SPA_RULES[f];
-          const list = (v: 'avoid' | 'ask') =>
-            SPA_TAGS.filter((x) => r[x] === v)
-              .map((x) => tx(t, `saTag_${x}`))
-              .join('; ');
-          return (
-            <tr key={f}>
-              <td>{tx(t, `spaFlag_${f}`)}</td>
-              <td>{f === 'fever_infection' ? '—' : list('avoid')}</td>
-              <td>{list('ask')}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="table-wrap">
+      <table className="clearing-table">
+        <thead>
+          <tr>
+            <th />
+            <th>{t.saAvoid}</th>
+            <th>{t.saAsk}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SPA_FLAGS.map((f) => {
+            const r = SPA_RULES[f];
+            const list = (v: 'avoid' | 'ask') =>
+              SPA_TAGS.filter((x) => r[x] === v)
+                .map((x) => tx(t, `saTag_${x}`))
+                .join('; ');
+            return (
+              <tr key={f}>
+                <td>{tx(t, `spaFlag_${f}`)}</td>
+                <td>{f === 'fever_infection' ? '—' : list('avoid')}</td>
+                <td>{list('ask')}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 
   return (

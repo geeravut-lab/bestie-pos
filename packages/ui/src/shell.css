@@ -1896,6 +1896,51 @@ a.nav-card[aria-busy='true'] {
   overflow-wrap: anywhere;
   text-align: center;
 }
+/* the QR in its own sheet (owner report 3 Dec 2026): one column, the code big in the middle, actions below */
+.qr-sheet {
+  display: grid;
+  gap: 0.75rem;
+}
+.qr-sheet .sheet-head {
+  padding: 0;
+}
+.qr-sheet .sheet-head h2 {
+  margin: 0;
+}
+.qr-sheet .qr-print {
+  border: 0;
+  padding: 0.5rem 0 0;
+}
+@media screen {
+  .qr-sheet .qr-print h3 {
+    display: none; /* the sheet's own heading names the table; the printed copy keeps this one */
+  }
+}
+.qr-sheet .qr-svg {
+  width: min(15rem, 64vw);
+}
+.qr-sheet .qr-link {
+  margin: 0;
+  max-width: 22rem;
+  font-size: 0.8rem;
+}
+.qr-copy {
+  display: flex;
+  justify-content: center;
+}
+.qr-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+.qr-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.qr-close {
+  width: 100%;
+}
 @media print {
   body * {
     visibility: hidden;

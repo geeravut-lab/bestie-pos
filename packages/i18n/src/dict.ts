@@ -1069,6 +1069,8 @@ const th = {
   tableQrPrint: 'พิมพ์',
   tableQrRotate: 'สร้างรหัสใหม่',
   tableQrRotated: 'สร้างรหัสใหม่แล้ว รหัสเก่าใช้ไม่ได้อีก',
+  tableQrRotateConfirm: 'ยืนยัน สร้างรหัสใหม่',
+  tableQrRotateWarn: 'QR ที่พิมพ์ติดโต๊ะไว้จะใช้ไม่ได้ทันที ต้องพิมพ์ใบใหม่ไปติดแทน',
   billingQrAutoSend: 'ออเดอร์จากลูกค้าผ่าน QR ส่งเข้าครัวทันที (ถ้าปิด พนักงานต้องกดส่ง)',
   orderGuestTag: 'ลูกค้าสั่งเอง',
   gsPay: 'จ่ายด้วย PromptPay',
@@ -5125,6 +5127,9 @@ const en = {
   tableQrPrint: 'Print',
   tableQrRotate: 'Create a new code',
   tableQrRotated: 'New code created. The old one no longer works.',
+  tableQrRotateConfirm: 'Yes, make a new code',
+  tableQrRotateWarn:
+    'The QR already printed on the table stops working at once; print the new one to replace it.',
   billingQrAutoSend:
     'Orders from guests by QR go straight to the kitchen (if off, staff must press send)',
   orderGuestTag: 'Guest order',

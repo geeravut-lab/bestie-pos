@@ -1,5 +1,5 @@
 import { GuestCalls } from './GuestCalls';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   formatTHB,
   itemCount,
@@ -11,7 +11,15 @@ import {
 import type { OrderDoc, TableBox, TableShape, TableStatus } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner, useAsyncAction, useBackLayer } from '@bestie/ui';
+import {
+  AsyncButton,
+  Spinner,
+  dropReturn,
+  keepLayerForReturn,
+  pendingReturn,
+  useAsyncAction,
+  useBackLayer,
+} from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import { PlanCanvas, PlanEditor, PlanSeats, drawnBox } from '@bestie/admin-ui';
 import type { PageContext } from '@bestie/auth';
@@ -69,6 +77,20 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   const [acting, setActing] = useState<PosTable | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Map<string, TableBox>>(() => new Map());
+  // Back from a bill opened from a table's sheet brings that sheet back (owner report 3 Dec 2026)
+  const returnSeen = useRef(false);
+  const loadedTables = remote.data?.tables;
+  useEffect(() => {
+    if (returnSeen.current || !loadedTables || orders === undefined) return;
+    const asked = pendingReturn() as { table?: unknown } | null;
+    if (!asked) return;
+    returnSeen.current = true;
+    const back = loadedTables.find((x) => x.id === asked.table);
+    // the bill may have been paid or moved meanwhile: then the plan simply shows as it is
+    queueMicrotask(() =>
+      back && orders.some((o) => o.tableId === back.id) ? setActing(back) : dropReturn(),
+    );
+  }, [loadedTables, orders]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setNowMs(Date.now()), 60_000);
@@ -118,6 +140,7 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
       tableId: tb.id,
       covers,
     });
+    keepLayerForReturn({ table: tb.id });
     ctx.navigate(`/order/${id}`);
   };
 
@@ -473,6 +496,7 @@ function TableSheet({
   useBackLayer(true, onClose);
   const go = (o: OrderDoc, tool?: 'pay' | 'more') => {
     if (tool) setTillIntent(o.id, tool);
+    keepLayerForReturn({ table: table.id });
     ctx.navigate(`/order/${o.id}`);
   };
   return (

@@ -472,7 +472,7 @@ describe('<OrderPage>', () => {
     bindTablet();
     await seed({}, 1);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Send to kitchen / bar' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send \(/ }));
     await waitFor(async () => expect((await getOrder(ID))?.lines[0]!.status).toBe('sent'));
     const q = await listOutbox();
     const last = q.at(-1)!.op;
@@ -528,7 +528,7 @@ describe('<OrderPage>', () => {
       .getAllByRole('button', { name: /Pad Thai/ })
       .find((b) => b.classList.contains('till-tile')) as HTMLButtonElement;
     expect(tile.disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Send to kitchen / bar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send \(/ })).toBeNull();
   });
 
   it('a closed bill is read-only', async () => {

@@ -234,7 +234,7 @@ describe('shift required before payment', () => {
     (t.stores[0] as Record<string, unknown>).shift_required = required;
     const ctx = pageCtx(posClient(t), { path: `/order/${A}` });
     mountEn(<OrderPage ctx={ctx} orderId={A} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Take payment' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Take payment/ }));
     return ctx;
   };
   it('a shop that requires it: no shift → "open a shift first" with a way there', async () => {

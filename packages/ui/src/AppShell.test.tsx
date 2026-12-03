@@ -19,15 +19,24 @@ const store = (profile: StoreModuleConfig['profile']): StoreModuleConfig => ({
 const wrap = (ui: React.ReactNode) => render(<I18nProvider initialLang="en">{ui}</I18nProvider>);
 
 describe('<RoleHome>', () => {
-  it('renders one illustrated card per role card and greys out modules that are off', () => {
+  it('renders one illustrated card per role card and leaves out modules that are off', () => {
     wrap(<RoleHome role="cashier" ctx={{ store: store('restaurant') }} onNavigate={() => {}} />);
     const cards = screen.getAllByRole('link');
-    expect(cards).toHaveLength(ROLE_LAYOUT.cashier.cards.length);
-    const queue = cards.find((c) => within(c).queryByText('Queue'))!;
-    expect(queue.getAttribute('aria-disabled')).toBe('true'); // restaurant has no queue module
+    expect(cards.length).toBeGreaterThan(3);
+    expect(cards.length).toBeLessThan(ROLE_LAYOUT.cashier.cards.length);
+    expect(screen.queryByRole('link', { name: /Queue/ })).toBeNull(); // restaurant has no queue module
     const sell = cards.find((c) => within(c).queryByText('Sell'))!;
     expect(sell.getAttribute('href')).toBe('/sell');
     expect(sell.querySelector('svg.illustration')).not.toBeNull();
+    expect(screen.queryByRole('link', { name: 'Turn on more features' })).toBeNull(); // not the owner
+  });
+
+  it('the owner is told how many are hidden and gets one link to switch them on', async () => {
+    const onNavigate = vi.fn();
+    wrap(<RoleHome role="owner" ctx={{ store: store('restaurant') }} onNavigate={onNavigate} />);
+    expect(screen.getByText(/hidden because this shop has not switched them on/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Turn on more features' }));
+    expect(onNavigate).toHaveBeenCalledWith('/modules');
   });
 
   it('uses an admin-uploaded image instead of the built-in illustration', () => {
@@ -43,15 +52,13 @@ describe('<RoleHome>', () => {
     expect(img.getAttribute('src')).toBe('/img/sell.png');
   });
 
-  it('navigates on tap, ignores taps on disabled cards, and shows a spinner on the pending card', async () => {
+  it('navigates on tap and shows a spinner on the pending card', async () => {
     const onNavigate = vi.fn();
     const { rerender } = wrap(
       <RoleHome role="cashier" ctx={{ store: store('restaurant') }} onNavigate={onNavigate} />,
     );
     await userEvent.click(screen.getByRole('link', { name: /Sell/ }));
     expect(onNavigate).toHaveBeenCalledWith('/sell');
-    await userEvent.click(screen.getByRole('link', { name: /Queue/ }));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
 
     rerender(
       <I18nProvider initialLang="en">
@@ -126,6 +133,37 @@ describe('<AppShell>', () => {
     expect(onNavigate).toHaveBeenCalledWith('/shift', true); // replaces the entry the sheet reserved
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('More sheet groups its items under headings, leaves out switched-off modules and can be searched', async () => {
+    const onNavigate = vi.fn();
+    wrap(
+      <AppShell
+        {...props}
+        role="owner"
+        ctx={{ store: store('restaurant') }}
+        onNavigate={onNavigate}
+      >
+        <p>content</p>
+      </AppShell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Front of house' })).toBeTruthy();
+    expect(within(dialog).getByRole('heading', { name: 'Team and settings' })).toBeTruthy();
+    expect(within(dialog).queryByRole('link', { name: /Queue/ })).toBeNull(); // no queue module in a restaurant
+    await userEvent.type(
+      within(dialog).getByRole('searchbox', { name: 'Search the menu' }),
+      'staff',
+    );
+    expect(within(dialog).getByRole('link', { name: /Staff/ })).toBeTruthy();
+    expect(within(dialog).queryByRole('link', { name: /Shop devices/ })).toBeNull();
+    await userEvent.clear(within(dialog).getByRole('searchbox', { name: 'Search the menu' }));
+    await userEvent.type(
+      within(dialog).getByRole('searchbox', { name: 'Search the menu' }),
+      'zzzz',
+    );
+    expect(within(dialog).getByText('Nothing matches that')).toBeTruthy();
+  });
+
   it('More sheet shows an extra control from the app (the phone lock row) that can close the sheet and navigate', async () => {
     const onNavigate = vi.fn();
     wrap(

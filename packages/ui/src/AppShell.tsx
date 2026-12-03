@@ -1,5 +1,5 @@
 import { InstallAppButton } from './InstallApp';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@bestie/i18n';
 import { Icon } from './Icons';
@@ -12,8 +12,11 @@ import {
   layoutFor,
   moreItems,
   ungatePlatform,
+  groupNavIds,
+  navGroupLabelKey,
+  navMatches,
 } from './nav';
-import type { AppRole, ArtId, NavContext, NavItem } from './nav';
+import type { AppRole, ArtId, NavContext, NavGroup, NavItem } from './nav';
 import { Spinner } from './Spinner';
 import { useBackClosableSheet } from './useBackClosableSheet';
 
@@ -117,8 +120,14 @@ export function AppShell({
   const disabled = ungatePlatform(disabledNavIds(ctx), platformAdmin);
   const active = activeNavId(path);
   const pendingId = pendingPath ? activeNavId(pendingPath) : undefined;
-  const more = moreItems(role, platformAdmin);
+  // switched-off modules are left out of the lists (the bottom-bar tabs keep their place and turn grey)
+  const more = moreItems(role, platformAdmin).filter((id) => !disabled.has(id));
   const moreActive = active !== undefined && more.includes(active);
+  const [query, setQuery] = useState('');
+  const found = more.filter((id) => {
+    const n = NAV_BY_ID[id];
+    return navMatches(t[n.label], n.hint ? t[n.hint] : undefined, query);
+  });
 
   const link = (id: ArtId, className: string, content: (n: NavItem) => ReactNode) => {
     const n = NAV_BY_ID[id];
@@ -143,6 +152,13 @@ export function AppShell({
     );
   };
 
+  // sidebar: home first, then the role's pages in their groups (switched-off modules left out)
+  const sideIds = roleNavIds(role, platformAdmin).filter((id) => !disabled.has(id));
+  const sideGroups: { group: NavGroup | null; ids: ArtId[] }[] = [
+    { group: null, ids: sideIds.filter((id) => id === 'home') },
+    ...groupNavIds(sideIds.filter((id) => id !== 'home')),
+  ];
+
   const tabs = layout.tabs;
   const barItem = (id: ArtId) =>
     link(id, 'bar-item', (n) => (
@@ -166,14 +182,23 @@ export function AppShell({
           <Brand />
         </div>
         <nav className="sidebar-nav">
-          {roleNavIds(role, platformAdmin).map((id) =>
-            link(id, 'side-item', (n) => (
-              <>
-                <Icon name={id} />
-                <span className="side-label">{t[n.label]}</span>
-              </>
-            )),
-          )}
+          {sideGroups.map((g, i) => (
+            <Fragment key={g.group ?? i}>
+              {g.group ? (
+                <p className="side-group" aria-hidden="true">
+                  {t[navGroupLabelKey(g.group)]}
+                </p>
+              ) : null}
+              {g.ids.map((id) =>
+                link(id, 'side-item', (n) => (
+                  <>
+                    <Icon name={id} />
+                    <span className="side-label">{t[n.label]}</span>
+                  </>
+                )),
+              )}
+            </Fragment>
+          ))}
         </nav>
       </aside>
 
@@ -214,7 +239,10 @@ export function AppShell({
             className={`bar-item${moreActive ? ' is-active' : ''}`}
             aria-haspopup="dialog"
             aria-expanded={moreOpen}
-            onClick={() => setMoreOpen(true)}
+            onClick={() => {
+              setQuery('');
+              setMoreOpen(true);
+            }}
           >
             <Icon name="more" />
             <span className="bar-label">{t.navMore}</span>
@@ -254,18 +282,45 @@ export function AppShell({
                 })}
               </div>
             ) : null}
-            <MoreList>
-              {more.map((id) =>
-                link(id, 'sheet-item', (n) => (
-                  <>
-                    <Icon name={id} />
-                    <span className="sheet-text">
-                      <span className="sheet-title">{t[n.label]}</span>
-                      {n.hint ? <span className="sheet-hint">{t[n.hint]}</span> : null}
-                    </span>
-                  </>
-                )),
-              )}
+            {more.length > 6 ? (
+              <div className="more-search">
+                <label className="visually-hidden" htmlFor="more-search">
+                  {t.navSearch}
+                </label>
+                <input
+                  id="more-search"
+                  className="field"
+                  type="search"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  placeholder={t.navSearch}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+            ) : null}
+            <MoreList key={query === '' ? 'all' : 'found'}>
+              {found.length === 0 ? <p className="sheet-empty">{t.navSearchNone}</p> : null}
+              {groupNavIds(found).map((g) => (
+                <section
+                  key={g.group}
+                  className="sheet-group"
+                  aria-label={t[navGroupLabelKey(g.group)]}
+                >
+                  <h3 className="sheet-group-title">{t[navGroupLabelKey(g.group)]}</h3>
+                  {g.ids.map((id) =>
+                    link(id, 'sheet-item', (n) => (
+                      <>
+                        <Icon name={id} />
+                        <span className="sheet-text">
+                          <span className="sheet-title">{t[n.label]}</span>
+                          {n.hint ? <span className="sheet-hint">{t[n.hint]}</span> : null}
+                        </span>
+                      </>
+                    )),
+                  )}
+                </section>
+              ))}
             </MoreList>
           </div>
         </div>

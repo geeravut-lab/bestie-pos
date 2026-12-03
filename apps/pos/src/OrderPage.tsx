@@ -89,6 +89,8 @@ import { latestTicketLines, printTickets, ticketPrinters } from './printing/kitc
 
 const OTHER = '__other';
 const VIEW_KEY = 'bestie-till-view';
+/** A phone-sized screen (the same width at which the floor plan starts as a list). */
+const narrowScreen = () => globalThis.matchMedia?.('(max-width: 599px)').matches === true;
 const INTENT_KEY = 'bestie-till-intent';
 /** What the floor plan asked this screen to open first (pay, the bill tools), read once. */
 function takeIntent(orderId: string): 'pay' | 'more' | null {
@@ -460,8 +462,9 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   const withCode = menu.items.filter((i) => i.barcode).length;
   const listView = viewChoice
     ? viewChoice === 'list'
-    : // a shop that sells mostly scanned products (retail): 10+ items, 4 out of 5 with a barcode
-      menu.items.length >= 10 && withCode * 5 >= menu.items.length * 4;
+    : // a phone (photo left, name right: easier to read and tap than two narrow tiles, owner order 3 Dec) or a shop that
+      // sells mostly scanned products (retail): 10+ items, 4 out of 5 with a barcode
+      narrowScreen() || (menu.items.length >= 10 && withCode * 5 >= menu.items.length * 4);
   const chooseView = (v: 'tiles' | 'list') => {
     setViewChoice(v);
     try {
@@ -490,6 +493,48 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       seatsOn={canEdit}
       translate={{ ctx, storeId: order.storeId }}
     />
+  );
+
+  /**
+   * The three buttons staff use most, in the words Thai tills use (owner order 3 Dec, round 1): park the bill (leave it
+   * open and go back), send the new lines, and charge — the charge button shows the amount. The same row sits at the
+   * bottom of the screen in portrait and at the foot of the bill column in landscape.
+   */
+  const actionRow = (cls: string) => (
+    <div
+      className={cls}
+      data-n={(open ? 1 : 0) + (canEdit ? 1 : 0) + (canPay || (!open && order.receipt) ? 1 : 0)}
+    >
+      {open ? (
+        <AsyncButton variant="secondary" className="till-park" onClick={() => ctx.navigate(backTo)}>
+          {t.tillPark}
+        </AsyncButton>
+      ) : null}
+      {canEdit ? (
+        <AsyncButton
+          variant={hasUnsent(order) ? 'primary' : 'secondary'}
+          disabled={!hasUnsent(order)}
+          onClick={sendToKitchen}
+        >
+          {hasUnsent(order) ? fmt(t.tillQuickSend, { n: unsent }) : t.orderSendNothing}
+        </AsyncButton>
+      ) : null}
+      {!open && order.receipt ? (
+        <AsyncButton onClick={() => ctx.navigate(`/receipt/${order.id}`)}>
+          {t.payViewReceipt}
+        </AsyncButton>
+      ) : null}
+      {canPay ? (
+        <AsyncButton
+          className="btn-accent till-charge"
+          disabled={liveLines(order).length === 0 || bill.total === 0}
+          onClick={() => setPaying(true)}
+        >
+          <span>{t.payButton}</span>{' '}
+          <span className="tabular">{formatTHB(bill.total, locale)}</span>
+        </AsyncButton>
+      ) : null}
+    </div>
   );
 
   return (
@@ -717,50 +762,11 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
                 </dd>
               </div>
             </dl>
-            <div className="till-actions">
-              {canEdit ? (
-                <AsyncButton
-                  variant={hasUnsent(order) ? 'primary' : 'secondary'}
-                  disabled={!hasUnsent(order)}
-                  onClick={sendToKitchen}
-                >
-                  {hasUnsent(order) ? t.orderSend : t.orderSendNothing}
-                </AsyncButton>
-              ) : null}
-              {!open && order.receipt ? (
-                <AsyncButton onClick={() => ctx.navigate(`/receipt/${order.id}`)}>
-                  {t.payViewReceipt}
-                </AsyncButton>
-              ) : null}
-              {canPay ? (
-                <AsyncButton
-                  className="btn-accent"
-                  disabled={liveLines(order).length === 0 || bill.total === 0}
-                  onClick={() => setPaying(true)}
-                >
-                  {t.payButton}
-                </AsyncButton>
-              ) : null}
-            </div>
           </div>
         </aside>
       </div>
 
-      {canEdit ? (
-        <div className="till-quickbar">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            aria-expanded={panelOpen}
-            onClick={() => setPanelOpen(true)}
-          >
-            {fmt(t.tillQuickBill, { n: lineCount })}
-          </button>
-          <AsyncButton disabled={!hasUnsent(order)} onClick={sendToKitchen}>
-            {fmt(t.tillQuickSend, { n: unsent })}
-          </AsyncButton>
-        </div>
-      ) : null}
+      {actionRow('till-paybar')}
 
       <TillDrawer open={tool === 'search'} title={t.tillSearch} onClose={close} wide>
         <form className="form-row" onSubmit={(e) => e.preventDefault()}>

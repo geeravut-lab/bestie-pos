@@ -2,8 +2,10 @@
  * ONE navigation list (RESPONSIVE-WEB / NAVIGATION knowledge): the sidebar, rail, bottom bar, "More" sheet and the
  * role-home cards are all built from `NAV_ITEMS`. Add a page in this file and it appears everywhere.
  *
- * Gating: an item whose module is off for the store stays visible but grey and not clickable
- * (feature-flag knowledge: nobody wonders where a menu went). Role order lives in `ROLE_LAYOUT`.
+ * Gating: an item whose module is off for the store is left out of the home cards, the sidebar and the "More" sheet
+ * (owner order 3 Dec 2026, round 1: show only what this shop uses, like Toast / Clover); the owner's home says how many are
+ * off and links to the shop's feature page. The bottom-bar tabs keep their place and turn grey. Role order lives in
+ * `ROLE_LAYOUT`; the "More" sheet and the sidebar group items by `NAV_GROUP`.
  */
 import { isEnabled } from '@bestie/core';
 import type {
@@ -347,4 +349,81 @@ export function moreItems(role: AppRole, platformAdmin = false): ArtId[] {
 export function ungatePlatform(disabled: Set<ArtId>, platformAdmin: boolean): Set<ArtId> {
   if (platformAdmin) for (const id of PLATFORM_CARDS) disabled.delete(id);
   return disabled;
+}
+
+/** Groups of the "More" sheet and the sidebar, in this order (owner order 3 Dec 2026, round 1). */
+export const NAV_GROUPS = [
+  'front',
+  'booking',
+  'menu',
+  'customers',
+  'reports',
+  'team',
+  'platform',
+] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+export type NavGroupLabelKey = `navGroup_${NavGroup}` & keyof Dict;
+export const navGroupLabelKey = (g: NavGroup): NavGroupLabelKey =>
+  `navGroup_${g}` as NavGroupLabelKey;
+
+export const NAV_GROUP: Readonly<Record<ArtId, NavGroup>> = {
+  home: 'front',
+  account: 'team',
+  sell: 'front',
+  takeOrder: 'front',
+  tables: 'front',
+  orders: 'front',
+  queue: 'front',
+  shift: 'front',
+  receipts: 'front',
+  kitchen: 'front',
+  ready: 'front',
+  translate: 'front',
+  guestMenu: 'front',
+  pay: 'front',
+  pass: 'customers',
+  book: 'booking',
+  calendar: 'booking',
+  waitlist: 'booking',
+  tours: 'booking',
+  karaoke: 'booking',
+  folio: 'booking',
+  menu: 'menu',
+  stock: 'menu',
+  customers: 'customers',
+  points: 'customers',
+  credit: 'customers',
+  stamps: 'customers',
+  marketing: 'customers',
+  dashboard: 'reports',
+  reports: 'reports',
+  ai: 'reports',
+  staff: 'team',
+  timeclock: 'team',
+  devices: 'team',
+  billing: 'team',
+  modules: 'team',
+  hub: 'team',
+  audit: 'team',
+  branding: 'platform',
+  flags: 'platform',
+  line: 'platform',
+  analytics: 'platform',
+  platformAdmins: 'platform',
+  orgMembers: 'platform',
+};
+
+/** Ids split into their groups (group order fixed, the role's order kept inside a group); empty groups are left out. */
+export function groupNavIds(ids: readonly ArtId[]): { group: NavGroup; ids: ArtId[] }[] {
+  return NAV_GROUPS.map((group) => ({
+    group,
+    ids: ids.filter((id) => NAV_GROUP[id] === group),
+  })).filter((g) => g.ids.length > 0);
+}
+
+/** Does a nav item match what was typed in the "More" sheet's search box (its label or its hint, any letter case)? */
+export function navMatches(label: string, hint: string | undefined, query: string): boolean {
+  const q = query.trim().toLocaleLowerCase();
+  if (q === '') return true;
+  return label.toLocaleLowerCase().includes(q) || (hint ?? '').toLocaleLowerCase().includes(q);
 }

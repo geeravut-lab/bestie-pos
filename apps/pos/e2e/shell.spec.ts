@@ -182,17 +182,13 @@ test.describe('shell layout', () => {
     await expect(up).toBeHidden();
   });
 
-  test('module-off cards stay visible but are grey and cannot be opened', async ({ page }) => {
+  test('module-off cards are left out of the home page and come back when the shop uses the module', async ({
+    page,
+  }) => {
     await open(page); // cashier + restaurant: no queue module
-    const queue = page.locator('.nav-card', { hasText: 'เรียกคิวลูกค้า' });
-    await expect(queue).toHaveAttribute('aria-disabled', 'true');
-    await queue.click({ force: true });
-    expect(new URL(page.url()).pathname).toBe('/');
+    await expect(page.locator('.nav-card', { hasText: 'เรียกคิวลูกค้า' })).toHaveCount(0);
     await page.getByRole('button', { name: 'คาเฟ่' }).click();
-    await expect(page.locator('.nav-card', { hasText: 'เรียกคิวลูกค้า' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(page.locator('.nav-card', { hasText: 'เรียกคิวลูกค้า' })).toHaveCount(1);
   });
 
   test('navigating shows the page and a back link home; language switch changes copy and <html lang>', async ({
@@ -208,7 +204,7 @@ test.describe('shell layout', () => {
   test('role chips switch the home cards', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'ครัวและบาร์' }).click();
-    await expect(page.locator('.nav-card')).toHaveCount(2); // the kitchen screen and the time clock
+    await expect(page.locator('.nav-card')).toHaveCount(1); // the kitchen screen (the time clock is off in this shop: hidden)
     await expect(page.locator('.nav-card', { hasText: 'จอครัว' })).toBeVisible();
   });
 });

@@ -129,7 +129,9 @@ function StoreBilling({
   onSaved: () => void;
 }) {
   const { t, lang } = useI18n();
-  const [storeId, setStoreId] = useState(stores[0]!.id);
+  const [storeId, setStoreId] = useState(
+    stores.find((s) => s.id === ctx.homeStoreId)?.id ?? stores[0]!.id,
+  );
   const store = stores.find((s) => s.id === storeId) ?? stores[0]!;
   const [vatRegistered, setVatRegistered] = useState(store.vat_registered);
   const [shiftRequired, setShiftRequired] = useState(store.shift_required === true);

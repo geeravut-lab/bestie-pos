@@ -49,6 +49,7 @@ export function App() {
     () => ({
       acting,
       headerExtra: <DeviceBar tillMode={binding !== null} onLock={lock} />,
+      boundStoreId: binding?.storeId ?? null,
       gate: (ctx, effective) => {
         if (!binding) return null; // not a till (an owner at a desk): normal back-office behaviour
         if (effective || setupMode) return null;

@@ -48,7 +48,7 @@ function MenuEditor({ ctx, stores }: { ctx: PageContext; stores: StoreRow[] }) {
   const { t } = useI18n();
   const canEdit = ctx.isOwner || ctx.permissions.includes('menu.edit');
   const [storeId, setStoreId] = useState(
-    stores.find((s) => s.id === ctx.storeId)?.id ?? stores[0]!.id,
+    stores.find((s) => s.id === (ctx.storeId ?? ctx.homeStoreId))?.id ?? stores[0]!.id,
   );
   const [tab, setTab] = useState<'items' | 'options'>('items');
   const [demoError, setDemoError] = useState<ErrorKey | null>(null);

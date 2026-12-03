@@ -35,6 +35,8 @@ export type AppRootProps = {
   renderPage?: (p: { path: string; navigate: (path: string) => void }) => ReactNode | null;
   /** Extra controls on the right of the top bar (account link). */
   headerExtra?: ReactNode;
+  /** Phones: under the home greeting and at the top of the "More" sheet (the shop switcher). */
+  shopRow?: ReactNode;
   /** Admin-chosen product name / logo / tab icon (BRANDING-KNOWLEDGE). Absent = Bestie defaults. */
   brand?: Brand;
   /** Admin-uploaded home-card pictures by card id (docs/UX-DESIGN.md §7). Missing = built-in illustration. */
@@ -85,6 +87,7 @@ function Frame({
   gate,
   renderPage,
   headerExtra,
+  shopRow,
   cardImages,
   onPathChange,
 }: AppRootProps) {
@@ -130,6 +133,7 @@ function Frame({
       path={location.pathname}
       onNavigate={go}
       pendingPath={pendingPath}
+      moreTop={shopRow}
       headerRight={
         <>
           {headerExtra}
@@ -185,6 +189,7 @@ function Frame({
           imageUrls={cardImages}
           roleName={live?.roleName ?? null}
           platformAdmin={live?.platformAdmin ?? false}
+          top={shopRow}
         />
       ) : (
         <PageSoon art={current?.id ?? 'home'} onNavigate={go} />

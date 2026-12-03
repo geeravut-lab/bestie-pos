@@ -14,6 +14,8 @@ export {
   pickStore,
 } from './myContext';
 export type { Membership, MyContext, StoreInfo } from './myContext';
+export { readShopChoice, saveShopChoice, switchableStores, useShopChoice } from './shopChoice';
+export { ShopSwitcher } from './ShopSwitcher';
 export { aivoraAuthorizeUrl, fetchEnabledProviders } from './providers';
 export {
   AcceptInviteCard,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { fmt, useI18n } from '@bestie/i18n';
 import { Illustration } from './Illustration';
 import {
@@ -23,6 +24,8 @@ export type RoleHomeProps = {
   roleName?: string | null;
   /** A platform administrator also gets the platform cards. */
   platformAdmin?: boolean;
+  /** Under the greeting (the shop switcher of a member of several shops, shown on phones). */
+  top?: ReactNode;
 };
 
 /**
@@ -37,6 +40,7 @@ export function RoleHome({
   imageUrls = {},
   roleName = null,
   platformAdmin = false,
+  top,
 }: RoleHomeProps) {
   const { t } = useI18n();
   const layout = layoutFor(role, platformAdmin);
@@ -48,6 +52,7 @@ export function RoleHome({
         <p className="badge">{roleName ?? t[roleLabelKey(role)]}</p>
         <h1>{t.homeGreeting}</h1>
       </section>
+      {top ? <div className="home-top">{top}</div> : null}
 
       <ul className="card-grid">
         {layout.cards.map((id) => {

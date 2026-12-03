@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { Fragment, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEnabledForStore } from '@bestie/core';
@@ -25,6 +25,8 @@ import { useCardImages } from './useCardImages';
 import { appRoleFor, pickStore } from './myContext';
 import type { Membership } from './myContext';
 import { roleDisplay } from './roleLabel';
+import { switchableStores, useShopChoice } from './shopChoice';
+import { ShopSwitcher } from './ShopSwitcher';
 import { effectiveActing, withActing } from './acting';
 import type { ActingIdentity } from './acting';
 
@@ -61,7 +63,17 @@ export type DeviceMode = {
   /** What the app remembers; an unlock that belongs to another account is ignored. */
   acting: ActingIdentity | null;
   headerExtra?: ReactNode;
+  /** The shop this device is set up as: its sales screens stay with that shop whatever the shop switcher shows. */
+  boundStoreId?: string | null;
 };
+
+/**
+ * A page mounted afresh for each shop (so it never shows one shop's data under another's name). No page stays
+ * null, because null is what tells the shell to show the role home.
+ */
+export function keyedPage(page: ReactNode | null | undefined, shopKey: string): ReactNode | null {
+  return page ? <Fragment key={shopKey}>{page}</Fragment> : null;
+}
 
 function AccountLink() {
   const { t } = useI18n();
@@ -135,6 +147,16 @@ function Inner({
   const acting = effectiveActing(deviceMode?.acting, auth.user?.id);
   const baseMembership = my.data?.memberships[0];
   const membership = useMemo(() => withActing(baseMembership, acting), [baseMembership, acting]);
+  // A member of every shop chooses which one the app shows (kept on this device); others always see their own shop.
+  const [chosenShop, chooseShop] = useShopChoice(auth.user?.id, membership?.orgId);
+  const store = useMemo(
+    () => (my.data ? pickStore(my.data, membership, chosenShop) : undefined),
+    [my.data, membership, chosenShop],
+  );
+  const switchable = useMemo(
+    () => (my.data ? switchableStores(my.data, membership) : []),
+    [my.data, membership],
+  );
   const pageContext = useCallback(
     (path: string, navigate: (p: string) => void): PageContext | null =>
       auth.client && membership && my.data
@@ -149,18 +171,15 @@ function Inner({
             isPlatformAdmin: my.data.isPlatformAdmin,
             staffId: membership.staffId,
             staffName: membership.displayName,
-            homeStoreId: pickStore(my.data, membership)?.id ?? membership.storeId,
-            isModuleOn: (() => {
-              const st = pickStore(my.data, membership);
-              return st ? (id: ModuleId) => isEnabledForStore(st, id) : undefined;
-            })(),
+            homeStoreId: store?.id ?? membership.storeId,
+            isModuleOn: store ? (id: ModuleId) => isEnabledForStore(store, id) : undefined,
           }
         : null,
-    [auth.client, membership, my.data],
+    [auth.client, membership, my.data, store],
   );
   const brand = useBrand(auth.client, auth.status === 'signedIn');
   const cardImages = useCardImages(auth.client, auth.status === 'signedIn');
-  useStoreTheme(my.data ? pickStore(my.data, membership)?.theme : undefined);
+  useStoreTheme(store?.theme);
   const public_ = app === 'guest'; // guest pages need no account
 
   const gate = useCallback(
@@ -193,7 +212,6 @@ function Inner({
 
   const live = useMemo(() => {
     if (!env || public_ || auth.status !== 'signedIn' || !my.data) return undefined;
-    const store = pickStore(my.data, membership);
     if (!store && !my.data.isPlatformAdmin) return undefined;
     const role = appRoleFor(membership, { app, isPlatformAdmin: my.data.isPlatformAdmin });
     return {
@@ -210,7 +228,7 @@ function Inner({
         role: { hiddenModules: membership?.hiddenModules ?? [] },
       },
     };
-  }, [env, public_, app, auth.status, my.data, membership]);
+  }, [env, public_, app, auth.status, my.data, membership, store]);
 
   return (
     <AppRoot
@@ -227,20 +245,37 @@ function Inner({
         if (path === '/account') return <AccountPage />;
         if (path === '/notifications') return <NotificationsPage />;
         const ctx = pageContext(path, navigate);
-        return ctx ? (pages?.(ctx) ?? null) : null;
+        // a page is mounted afresh for each shop, so it never shows one shop's data under another's name
+        return keyedPage(ctx ? pages?.(ctx) : null, store?.id ?? 'none');
       }}
+      shopRow={
+        live && switchable.length > 1 ? (
+          <ShopSwitcher
+            variant="row"
+            stores={switchable}
+            currentId={store?.id}
+            onPick={chooseShop}
+            boundStoreId={deviceMode?.boundStoreId}
+          />
+        ) : null
+      }
       headerExtra={
         live ? (
           <>
             {deviceMode?.headerExtra}
+            {switchable.length > 1 ? (
+              <ShopSwitcher
+                variant="bar"
+                stores={switchable}
+                currentId={store?.id}
+                onPick={chooseShop}
+                boundStoreId={deviceMode?.boundStoreId}
+              />
+            ) : null}
             {membership ? (
               <RoleChip
                 membership={membership}
-                place={
-                  my.data
-                    ? (pickStore(my.data, membership)?.name ?? membership.orgName)
-                    : membership.orgName
-                }
+                place={switchable.length > 1 ? '' : (store?.name ?? membership.orgName)}
                 platformAdmin={Boolean(my.data?.isPlatformAdmin)}
               />
             ) : null}

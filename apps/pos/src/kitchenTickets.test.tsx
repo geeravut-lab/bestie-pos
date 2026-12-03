@@ -81,7 +81,7 @@ describe('kitchen tickets on the order screen', () => {
     const f = vi.fn(async () => new Response('ok'));
     vi.stubGlobal('fetch', f);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Send to kitchen / bar' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send \(/ }));
     await waitFor(() => expect(f).toHaveBeenCalledTimes(1));
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe('http://192.168.1.77:9101/print');
     expect(await screen.findByRole('button', { name: 'Nothing new to send' })).toBeTruthy();
@@ -99,7 +99,7 @@ describe('kitchen tickets on the order screen', () => {
       vi.fn(async () => new Response('x', { status: 502 })),
     );
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Send to kitchen / bar' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send \(/ }));
     expect(await screen.findByText(/did not print on Hot kitchen/)).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Nothing new to send' })).toBeTruthy();
   });
@@ -110,7 +110,7 @@ describe('kitchen tickets on the order screen', () => {
     const f = vi.fn(async () => new Response('ok'));
     vi.stubGlobal('fetch', f);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Send to kitchen / bar' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send \(/ }));
     expect(await screen.findByRole('button', { name: 'Nothing new to send' })).toBeTruthy();
     expect(f).not.toHaveBeenCalled();
     expect(screen.queryByText(/did not print/)).toBeNull();
@@ -123,7 +123,7 @@ describe('kitchen tickets on the order screen', () => {
     const f = vi.fn(async () => new Response('ok'));
     vi.stubGlobal('fetch', f);
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Send to kitchen / bar' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send \(/ }));
     await waitFor(() => expect(f).toHaveBeenCalledTimes(1));
     await userEvent.click(
       await screen.findByRole('button', { name: 'Print the kitchen ticket again' }),

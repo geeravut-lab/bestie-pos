@@ -484,7 +484,7 @@ describe('paying a bill by PromptPay from the order screen', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const ctx = pageCtx(client, { path: `/order/${ID}` });
     mountEn(<OrderPage ctx={ctx} orderId={ID} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Take payment' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Take payment/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Payment' });
     await userEvent.click(within(dialog).getByRole('tab', { name: 'PromptPay QR' }));
     await userEvent.click(

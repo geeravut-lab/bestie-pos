@@ -170,3 +170,18 @@ Island Breeze look (no copy of their brand, colours or icons):
   sheet. A phone that is not set up shows *Switch person with a PIN* there instead, which opens *Shop devices*.
 - **Lock screen actions** (*Start*, *Someone else*) are centred under the keypad.
 
+## 12. Round 1 of the UX proposal (owner choice 3 Dec 2026: theme C, word table as proposed)
+
+- **Staff words** (Wongnai / GPOS): ส่งรายการ, เก็บเงิน ฿x, พักบิล, เปิด/ปิดกะ, เลือกพนักงาน, เครื่องของร้าน, ฟีเจอร์ของร้าน,
+  ประวัติการใช้งาน. One thing, one name, on screen and in the guides.
+- **Order screen bottom row**: พักบิล · ส่งรายการ (N) · เก็บเงิน ฿x — the charge button is the widest and carries the amount.
+- **"More" sheet and sidebar in groups**: หน้าร้าน, จองและบริการ, เมนูและสต็อก, ลูกค้า, รายงาน, ทีมและตั้งค่า, แพลตฟอร์ม; the sheet
+  has a search box when it lists more than six items.
+- **Only what the shop uses**: switched-off modules are hidden (bottom-bar tabs stay, grey); the owner's home says how many
+  and links to *ฟีเจอร์ของร้าน*.
+- **Phones**: the menu is a list (photo left, name right) by default.
+- **PIN fields** are masked text fields, never `type="password"`, so the browser does not offer to save a PIN as the account
+  password.
+- Next: round 2 (front / back of house, owner home as figures + groups, open shift on the sell screen), round 3 (theme C),
+  round 4 (first-day checklist, practice mode).
+

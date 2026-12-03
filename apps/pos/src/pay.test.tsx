@@ -51,7 +51,7 @@ const mountOrder = (tables = baseTables(), over = {}) => {
   return ctx;
 };
 const openPay = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Take payment' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Take payment/ }));
   return screen.findByRole('dialog', { name: 'Payment' });
 };
 
@@ -196,12 +196,12 @@ describe('taking cash', () => {
     await seed();
     mountOrder(baseTables(), { permissions: ['order.create'] });
     await screen.findByRole('button', { name: /^ผัดไทย/ });
-    expect(screen.queryByRole('button', { name: 'Take payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Take payment/ })).toBeNull();
     cleanup();
     setDeviceBinding(null);
     mountOrder();
     await screen.findByRole('button', { name: /^ผัดไทย/ });
-    expect(screen.queryByRole('button', { name: 'Take payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Take payment/ })).toBeNull();
   });
 
   it('an empty bill cannot be paid', async () => {
@@ -219,7 +219,8 @@ describe('taking cash', () => {
     );
     mountOrder();
     expect(
-      ((await screen.findByRole('button', { name: 'Take payment' })) as HTMLButtonElement).disabled,
+      ((await screen.findByRole('button', { name: /^Take payment/ })) as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
   });
 
@@ -231,7 +232,7 @@ describe('taking cash', () => {
     const ctx = mountOrder();
     await userEvent.click(await screen.findByRole('button', { name: 'View receipt' }));
     expect(ctx.navigate).toHaveBeenCalledWith(`/receipt/${ID}`);
-    expect(screen.queryByRole('button', { name: 'Take payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Take payment/ })).toBeNull();
   });
 });
 

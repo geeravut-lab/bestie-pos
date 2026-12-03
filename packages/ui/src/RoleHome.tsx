@@ -30,7 +30,7 @@ export type RoleHomeProps = {
 
 /**
  * The landing screen of every role: a greeting band and illustrated cards built from the same nav list as the
- * menus. Cards of switched-off modules stay visible but grey and not clickable.
+ * menus. Cards of switched-off modules are left out; the owner gets one line saying how many and a link to switch them on.
  */
 export function RoleHome({
   role,
@@ -45,6 +45,10 @@ export function RoleHome({
   const { t } = useI18n();
   const layout = layoutFor(role, platformAdmin);
   const disabled = ungatePlatform(disabledNavIds(ctx), platformAdmin);
+  // only what this shop uses (owner order 3 Dec 2026, round 1); the owner is told how many are hidden and where to switch them on
+  const shown = layout.cards.filter((id) => !disabled.has(id));
+  const hidden = layout.cards.length - shown.length;
+  const modulesPath = NAV_BY_ID.modules.path;
 
   return (
     <div className="home">
@@ -55,7 +59,7 @@ export function RoleHome({
       {top ? <div className="home-top">{top}</div> : null}
 
       <ul className="card-grid">
-        {layout.cards.map((id) => {
+        {shown.map((id) => {
           const n = NAV_BY_ID[id];
           const off = disabled.has(id);
           const pending = pendingPath === n.path;
@@ -107,6 +111,24 @@ export function RoleHome({
           );
         })}
       </ul>
+      {role === 'owner' && hidden > 0 ? (
+        <p className="home-hidden">
+          <span>{fmt(t.homeHiddenOff, { n: hidden })}</span>
+          <a
+            className="btn btn-secondary"
+            href={modulesPath}
+            aria-busy={pendingPath === modulesPath || undefined}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              if (pendingPath !== modulesPath) onNavigate(modulesPath);
+            }}
+          >
+            {t.homeTurnOnMore}
+            {pendingPath === modulesPath ? <Spinner /> : null}
+          </a>
+        </p>
+      ) : null}
       <ScrollHint />
     </div>
   );

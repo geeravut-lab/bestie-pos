@@ -175,6 +175,16 @@ describe('<LockScreen>', () => {
     expect(row!.querySelectorAll('button').length).toBe(2);
   });
 
+  it('the PIN field is not a password field, so the browser never offers to save the PIN as the account password', async () => {
+    mount(client());
+    await userEvent.click(await screen.findByText('Nok'));
+    const pin = screen.getByLabelText('PIN') as HTMLInputElement;
+    expect(pin.type).toBe('text');
+    expect(pin.autocomplete).toBe('off');
+    expect(pin.className).toContain('pin-field'); // shown as dots by CSS
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+  });
+
   it('shows the lockout message', async () => {
     mount(client({ verify: 'locked' }));
     await userEvent.click(await screen.findByText('Nok'));

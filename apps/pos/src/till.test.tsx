@@ -221,6 +221,39 @@ describe('the full-screen till', () => {
     await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.status).toBe('sent'));
   });
 
+  it('the bottom row parks the bill, sends the new lines, and the charge button shows the amount', async () => {
+    bindTablet();
+    await seed();
+    const ctx = pageCtx(posClient(baseTables()), { path: `/order/${ID}` });
+    mountEn(<OrderPage ctx={ctx} orderId={ID} />);
+    await userEvent.click(await screen.findByRole('button', { name: /^ผัดไทย/ }));
+    const charge = await screen.findByRole('button', { name: /^Take payment/ });
+    await waitFor(() => expect(charge.textContent).toMatch(/^Take payment ฿88/)); // the bill with its service charge
+    expect(screen.getAllByRole('button', { name: /^Send \(/ })).toHaveLength(1); // one row, never twice
+    await userEvent.click(screen.getByRole('button', { name: 'Park bill' }));
+    expect(ctx.navigate).toHaveBeenCalledWith('/tables');
+    expect((await getOrder(ID))?.lines[0]?.status).toBe('new'); // parked: nothing was sent
+  });
+
+  it('a phone-sized screen shows the menu as a list (photo left, name right) until the device chooses tiles', async () => {
+    const mm = vi.fn((q: string) => ({ matches: q.includes('max-width: 599px') }));
+    vi.stubGlobal('matchMedia', mm);
+    try {
+      bindTablet();
+      await seed();
+      mount();
+      expect(
+        (await screen.findAllByRole('button', { name: 'Add Pad Thai to the bill' })).length,
+      ).toBe(1);
+      const views = screen.getByRole('group', { name: 'Show the menu as' });
+      expect(
+        within(views).getByRole('button', { name: 'A list (retail)' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('the floor plan can ask the bill to open straight on paying', async () => {
     bindTablet();
     await seed();

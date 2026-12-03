@@ -106,10 +106,18 @@ export function ManagerCancelBill({
         </label>
         <input
           id={`${id}-pin`}
-          className="field tabular"
-          type="password"
+          // a PIN is not the account password: a text field masked by CSS keeps the browser from offering to save it
+          // as (or over) the signed-in account's password (owner report 3 Dec 2026)
+          className="field tabular pin-field"
+          type="text"
           inputMode="numeric"
           autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          data-1p-ignore
+          data-lpignore="true"
+          data-form-type="other"
           maxLength={8}
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}

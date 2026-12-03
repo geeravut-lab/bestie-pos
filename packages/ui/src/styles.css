@@ -341,3 +341,10 @@ h3 {
   background: var(--bp-primary);
   border-radius: 2px 2px 0 0;
 }
+
+/* PIN fields: typed as text (so the browser never offers to save a PIN as the account's password) and shown as dots. */
+.pin-field {
+  -webkit-text-security: disc;
+  text-security: disc;
+  letter-spacing: 0.2em;
+}

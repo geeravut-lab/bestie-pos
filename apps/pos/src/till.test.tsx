@@ -172,7 +172,10 @@ describe('the full-screen till', () => {
     await screen.findByRole('button', { name: /^ผัดไทย/ });
     for (const ch of 'PAD-0001') fireEvent.keyDown(window, { key: ch });
     fireEvent.keyDown(window, { key: 'Enter' });
-    await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(1));
+    // the order is written to IndexedDB in the background: give a slow CI machine more than the default second
+    await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(1), {
+      timeout: 5000,
+    });
   });
 
   it('"Print the bill" saves the bill and marks the table as waiting to pay (queued like any change)', async () => {

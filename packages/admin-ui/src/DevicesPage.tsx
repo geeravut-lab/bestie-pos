@@ -263,7 +263,9 @@ function AddDevice({
 }) {
   const { t } = useI18n();
   const [name, setName] = useState('');
-  const [storeId, setStoreId] = useState(stores[0]!.id);
+  const [storeId, setStoreId] = useState(
+    stores.find((s) => s.id === ctx.homeStoreId)?.id ?? stores[0]!.id,
+  );
   const [role, setRole] = useState<DeviceRole>('cashier');
   const [station, setStation] = useState<KdsStation>('kitchen');
   const [posId, setPosId] = useState('');

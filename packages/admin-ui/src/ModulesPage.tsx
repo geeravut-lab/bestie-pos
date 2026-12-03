@@ -139,7 +139,9 @@ function ModuleToggles({
   onSaved: () => void;
 }) {
   const { t } = useI18n();
-  const [storeId, setStoreId] = useState(stores[0]!.id);
+  const [storeId, setStoreId] = useState(
+    stores.find((s) => s.id === ctx.homeStoreId)?.id ?? stores[0]!.id,
+  );
   const store = stores.find((s) => s.id === storeId) ?? stores[0]!;
   const config: StoreModuleConfig = {
     profile: store.profile,

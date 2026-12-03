@@ -176,8 +176,19 @@ export async function loadMyContext(client: SupabaseClient, userId: string): Pro
   };
 }
 
-/** The store to work in: the membership's own store, else the org's first store. */
-export function pickStore(ctx: MyContext, m: Membership | undefined): StoreInfo | undefined {
+/**
+ * The store to work in: the membership's own store; for a member of every shop the one they chose with the shop
+ * switcher (`preferredId`, ignored unless it is a shop of their business), else the business's first store.
+ */
+export function pickStore(
+  ctx: MyContext,
+  m: Membership | undefined,
+  preferredId?: string | null,
+): StoreInfo | undefined {
   if (!m) return undefined;
+  if (m.storeId === null && preferredId) {
+    const chosen = ctx.stores.find((s) => s.orgId === m.orgId && s.id === preferredId);
+    if (chosen) return chosen;
+  }
   return ctx.stores.find((s) => s.orgId === m.orgId && (m.storeId === null || s.id === m.storeId));
 }

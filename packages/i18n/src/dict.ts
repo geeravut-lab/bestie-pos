@@ -40,6 +40,12 @@ const th = {
   navMore: 'เพิ่มเติม',
   navMoreClose: 'ปิด',
   navMoreAbove: 'มีเมนูด้านบน',
+  shopSwitchLabel: 'ร้านที่กำลังดู',
+  shopSwitchChange: 'เปลี่ยนร้าน',
+  shopSwitchListLabel: 'เลือกร้านในเครือ',
+  shopSwitchHint: 'หน้าแรก การ์ดเมนู และทุกหน้าจะแสดงข้อมูลของร้านที่เลือก จำไว้ในเครื่องนี้',
+  shopSwitchDeviceNote:
+    'เครื่องนี้ตั้งเป็นเครื่องของร้าน {name}: หน้าขาย (โต๊ะ บิล กะ) ยังเป็นของร้าน {name} เปลี่ยนได้ที่ "เครื่องของร้าน"',
   navMoreBelow: 'มีเมนูด้านล่าง',
   navBackTo: 'กลับไป{page}',
   navDisabled: 'ปิดอยู่ในร้านนี้',
@@ -3932,6 +3938,13 @@ const en = {
   navMore: 'More',
   navMoreClose: 'Close',
   navMoreAbove: 'More above',
+  shopSwitchLabel: 'Shop you are viewing',
+  shopSwitchChange: 'Change shop',
+  shopSwitchListLabel: 'Choose a shop of your business',
+  shopSwitchHint:
+    'The home page, its cards and every page show the shop you choose. Remembered on this device.',
+  shopSwitchDeviceNote:
+    'This device is set up as a device of {name}: the sales screens (tables, bills, shift) stay with {name}. Change it under "Shop devices".',
   navMoreBelow: 'More below',
   navBackTo: 'Back to {page}',
   navDisabled: 'Off for this store',

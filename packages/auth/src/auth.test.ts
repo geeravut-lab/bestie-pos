@@ -198,6 +198,13 @@ describe('pickStore', () => {
     expect(pickStore(ctx, { orgId: 'o1', storeId: null } as Membership)?.id).toBe('a');
     expect(pickStore(ctx, { orgId: 'o3', storeId: null } as Membership)).toBeUndefined();
   });
+  it('a member of every shop gets the shop they chose; a chosen shop of another business or a scoped member is ignored', () => {
+    const all = { orgId: 'o1', storeId: null } as Membership;
+    expect(pickStore(ctx, all, 'b')?.id).toBe('b');
+    expect(pickStore(ctx, all, 'c')?.id).toBe('a'); // shop of another business
+    expect(pickStore(ctx, all, 'gone')?.id).toBe('a'); // removed shop
+    expect(pickStore(ctx, { orgId: 'o1', storeId: 'a' } as Membership, 'b')?.id).toBe('a');
+  });
 });
 
 describe('providers', () => {

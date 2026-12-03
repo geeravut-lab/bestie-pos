@@ -28,6 +28,8 @@ export type ShellProps = {
   onNavigate: (path: string, replace?: boolean) => void;
   /** Path being loaded right now → spinner on that item + progress bar (spinner rule). */
   pendingPath?: string | null;
+  /** Shown at the top of the phone "More" sheet (the shop switcher of a member of several shops). */
+  moreTop?: ReactNode;
   /** Right side of the top bar (language switch, bell, …). */
   headerRight?: ReactNode;
   children: ReactNode;
@@ -101,6 +103,7 @@ export function AppShell({
   onNavigate,
   pendingPath = null,
   headerRight,
+  moreTop,
   children,
 }: ShellProps) {
   const { t } = useI18n();
@@ -238,6 +241,7 @@ export function AppShell({
                 <Icon name="close" />
               </button>
             </div>
+            {moreTop ? <div className="more-top">{moreTop}</div> : null}
             <MoreList>
               {more.map((id) =>
                 link(id, 'sheet-item', (n) => (

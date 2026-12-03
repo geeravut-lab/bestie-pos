@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
-import { Notice } from '@bestie/auth';
+import { Notice, saveShopChoice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
-import { setDeviceBinding } from '@bestie/offline';
+import { setDeviceBinding, useDeviceBinding } from '@bestie/offline';
 
 type DeviceRow = {
   id: string;
@@ -27,11 +27,14 @@ export function DeviceChoices({
   ctx,
   storeId,
   kitchen = false,
+  all = false,
   onPicked,
 }: {
   ctx: PageContext;
   storeId: string;
   kitchen?: boolean;
+  /** Every active device of the shop, till and kitchen screens together, each with its kind (moving a device). */
+  all?: boolean;
   onPicked?: () => void;
 }) {
   const { t } = useI18n();
@@ -45,7 +48,9 @@ export function DeviceChoices({
         .select('id, store_id, name, code, role, station, revenue_pos_id, reader_id')
         .eq('store_id', storeId)
         .eq('active', true);
-      const r = await (kitchen ? q.eq('role', 'kds') : q.neq('role', 'kds')).order('name');
+      const r = await (all ? q : kitchen ? q.eq('role', 'kds') : q.neq('role', 'kds')).order(
+        'name',
+      );
       if (!live) return;
       if (r.error) setFailed(true);
       else setRows((r.data ?? []) as unknown as DeviceRow[]);
@@ -53,7 +58,7 @@ export function DeviceChoices({
     return () => {
       live = false;
     };
-  }, [ctx.client, storeId, kitchen]);
+  }, [ctx.client, storeId, kitchen, all]);
   const use = async (d: DeviceRow) => {
     setDeviceBinding({
       deviceId: d.id,
@@ -77,6 +82,7 @@ export function DeviceChoices({
         {(rows ?? []).map((d) => (
           <AsyncButton key={d.id} onClick={() => use(d)}>
             {fmt(t.planPickUse, { name: d.name })}
+            {all ? ` · ${(t as Record<string, string>)[`deviceRole_${d.role}`] ?? d.role}` : ''}
           </AsyncButton>
         ))}
         <AsyncButton variant="secondary" onClick={() => ctx.navigate('/devices')}>
@@ -103,6 +109,61 @@ export function NeedsDevice({ ctx, kitchen = false }: { ctx: PageContext; kitche
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A till screen always works for the shop the DEVICE is set up as (its bill numbers, receipt series and POS ID belong
+ * to that shop). When the owner chose another shop in the shop switcher, say so at the top of the till screen and
+ * offer the two ways out: move this device to the chosen shop, or look at the device's own shop (owner report 3 Dec
+ * 2026: "after switching shop the Orders page still shows the restaurant's orders").
+ */
+export function OtherShopNotice({ ctx }: { ctx: PageContext }) {
+  const { t } = useI18n();
+  const binding = useDeviceBinding();
+  const viewed = ctx.homeStoreId ?? null;
+  const differs = Boolean(binding && viewed && binding.storeId !== viewed);
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!differs || !binding || !viewed) return;
+    let live = true;
+    void ctx.client
+      .from('stores')
+      .select('id, name')
+      .in('id', [binding.storeId, viewed])
+      .then((r) => {
+        if (!live || r.error) return;
+        setNames(
+          Object.fromEntries(
+            ((r.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]),
+          ),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [differs, binding, viewed, ctx.client]);
+  if (!differs || !binding || !viewed) return null;
+  const own = names[binding.storeId] ?? '…';
+  const view = names[viewed] ?? '…';
+  return (
+    <section className="card device-question other-shop" aria-labelledby="other-shop">
+      <h2 id="other-shop">{fmt(t.posOtherShopTitle, { shop: own })}</h2>
+      <p className="muted">{fmt(t.posOtherShopHint, { shop: own, view, device: binding.name })}</p>
+      <DeviceChoices ctx={ctx} storeId={viewed} all />
+      <div className="actions">
+        <AsyncButton
+          variant="secondary"
+          onClick={async () => {
+            const { data } = await ctx.client.auth.getSession();
+            const user = data.session?.user.id;
+            if (user) saveShopChoice(user, ctx.orgId, binding.storeId);
+          }}
+        >
+          {fmt(t.posOtherShopBack, { shop: own })}
+        </AsyncButton>
+      </div>
+    </section>
   );
 }
 

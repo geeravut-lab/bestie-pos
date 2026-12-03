@@ -3098,6 +3098,10 @@ const th = {
   calViewPlace: 'ดูตามห้อง/เตียง',
   calViewPlan: 'ผังห้อง / เตียง',
   lockDeviceOfShop: '{device} · ร้าน {shop}',
+  posOtherShopTitle: 'หน้านี้แสดงข้อมูลของร้าน {shop} (ร้านของเครื่องนี้)',
+  posOtherShopHint:
+    'คุณเลือกดูร้าน {view} อยู่ แต่เครื่อง "{device}" เป็นเครื่องของร้าน {shop} หน้าขาย โต๊ะ ออเดอร์ ครัว และกะ จึงยังเป็นของร้าน {shop} — ถ้าจะใช้เครื่องนี้กับร้าน {view} ให้เลือกเครื่องของร้าน {view} ด้านล่าง (เครื่องจะล็อกเพื่อให้พนักงานของร้านนั้นใส่ PIN)',
+  posOtherShopBack: 'กลับไปดูร้าน {shop}',
   posMoveTitle: 'เครื่องนี้ยังเป็นเครื่องของร้าน {shop}',
   posMoveHint:
     'คุณกำลังดูร้าน {view} แต่เครื่องนี้ยังตั้งเป็น "{device}" ของร้าน {shop} หน้าเลือกพนักงาน การขาย และผังโต๊ะ/ห้องจึงยังเป็นของร้าน {shop} ถ้าจะใช้เครื่องนี้กับร้าน {view} ให้เลือกเครื่องด้านล่าง แล้วเครื่องจะล็อกให้คนของร้านนั้นกด PIN เข้า',
@@ -7215,6 +7219,10 @@ const en = {
   calViewPlace: 'By room / bed',
   calViewPlan: 'Room / bed plan',
   lockDeviceOfShop: '{device} · {shop}',
+  posOtherShopTitle: 'This page shows {shop} (the shop of this device)',
+  posOtherShopHint:
+    'You are viewing {view}, but the device "{device}" belongs to {shop}, so its sell, table, order, kitchen and shift screens are still for {shop}. To use this device for {view}, pick one of {view}\'s devices below (the device locks so that shop\'s staff can enter their PIN).',
+  posOtherShopBack: 'Go back to viewing {shop}',
   posMoveTitle: 'This device still works for {shop}',
   posMoveHint:
     'You are viewing {view}, but this device is still set up as "{device}" of {shop}, so the Who\'s working list, selling and the table / room plan stay with {shop}. To use this device for {view}, pick one of its devices below; the device then locks so that a person of that shop unlocks it with their PIN.',

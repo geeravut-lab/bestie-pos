@@ -162,6 +162,26 @@ describe('<StockPage>', () => {
     );
   });
 
+  it('Back from a recipe opened through "used in" returns to the item details, not out of the page', async () => {
+    const db = fakeDb(tables());
+    mount(ctx(db.client));
+    const card = (await screen.findByText('Rice noodles')).closest('li')!;
+    await userEvent.click(within(card).getByRole('button', { name: /Used in 1 dishes/ }));
+    let panel = await screen.findByRole('region', { name: 'Details: Rice noodles' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Open the recipe' }));
+    await screen.findByLabelText('Pick a menu item');
+    // the device / browser Back
+    history.back();
+    panel = await screen.findByRole('region', { name: 'Details: Rice noodles' });
+    expect(within(panel).getByText('Pad Thai')).toBeTruthy();
+    // and the button above the recipe does the same
+    await userEvent.click(within(panel).getByRole('button', { name: 'Open the recipe' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Back to the dishes that use Rice noodles/ }),
+    );
+    expect(await screen.findByRole('region', { name: 'Details: Rice noodles' })).toBeTruthy();
+  });
+
   it('a wrong number is refused before anything is sent', async () => {
     const db = fakeDb(tables());
     mount(ctx(db.client));

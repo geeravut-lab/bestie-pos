@@ -38,7 +38,7 @@ import type {
 } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, useBackLayer } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
@@ -111,6 +111,16 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
   const canSee = canEdit || ctx.permissions.includes('stock.view');
   const [tab, setTab] = useState<Tab>('items');
   const [openDish, setOpenDish] = useState('');
+  // a recipe opened from an item's "used in N dishes": Back (or the button above the recipe) returns to that item's
+  // details with the list of dishes, so the next dish is one tap away (owner report 4 Dec 2026)
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [reopen, setReopen] = useState<string | null>(null);
+  const backToUsedIn = () => {
+    setReopen(returnTo);
+    setReturnTo(null);
+    setTab('items');
+  };
+  useBackLayer(tab === 'recipes' && returnTo !== null, backToUsedIn);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const data = useRemote<Loaded>(
@@ -268,7 +278,11 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
             role="tab"
             className="tab"
             aria-selected={tab === k}
-            onClick={() => setTab(k)}
+            onClick={() => {
+              setReturnTo(null);
+              setReopen(null);
+              setTab(k);
+            }}
           >
             {tx(t, `stockTab_${k}`)}
           </button>
@@ -282,8 +296,11 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
       {d && tab === 'items' ? (
         <ItemsTab
-          onOpenDish={(id) => {
+          initialDetail={reopen}
+          onOpenDish={(id, from) => {
             setOpenDish(id);
+            setReturnTo(from);
+            setReopen(null);
             setTab('recipes');
           }}
           ctx={ctx}
@@ -294,6 +311,13 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           fail={fail}
           done={done}
         />
+      ) : null}
+      {d && tab === 'recipes' && returnTo ? (
+        <div className="actions">
+          <button type="button" className="btn btn-secondary" onClick={backToUsedIn}>
+            {t.stockBackToUsedIn.replace('{name}', nameOf(returnTo))}
+          </button>
+        </div>
       ) : null}
       {d && tab === 'recipes' ? (
         <RecipesTab
@@ -419,10 +443,14 @@ function ItemsTab({
   fail,
   done,
   onOpenDish,
-}: Common & { onOpenDish: (menuItemId: string) => void }) {
+  initialDetail = null,
+}: Common & {
+  onOpenDish: (menuItemId: string, fromItemId: string) => void;
+  initialDetail?: string | null;
+}) {
   const { t, lang } = useI18n();
   const [receive, setReceive] = useState<{ item: StockItem; pack?: string } | null>(null);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(initialDetail);
   const [batch, setBatch] = useState(false);
   const detailItem = d.items.find((i) => i.id === detail);
   const [form, setForm] = useState<{
@@ -452,7 +480,7 @@ function ItemsTab({
   const [panel, setPanel] = useState<{
     id: string;
     kind: 'detail' | 'receive' | 'edit' | 'add' | (typeof KINDS)[number];
-  } | null>(null);
+  } | null>(initialDetail ? { id: initialDetail, kind: 'detail' } : null);
   const [dirty, setDirty] = useState(false);
   const [warn, setWarn] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -591,7 +619,7 @@ function ItemsTab({
             money={money}
             onClose={closePanel}
             onDone={saved}
-            onOpenDish={onOpenDish}
+            onOpenDish={(dish) => onOpenDish(dish, detailItem.id)}
             fail={fail}
           />
           {!isSimplePrep(detailItem) ? (

@@ -42,6 +42,7 @@ import { AsyncButton, Spinner, useBackLayer, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
+import { RecipeImport } from './RecipeImport';
 import { StockImport } from './StockImport';
 import { bpsToPct, pctToBps, ReceiveForm, StockItemDetail } from './StockLots';
 import {
@@ -1013,6 +1014,16 @@ function ItemsTab({
       <CountSheet items={d.items} shop={d.shop} />
       {canEdit ? (
         <StockImport ctx={ctx} storeId={storeId} money={money} fail={fail} done={done} />
+      ) : null}
+      {canEdit ? (
+        <RecipeImport
+          ctx={ctx}
+          storeId={storeId}
+          menu={d.menu}
+          items={d.items}
+          recipes={d.recipes}
+          done={done}
+        />
       ) : null}
       {canEdit && !batch ? <QueuedReceipts ctx={ctx} storeId={storeId} /> : null}
       {canEdit && !batch ? (

@@ -51,6 +51,7 @@ export * from './shopInfo';
 export * from './stock';
 export * from './recipeDraft';
 export * from './stockImport';
+export * from './recipeImport';
 export * from './stockOps';
 export * from './receiveScan';
 export * from './pnl';

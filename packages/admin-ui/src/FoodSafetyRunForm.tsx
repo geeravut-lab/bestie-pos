@@ -4,16 +4,19 @@ import {
   MENU_IMAGE_MAX_BYTES,
   answerPasses,
   answerPayload,
+  classifyFailure,
   formatValueTenths,
   fsLabel,
+  fsOfflineOk,
   runProblems,
 } from '@bestie/core';
-import type { FsAction, FsDraftAnswer, FsItem, FsTemplate } from '@bestie/core';
+import type { FsAction, FsDraftAnswer, FsItem, FsTemplate, OutboxOp } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import { AsyncButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { enqueue, useOnline } from '@bestie/offline';
 import { preparePicture } from './imagePrep';
 import type { PreparedPicture } from './imagePrep';
 import { tx } from './stockInput';
@@ -31,21 +34,35 @@ export function rangeText(t: Dict, it: FsItem): string {
   return fmt(t.fsRangeMax, { max: formatValueTenths(it.maxV ?? 0), unit });
 }
 
-/** One checklist filled on a tablet / phone: a tap per yes-no, a number field, a photo; a failed item asks what was done. */
+/** The outbox function a check saved with no signal is replayed through (its client id makes a replay return the first answer). */
+export const FS_SUBMIT_FN = 'submit_food_safety_run';
+
+/**
+ * One checklist filled on a tablet / phone: a tap per yes-no, a number field, a photo; a failed item asks what was done.
+ * With no signal (or when the signal drops while saving) a checklist without a photo item is kept on the device and sent by
+ * the outbox with the same client id and the moment it was filled (`filled_at`); the server decides on-time / late from that
+ * moment when it is believable (last 48 hours, not in the future). A photo needs signal, so such a check waits on the screen.
+ */
 export function FoodSafetyRunForm({
   ctx,
+  storeId,
   template,
   slotAt,
   onDone,
+  onQueued,
   onCancel,
 }: {
   ctx: PageContext;
+  storeId: string;
   template: FsTemplate;
   slotAt: string | null;
   onDone: (result: { failed: number; criticalFailed: number }) => void;
+  /** saved on this device; `filledAt` is the device's ISO time */
+  onQueued: (filledAt: string) => void;
   onCancel: () => void;
 }) {
   const { t, lang } = useI18n();
+  const online = useOnline();
   const [answers, setAnswers] = useState<Record<string, FsDraftAnswer>>({});
   const [photos, setPhotos] = useState<Record<string, PreparedPicture>>({});
   const [note, setNote] = useState('');
@@ -71,35 +88,71 @@ export function FoodSafetyRunForm({
     if (missing.length > 0) return setError(t.fsMissing);
     if (needAction.length > 0) return setError(t.fsNeedAction);
     setError(null);
-    const r = await ctx.client.rpc('submit_food_safety_run', {
-      p: {
-        client_id: clientId,
-        template_id: template.id,
-        slot_at: slotAt,
-        note: note.trim() || null,
-        answers: template.items.map((it) => {
-          const pic = photos[it.id];
-          return {
-            ...answerPayload(it, answers[it.id] ?? {}),
-            ...(pic ? { photo: { mime: pic.mime, data: pic.base64 } } : {}),
-          };
-        }),
+    const base = {
+      client_id: clientId,
+      template_id: template.id,
+      slot_at: slotAt,
+      note: note.trim() || null,
+    };
+    // kept on the device: no photo (proof that needs signal), the shop (for the waiting list) and when it was filled
+    const filledAt = new Date().toISOString();
+    const op: OutboxOp = {
+      kind: 'rpc',
+      fn: FS_SUBMIT_FN,
+      args: {
+        p: {
+          ...base,
+          store_id: storeId,
+          filled_at: filledAt,
+          answers: template.items.map((it) => answerPayload(it, answers[it.id] ?? {})),
+        },
       },
-    });
-    if (r.error)
-      return setError(
-        r.error.code === '42501'
-          ? t.fsNotYourRole
-          : r.error.code === '23505'
-            ? t.fsAlreadyDone
-            : r.error.code === '0A000'
-              ? t.fsOff
-              : r.error.code === '23514'
-                ? t.fsNeedAction
-                : t.err_save_failed,
-      );
-    const d = (r.data ?? {}) as { failed?: number; critical_failed?: number };
-    onDone({ failed: Number(d.failed ?? 0), criticalFailed: Number(d.critical_failed ?? 0) });
+    };
+    const queue = async () => {
+      if (!fsOfflineOk(template)) return setError(t.fsoPhotoNeedsSignal);
+      await enqueue(op);
+      onQueued(filledAt);
+    };
+    if (!online) return queue();
+    let e: { code?: string; message?: string } | null;
+    try {
+      const r = await ctx.client.rpc(FS_SUBMIT_FN, {
+        p: {
+          ...base,
+          answers: template.items.map((it) => {
+            const pic = photos[it.id];
+            return {
+              ...answerPayload(it, answers[it.id] ?? {}),
+              ...(pic ? { photo: { mime: pic.mime, data: pic.base64 } } : {}),
+            };
+          }),
+        },
+      });
+      e = r.error;
+      if (!e) {
+        const d = (r.data ?? {}) as { failed?: number; critical_failed?: number };
+        return onDone({
+          failed: Number(d.failed ?? 0),
+          criticalFailed: Number(d.critical_failed ?? 0),
+        });
+      }
+    } catch {
+      e = { message: 'network' };
+    }
+    // the signal dropped while saving: keep it (same client id, so a copy that did arrive is never saved twice)
+    if (classifyFailure(op, e) === 'retry') return queue();
+    const code = e?.code;
+    return setError(
+      code === '42501'
+        ? t.fsNotYourRole
+        : code === '23505'
+          ? t.fsAlreadyDone
+          : code === '0A000'
+            ? t.fsOff
+            : code === '23514'
+              ? t.fsNeedAction
+              : t.err_save_failed,
+    );
   };
 
   return (

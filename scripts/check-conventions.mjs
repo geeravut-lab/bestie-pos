@@ -80,7 +80,8 @@ for (const file of walk(ROOT)) {
   // 2. Thai literals in source: only the dictionary and tests may contain them.
   // aiPrompts.ts holds the prompt screener (Thai matching patterns); line-messages.ts is the LINE bot's own reply catalogue;
   // stockImport.ts matches Thai spreadsheet headers and unit words (input patterns, never shown on a screen); deliveryMoney.ts matches
-  // the Thai column headers of a delivery platform's statement (input patterns too).
+  // the Thai column headers of a delivery platform's statement (input patterns too); recipeImport.ts matches the Thai headers and
+  // unit words of a recipe spreadsheet (input patterns, never shown).
   if (
     isSource &&
     r !== 'packages/i18n/src/dict.ts' &&
@@ -88,6 +89,7 @@ for (const file of walk(ROOT)) {
     r !== 'functions/src/line-messages.ts' &&
     r !== 'packages/core/src/stockImport.ts' &&
     r !== 'packages/core/src/deliveryMoney.ts' &&
+    r !== 'packages/core/src/recipeImport.ts' &&
     !isTest(r)
   ) {
     lines.forEach((l, i) => {

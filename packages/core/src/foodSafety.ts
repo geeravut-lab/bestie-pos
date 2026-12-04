@@ -98,7 +98,10 @@ export type FsRun = {
   templateId: string;
   name: string;
   slotAt: string | null;
+  /** when the check was filled (the device's time for a check sent later, bounded by the server) */
   at: string;
+  /** when it reached the server (null from a database before migration 116) */
+  receivedAt: string | null;
   onTime: boolean | null;
   failed: number;
   criticalFailed: number;
@@ -198,6 +201,7 @@ export function parseFsLog(v: unknown): FsLog {
         name: str(r.name),
         slotAt: optStr(r.slot_at),
         at: str(r.at),
+        receivedAt: optStr(r.received_at),
         onTime: r.on_time === true ? true : r.on_time === false ? false : null,
         failed: num(r.failed),
         criticalFailed: num(r.critical_failed),
@@ -306,6 +310,21 @@ export function answerPayload(item: FsItem, a: FsDraftAnswer): Record<string, un
     out.action_note = (a.actionNote ?? '').trim() || null;
   }
   return out;
+}
+
+/**
+ * Can this checklist be saved with no signal? Not when it has a photo item: a photo is proof that needs signal (the device
+ * queue is no place for it), so such a check waits on the screen until the signal returns.
+ */
+export const fsOfflineOk = (tpl: Pick<FsTemplate, 'items'>): boolean =>
+  !tpl.items.some((i) => i.kind === 'photo');
+
+/** Did this run reach the server well after it was filled (a check saved offline)? */
+export function fsSentLater(run: Pick<FsRun, 'at' | 'receivedAt'>, minutes = 5): boolean {
+  if (!run.receivedAt) return false;
+  const a = Date.parse(run.at);
+  const b = Date.parse(run.receivedAt);
+  return Number.isFinite(a) && Number.isFinite(b) && b - a > minutes * 60_000;
 }
 
 /** A checklist's or an item's name in the screen's language (English falls back to Thai). */

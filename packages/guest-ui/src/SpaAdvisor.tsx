@@ -12,7 +12,7 @@ import {
 import type { SpaAdvice, SpaAnswers, SpaFlag, SpaInfo } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ChoiceSheet } from '@bestie/ui';
 import { loadSpaInfo } from './bookingApi';
 
 const tx = (t: Dict, key: string): string => (t as Record<string, string>)[key] ?? key;
@@ -47,33 +47,32 @@ export function SpaAdvisor({
 
   const toggle = <T extends string>(list: readonly T[], v: T): T[] =>
     list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
-  const radio = <T extends string>(
+  // one choice from a short list: a labelled drop-down (owner order 4 Dec 2026), "no preference" first
+  const pick = <T extends string>(
+    id: string,
     name: string,
     values: readonly T[],
     current: T | null,
     label: (v: T) => string,
     set: (v: T | null) => void,
   ) => (
-    <div className="chips" role="radiogroup" aria-label={name}>
-      <button
-        type="button"
-        className="chip"
-        aria-pressed={current === null}
-        onClick={() => set(null)}
+    <div className="form-row">
+      <label className="label" htmlFor={id}>
+        {name}
+      </label>
+      <select
+        id={id}
+        className="field"
+        value={current ?? ''}
+        onChange={(e) => set(e.target.value === '' ? null : (e.target.value as T))}
       >
-        {t.spaAny}
-      </button>
-      {values.map((v) => (
-        <button
-          key={v}
-          type="button"
-          className="chip"
-          aria-pressed={current === v}
-          onClick={() => set(v)}
-        >
-          {label(v)}
-        </button>
-      ))}
+        <option value="">{t.spaAny}</option>
+        {values.map((v) => (
+          <option key={v} value={v}>
+            {label(v)}
+          </option>
+        ))}
+      </select>
     </div>
   );
   const name = (id: string): string => {
@@ -87,42 +86,30 @@ export function SpaAdvisor({
     <section className="card spa-advisor" aria-label={t.spaTitle}>
       <h2>{t.spaTitle}</h2>
       <p className="muted">{t.spaIntro}</p>
-      <fieldset className="form-row">
-        <legend className="label">{t.spaGoal}</legend>
-        {radio(
-          t.spaGoal,
-          SPA_GOALS,
-          answers.goal,
-          (v) => tx(t, `spaGoal_${v}`),
-          (v) => setAnswers({ ...answers, goal: v }),
-        )}
-      </fieldset>
-      <fieldset className="form-row">
-        <legend className="label">{t.spaPressure}</legend>
-        {radio(
-          t.spaPressure,
-          SPA_PRESSURES,
-          answers.pressure,
-          (v) => tx(t, `spaPressure_${v}`),
-          (v) => setAnswers({ ...answers, pressure: v }),
-        )}
-      </fieldset>
-      <fieldset className="form-row">
-        <legend className="label">{t.spaAreas}</legend>
-        <div className="chips">
-          {SPA_AREAS.map((a) => (
-            <button
-              key={a}
-              type="button"
-              className="chip"
-              aria-pressed={answers.areas.includes(a)}
-              onClick={() => setAnswers({ ...answers, areas: toggle(answers.areas, a) })}
-            >
-              {tx(t, `spaArea_${a}`)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {pick(
+        'spa-goal',
+        t.spaGoal,
+        SPA_GOALS,
+        answers.goal,
+        (v) => tx(t, `spaGoal_${v}`),
+        (v) => setAnswers({ ...answers, goal: v }),
+      )}
+      {pick(
+        'spa-pressure',
+        t.spaPressure,
+        SPA_PRESSURES,
+        answers.pressure,
+        (v) => tx(t, `spaPressure_${v}`),
+        (v) => setAnswers({ ...answers, pressure: v }),
+      )}
+      <div className="form-row">
+        <ChoiceSheet
+          label={t.spaAreas}
+          options={SPA_AREAS.map((a) => ({ value: a, label: tx(t, `spaArea_${a}`) }))}
+          value={answers.areas}
+          onChange={(areas) => setAnswers({ ...answers, areas })}
+        />
+      </div>
       <fieldset className="form-row">
         <legend className="label">{t.spaFlags}</legend>
         {SPA_FLAGS.map((f) => (

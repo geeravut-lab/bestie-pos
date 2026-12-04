@@ -488,6 +488,12 @@ describe('<MenuPage> food information', () => {
     await userEvent.click(within(itemRow('Pad Thai')).getByRole('button', { name: 'Edit' }));
     return within(itemRow('Pad Thai'));
   };
+  const pickTags = async (row: ReturnType<typeof within>, names: string[]) => {
+    await userEvent.click(row.getByRole('button', { name: /Ingredients and diet labels/ }));
+    const sheet = within(row.getByRole('dialog', { name: 'Ingredients and diet labels' }));
+    for (const n of names) await userEvent.click(sheet.getByRole('button', { name: n }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Confirm' }));
+  };
 
   it('marks dishes whose food information the shop has not confirmed', async () => {
     mount(ctx(fakeDb(tables()).client));
@@ -498,8 +504,8 @@ describe('<MenuPage> food information', () => {
   it('saves tags, spice, "checked" and the recommendation with the dish', async () => {
     const db = fakeDb(tables());
     const row = await edit(db);
-    await userEvent.click(row.getByRole('button', { name: 'peanuts' }));
-    await userEvent.click(row.getByRole('button', { name: 'shellfish' }));
+    // the tags are picked in a sheet behind one button and count only after Confirm (owner order 4 Dec 2026)
+    await pickTags(row, ['peanuts', 'shellfish']);
     await userEvent.selectOptions(row.getByLabelText('Spice level'), '1');
     await userEvent.click(row.getByLabelText(/The shop has checked this/));
     await userEvent.click(row.getByLabelText("Shop's recommendation"));
@@ -509,7 +515,7 @@ describe('<MenuPage> food information', () => {
       table: 'menu_items',
       op: 'update',
       values: {
-        tags: ['contains_peanut', 'contains_shellfish'],
+        tags: ['contains_shellfish', 'contains_peanut'], // the list's order
         spice_level: 1,
         dietary_verified: true,
         highlight: true,
@@ -520,8 +526,7 @@ describe('<MenuPage> food information', () => {
   it('a self-contradicting set of tags cannot be marked as checked', async () => {
     const db = fakeDb(tables());
     const row = await edit(db);
-    await userEvent.click(row.getByRole('button', { name: 'Vegetarian' }));
-    await userEvent.click(row.getByRole('button', { name: 'pork' }));
+    await pickTags(row, ['Vegetarian', 'pork']);
     expect(row.getByText(/contradict/)).toBeTruthy();
     expect((row.getByLabelText(/The shop has checked this/) as HTMLInputElement).disabled).toBe(
       true,
@@ -551,7 +556,10 @@ describe('<MenuPage> food information', () => {
     const row = await edit(db, client);
     await userEvent.click(row.getByRole('button', { name: 'Draft with AI from the dish name' }));
     expect(await row.findByText(/Drafted by AI/)).toBeTruthy();
-    expect(row.getByRole('button', { name: 'egg' }).getAttribute('aria-pressed')).toBe('true');
+    expect(row.getByText('shellfish, egg')).toBeTruthy(); // the chosen tags under the button, in the list's order
+    expect(row.getByRole('button', { name: /Ingredients and diet labels/ }).textContent).toContain(
+      '2 selected',
+    );
     expect((row.getByLabelText('Spice level') as HTMLSelectElement).value).toBe('2');
     expect((row.getByLabelText(/The shop has checked this/) as HTMLInputElement).checked).toBe(
       false,

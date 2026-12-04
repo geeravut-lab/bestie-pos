@@ -154,7 +154,7 @@ describe('splitting a bill', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Split bill' }));
     const sheet = await screen.findByRole('dialog', { name: 'Split bill' });
     await userEvent.click(within(sheet).getByRole('tab', { name: 'By seat' }));
-    await userEvent.click(within(sheet).getByRole('radio', { name: 'Seat 2' }));
+    await userEvent.selectOptions(within(sheet).getByLabelText('Seat to split off'), '2');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Split into a new bill' }));
     await waitFor(async () => expect(await listOpenOrders(STORE)).toHaveLength(2));
     const target = (await listOpenOrders(STORE)).find((o) => o.id !== A)!;

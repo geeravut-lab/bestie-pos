@@ -7,7 +7,7 @@ type CountKey = 'adults' | 'children' | GenderKey;
 /**
  * Party chips (restaurant ops round 5): who sits at the table as GROUP counts — adults, children, the kind of party and
  * where the guests come from; gender counts only when the shop's switch is on. Never a name or anything about one person.
- * Every tap hands the whole new party to `onChange` (the till saves it locally and queues it like the guest count).
+ * Kind of party and origin are labelled drop-downs (owner order 4 Dec 2026). Every change hands the whole new party to `onChange` (the till saves it locally and queues it like the guest count).
  */
 export function PartyChips({
   party,
@@ -60,37 +60,45 @@ export function PartyChips({
         {stepper('adults', 99)}
         {stepper('children', 99)}
       </div>
-      <p className="label" id={`${idPrefix}-type`}>
-        {t.pzType}
-      </p>
-      <div className="chips" role="group" aria-labelledby={`${idPrefix}-type`}>
-        {PARTY_TYPES.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className="chip"
-            aria-pressed={p.type === k}
-            onClick={() => set({ type: p.type === k ? undefined : k })}
-          >
-            {t[`pzType_${k}`]}
-          </button>
-        ))}
+      <div className="form-row">
+        <label className="label" htmlFor={`${idPrefix}-type`}>
+          {t.pzType}
+        </label>
+        <select
+          id={`${idPrefix}-type`}
+          className="field"
+          value={p.type ?? ''}
+          onChange={(e) =>
+            set({ type: e.target.value ? (e.target.value as Party['type']) : undefined })
+          }
+        >
+          <option value="">{t.pzNotSet}</option>
+          {PARTY_TYPES.map((k) => (
+            <option key={k} value={k}>
+              {t[`pzType_${k}`]}
+            </option>
+          ))}
+        </select>
       </div>
-      <p className="label" id={`${idPrefix}-origin`}>
-        {t.pzOrigin}
-      </p>
-      <div className="chips" role="group" aria-labelledby={`${idPrefix}-origin`}>
-        {PARTY_ORIGINS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className="chip"
-            aria-pressed={p.origin === k}
-            onClick={() => set({ origin: p.origin === k ? undefined : k })}
-          >
-            {t[`pzOrigin_${k}`]}
-          </button>
-        ))}
+      <div className="form-row">
+        <label className="label" htmlFor={`${idPrefix}-origin`}>
+          {t.pzOrigin}
+        </label>
+        <select
+          id={`${idPrefix}-origin`}
+          className="field"
+          value={p.origin ?? ''}
+          onChange={(e) =>
+            set({ origin: e.target.value ? (e.target.value as Party['origin']) : undefined })
+          }
+        >
+          <option value="">{t.pzNotSet}</option>
+          {PARTY_ORIGINS.map((k) => (
+            <option key={k} value={k}>
+              {t[`pzOrigin_${k}`]}
+            </option>
+          ))}
+        </select>
       </div>
       {gender ? (
         <>

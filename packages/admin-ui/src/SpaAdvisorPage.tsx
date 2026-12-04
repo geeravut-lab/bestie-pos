@@ -10,7 +10,7 @@ import {
 import type { SpaTag } from '@bestie/core';
 import { fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, ChoiceSheet, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { PrintPortal } from './PrintPortal';
@@ -85,12 +85,6 @@ export function SpaAdvisorPage({ ctx }: { ctx: PageContext }) {
     );
   const { services, signoff } = data.data;
   const tagsOf = (s: Svc): SpaTag[] => draft[s.id] ?? s.tags;
-  const flip = (s: Svc, tag: SpaTag) => {
-    const cur = tagsOf(s);
-    const next = cur.includes(tag) ? cur.filter((x) => x !== tag) : [...cur, tag];
-    if (next.length > 6) return;
-    setDraft({ ...draft, [s.id]: next });
-  };
   const save = async (s: Svc) => {
     setNote(null);
     const r = await ctx.client.rpc('save_spa_tags', { p_item: s.id, p_tags: tagsOf(s) });
@@ -213,19 +207,14 @@ export function SpaAdvisorPage({ ctx }: { ctx: PageContext }) {
         {services.map((s) => (
           <fieldset key={s.id} className="form-row" disabled={!canEdit}>
             <legend className="label">{guestName(s.name, lang)}</legend>
-            <div className="chips">
-              {SPA_TAGS.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  className="chip"
-                  aria-pressed={tagsOf(s).includes(tag)}
-                  onClick={() => flip(s, tag)}
-                >
-                  {tx(t, `saTag_${tag}`)}
-                </button>
-              ))}
-            </div>
+            <ChoiceSheet
+              label={fmt(t.saTypesOf, { name: guestName(s.name, lang) })}
+              options={SPA_TAGS.map((tag) => ({ value: tag, label: tx(t, `saTag_${tag}`) }))}
+              value={tagsOf(s)}
+              max={6}
+              disabled={!canEdit}
+              onChange={(next) => setDraft({ ...draft, [s.id]: next.slice(0, 6) })}
+            />
             {draft[s.id] ? (
               <AsyncButton variant="secondary" onClick={() => save(s)}>
                 {t.nwSave}

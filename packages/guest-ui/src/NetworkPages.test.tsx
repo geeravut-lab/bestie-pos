@@ -135,7 +135,8 @@ describe('<IslandPage>', () => {
     mount(<IslandPage slug="koh-phangan" />);
     expect(await screen.findByText('Palm Spa')).toBeTruthy();
     expect(screen.getByText('Kitchen')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Spa' }));
+    // the shop kinds are a labelled drop-down (owner order 4 Dec 2026)
+    await userEvent.selectOptions(screen.getByLabelText('Kind of shop'), 'spa');
     await waitFor(() => expect(screen.queryByText('Kitchen')).toBeNull());
     expect(screen.getByText('Palm Spa')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Tourist Pass/ }).getAttribute('href')).toBe(

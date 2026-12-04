@@ -190,7 +190,7 @@ test.describe('shell layout', () => {
   }) => {
     await open(page); // cashier + restaurant: no queue module
     await expect(page.locator('.nav-card', { hasText: 'เรียกคิวลูกค้า' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'คาเฟ่' }).click();
+    await page.getByLabel('ประเภทร้าน', { exact: true }).selectOption({ label: 'คาเฟ่' });
     await expect(page.locator('.nav-card', { hasText: 'เรียกคิวลูกค้า' })).toHaveCount(1);
   });
 
@@ -204,9 +204,9 @@ test.describe('shell layout', () => {
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
   });
 
-  test('role chips switch the home cards', async ({ page }) => {
+  test('the role drop-down switches the home cards', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'ครัวและบาร์' }).click();
+    await page.getByLabel('ดูหน้าแรกของ', { exact: true }).selectOption({ label: 'ครัวและบาร์' });
     await expect(page.locator('.nav-card')).toHaveCount(1); // the kitchen screen (the time clock is off in this shop: hidden)
     await expect(page.locator('.nav-card', { hasText: 'จอครัว' })).toBeVisible();
   });

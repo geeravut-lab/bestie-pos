@@ -347,57 +347,51 @@ function Form({
           setNote(advisorNote);
         }}
       />
-      <fieldset className="form-row">
-        <legend className="label">{t.bkStepService}</legend>
-        <div className="chips">
+      <div className="form-row">
+        <label className="label" htmlFor="bk-service">
+          {t.bkStepService}
+        </label>
+        <select
+          id="bk-service"
+          className="field"
+          value={service}
+          onChange={(e) => {
+            setService(e.target.value);
+            setTime('');
+          }}
+        >
+          {service ? null : <option value="">{t.pickPlaceholder}</option>}
           {info.services.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="chip"
-              aria-pressed={service === s.id}
-              onClick={() => {
-                setService(s.id);
-                setTime('');
-              }}
-            >
-              {guestName(s.name, lang)} · {fmt(t.bkMinutes, { n: s.durationMin })}
-              {s.price > 0 ? ` · ${formatTHB(s.price)}` : ''}
-            </button>
+            <option key={s.id} value={s.id}>
+              {`${guestName(s.name, lang)} · ${fmt(t.bkMinutes, { n: s.durationMin })}${
+                s.price > 0 ? ` · ${formatTHB(s.price)}` : ''
+              }`}
+            </option>
           ))}
-        </div>
-      </fieldset>
+        </select>
+      </div>
       {info.providers.length > 1 ? (
-        <fieldset className="form-row">
-          <legend className="label">{t.bkStepStaff}</legend>
-          <div className="chips">
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={provider === ''}
-              onClick={() => {
-                setProvider('');
-                setTime('');
-              }}
-            >
-              {t.bkAnyone}
-            </button>
+        <div className="form-row">
+          <label className="label" htmlFor="bk-staff">
+            {t.bkStepStaff}
+          </label>
+          <select
+            id="bk-staff"
+            className="field"
+            value={provider}
+            onChange={(e) => {
+              setProvider(e.target.value);
+              setTime('');
+            }}
+          >
+            <option value="">{t.bkAnyone}</option>
             {info.providers.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="chip"
-                aria-pressed={provider === p.id}
-                onClick={() => {
-                  setProvider(p.id);
-                  setTime('');
-                }}
-              >
+              <option key={p.id} value={p.id}>
                 {p.name}
-              </button>
+              </option>
             ))}
-          </div>
-        </fieldset>
+          </select>
+        </div>
       ) : null}
       <div className="form-row">
         <label className="label" htmlFor="bk-date">

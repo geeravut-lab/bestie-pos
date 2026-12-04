@@ -119,6 +119,39 @@ describe('<FlagsPage>', () => {
     });
     expect(await screen.findByText('The module is off for every business')).toBeTruthy();
   });
+  it('GS1 Thailand is off until switched on with a permission note', async () => {
+    const db = mount(
+      (ctx) => <FlagsPage ctx={ctx} />,
+      { platform_flag_enforced: [] },
+      {
+        ...rpc,
+        platform_barcode_sources: { data: { sources: {}, last: null } },
+        set_barcode_source: { data: { gs1th: { on: true } } },
+      },
+    );
+    expect(await screen.findByText('GS1 Thailand Smart Catalog (codes 885…)')).toBeTruthy();
+    expect(screen.getByText('Off')).toBeTruthy();
+    await userEvent.type(
+      screen.getByPlaceholderText('Permission note (who allowed it, when, which letter or e-mail)'),
+      'GS1 Thailand e-mail 5 Dec',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Switch on' }));
+    await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'set_barcode_source')).toBe(true));
+    expect(db.rpcs.find((r) => r.fn === 'set_barcode_source')!.args).toEqual({
+      p: { source: 'gs1th', on: true, note: 'GS1 Thailand e-mail 5 Dec' },
+    });
+  });
+  it('says so when the database has no barcode sources yet', async () => {
+    mount(
+      (ctx) => <FlagsPage ctx={ctx} />,
+      { platform_flag_enforced: [] },
+      {
+        ...rpc,
+        platform_barcode_sources: { error: { code: '42883' } },
+      },
+    );
+    expect(await screen.findByText(/migration 117/)).toBeTruthy();
+  });
 });
 
 describe('<AnalyticsPage>', () => {

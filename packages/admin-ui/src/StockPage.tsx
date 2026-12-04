@@ -542,7 +542,8 @@ function ItemsTab({
   // product states its size
   const [lookupNote, setLookupNote] = useState<
     | { kind: 'exists'; item: StockItem }
-    | { kind: 'org' | 'off'; brand: string | null }
+    | { kind: 'org'; brand: string | null }
+    | { kind: 'off'; brand: string | null; credits: Array<'off' | 'gs1th'> }
     | { kind: 'none' | 'unavailable' | 'offline' | 'bad' }
     | null
   >(null);
@@ -640,7 +641,11 @@ function ItemsTab({
           : f,
       );
       setSuggest(p.packQty && p.unit ? { qty: p.packQty, unit: p.unit, on: true } : null);
-      setLookupNote({ kind: p.source, brand: p.brand });
+      setLookupNote(
+        p.source === 'org'
+          ? { kind: 'org', brand: p.brand }
+          : { kind: 'off', brand: p.brand, credits: p.credits ?? [p.source] },
+      );
     } catch {
       setLookupNote({ kind: 'unavailable' });
     }
@@ -964,8 +969,12 @@ function ItemsTab({
               <Notice kind="success">
                 {t.stLookupOff}
                 {lookupNote.brand ? ` · ${fmt(t.stLookupBrand, { brand: lookupNote.brand })}` : ''}
-                <br />
-                <small>{t.stLookupCredit}</small>
+                {lookupNote.credits.map((c) => (
+                  <span key={c}>
+                    <br />
+                    <small>{c === 'gs1th' ? t.stLookupCreditGs1 : t.stLookupCredit}</small>
+                  </span>
+                ))}
               </Notice>
             ) : null}
             {lookupNote?.kind === 'none' ? <p className="muted">{t.stLookupNone}</p> : null}

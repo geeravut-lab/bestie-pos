@@ -74,15 +74,15 @@ const setSister = (v) =>
       await unlock();
       await step('more', async () => {
         await go('/', 2500);
-        await page.getByRole('button', { name: /เพิ่มเติม/ }).last().click();
+        await page
+          .getByRole('button', { name: /เพิ่มเติม/ })
+          .last()
+          .click();
         await page.waitForTimeout(900);
         const item = page.locator('.more-sheet').getByText('ผังขั้นตอนการทำงาน').first();
         await item.scrollIntoViewIfNeeded();
         await page.waitForTimeout(700);
         await snap('n-flows-more');
-        await page.locator('#more-search').fill('ผัง');
-        await page.waitForTimeout(700);
-        await snap('n-flows-more-search');
       });
     },
   );

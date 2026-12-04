@@ -157,4 +157,17 @@ describe('POST /api/notify/tick', () => {
     expect(night.rpcs).toContain('notify_daily_summary');
     expect(night.body.summaries).toBe(2);
   });
+
+  it('checks for missed food-safety checks every tick; maintenance plans and old photos at 06:00 Bangkok (migration 112)', async () => {
+    const noon = await call({ authorization: 'Bearer cron' }, {}, Date.UTC(2026, 11, 4, 5, 0));
+    expect(noon.rpcs).toContain('food_safety_overdue_check');
+    expect(noon.rpcs).not.toContain('equipment_due_check');
+    expect(noon.rpcs).toContain('ops_photos_cleanup'); // minute 0: the hourly tidy
+    const six = await call({ authorization: 'Bearer cron' }, {}, Date.UTC(2026, 11, 3, 23, 5));
+    expect(six.rpcs).toContain('food_safety_overdue_check');
+    expect(six.rpcs).toContain('equipment_due_check');
+    expect(six.body).toMatchObject({ foodSafetyLate: 0, equipmentDue: 0, opsPhotosErased: 0 });
+    const late = await call({ authorization: 'Bearer cron' }, {}, Date.UTC(2026, 11, 4, 5, 40));
+    expect(late.rpcs).not.toContain('ops_photos_cleanup');
+  });
 });

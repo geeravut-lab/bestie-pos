@@ -123,6 +123,18 @@ export async function notifyTickResponse(
       {},
       f,
     ).catch(() => 0);
+    // a food-safety check nobody filled by its due time + grace tells the managers once (migration 112)
+    const fsLate = await callRpc(
+      supabaseUrl,
+      serviceRoleKey,
+      'food_safety_overdue_check',
+      {},
+      f,
+    ).catch(() => 0);
+    // 06:00: a maintenance plan that became due tells the managers once per due date
+    const eqDue = tidyHourNow(now)
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'equipment_due_check', {}, f).catch(() => 0)
+      : 0;
     const cfg = lineConfig(env);
     // guests who booked online and left a LINE / e-mail contact get one reminder shortly before the appointment
     const guests = await sendGuestReminders({
@@ -198,6 +210,10 @@ export async function notifyTickResponse(
           () => 0,
         )
       : 0;
+    // checklist photos and bills of service records are kept 13 months, then erased (the records stay)
+    const opsPhotosErased = tidyNow
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'ops_photos_cleanup', {}, f).catch(() => 0)
+      : 0;
     const webhooksErased = tidyNow
       ? await callRpc(supabaseUrl, serviceRoleKey, 'webhook_cleanup', {}, f).catch(() => 0)
       : 0;
@@ -218,6 +234,8 @@ export async function notifyTickResponse(
       pnlNotices: typeof pnlNotices === 'number' ? pnlNotices : 0,
       fridgeMissed: typeof fridgeMissed === 'number' ? fridgeMissed : 0,
       fridgeEscalated: typeof fridgeEscalated === 'number' ? fridgeEscalated : 0,
+      foodSafetyLate: typeof fsLate === 'number' ? fsLate : 0,
+      equipmentDue: typeof eqDue === 'number' ? eqDue : 0,
       portal,
       guestReminders: guests,
       tourReminders: tourGuests,
@@ -227,6 +245,7 @@ export async function notifyTickResponse(
       webhooksErased: typeof webhooksErased === 'number' ? webhooksErased : 0,
       clientPhotosErased: typeof clientPhotosErased === 'number' ? clientPhotosErased : 0,
       receiptPhotosErased: typeof receiptPhotosErased === 'number' ? receiptPhotosErased : 0,
+      opsPhotosErased: typeof opsPhotosErased === 'number' ? opsPhotosErased : 0,
       hairPhotosErased: typeof photosErased === 'number' ? photosErased : 0,
       guestContactsErased: typeof contactsErased === 'number' ? contactsErased : 0,
       healthFormsErased: typeof healthErased === 'number' ? healthErased : 0,

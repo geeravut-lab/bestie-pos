@@ -16,6 +16,8 @@ export type HomeTodayData = {
   review: number;
   lowStock: number;
   badFeedback: number;
+  /** food-safety checks past due today / failed items today; maintenance plans due / breakdowns open (0 when the module is off) */
+  safety: { fsOverdue: number; fsFailed: number; eqDue: number; eqOpen: number };
   setup: { menu: boolean; staff: boolean; device: boolean } | null;
 };
 
@@ -31,7 +33,7 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
   const on = (m: Parameters<NonNullable<PageContext['isModuleOn']>>[0]) =>
     ctx.isModuleOn ? ctx.isModuleOn(m) : false;
   const none = Promise.resolve(null);
-  const [rep, review, stock, feedback, menu, pins, devices] = await Promise.all([
+  const [rep, review, stock, feedback, menu, pins, devices, safety] = await Promise.all([
     can('report.view') && store
       ? ctx.client.rpc('sales_report', {
           p: { org_id: ctx.orgId, store_id: store, from: today, to: today },
@@ -76,6 +78,9 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
           .eq('store_id', store)
           .eq('active', true)
       : none,
+    store && (on('food.safety') || on('equipment.maint'))
+      ? ctx.client.rpc('ops_safety_home', { p_store: store })
+      : none,
   ]);
   const ok = <T,>(r: { data?: T; error: unknown } | null): T | null =>
     r && !r.error ? (r.data ?? null) : null;
@@ -86,6 +91,15 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
     stock as { data?: { quantity: number; low_at: number }[]; error: unknown } | null,
   );
   const pinRows = ok(pins as { data?: unknown[]; error: unknown } | null);
+  const sf = ok(
+    safety as {
+      data?: {
+        fs?: { overdue?: number; failed_today?: number } | null;
+        eq?: { overdue?: number; open?: number } | null;
+      };
+      error: unknown;
+    } | null,
+  );
   return {
     sales: totals
       ? { payable: totals.payable, bills: totals.bills, average: totals.average }
@@ -95,6 +109,12 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
       (s) => Number(s.low_at) > 0 && Number(s.quantity) <= Number(s.low_at),
     ).length,
     badFeedback: count(feedback as Count | null),
+    safety: {
+      fsOverdue: Number(sf?.fs?.overdue ?? 0),
+      fsFailed: Number(sf?.fs?.failed_today ?? 0),
+      eqDue: Number(sf?.eq?.overdue ?? 0),
+      eqOpen: Number(sf?.eq?.open ?? 0),
+    },
     setup: ctx.isOwner
       ? {
           menu: count(menu as Count | null) > 0,
@@ -136,6 +156,10 @@ function HomeTodayInner({ ctx }: { ctx: PageContext }) {
     { key: 'homeTodoReview' as const, n: d.review, path: '/reconcile' },
     { key: 'homeTodoLowStock' as const, n: d.lowStock, path: '/stock' },
     { key: 'homeTodoFeedback' as const, n: d.badFeedback, path: '/feedback' },
+    { key: 'homeTodoFsLate' as const, n: d.safety.fsOverdue, path: '/food-safety' },
+    { key: 'homeTodoFsFailed' as const, n: d.safety.fsFailed, path: '/food-safety' },
+    { key: 'homeTodoEqDue' as const, n: d.safety.eqDue, path: '/equipment' },
+    { key: 'homeTodoEqOpen' as const, n: d.safety.eqOpen, path: '/equipment' },
   ].filter((x) => x.n > 0);
   const steps = d.setup
     ? [

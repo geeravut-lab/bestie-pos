@@ -51,6 +51,8 @@ import { KaraokePage } from './KaraokePage';
 import { KaraokeBookingsPage } from './KaraokeBookingsPage';
 import { DeliveryPage } from './DeliveryPage';
 import { FridgesPage } from './FridgesPage';
+import { FoodSafetyPage } from './FoodSafetyPage';
+import { EquipmentPage } from './EquipmentPage';
 import { PortalFeedPage } from './PortalFeedPage';
 import { FolioPage } from './FolioPage';
 import { HqPage } from './HqPage';
@@ -121,6 +123,8 @@ export function adminPages(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/folio') return <FolioPage ctx={ctx} />;
   if (ctx.path === '/delivery') return <DeliveryPage ctx={ctx} />;
   if (ctx.path === '/fridges') return <FridgesPage ctx={ctx} />;
+  if (ctx.path === '/food-safety') return <FoodSafetyPage ctx={ctx} />;
+  if (ctx.path === '/equipment') return <EquipmentPage ctx={ctx} />;
   if (ctx.path === '/portal') return <PortalFeedPage ctx={ctx} />;
   if (ctx.path === '/kiosk') return <KioskPage ctx={ctx} />;
   if (ctx.path === '/hq' || ctx.path === '/dashboard') return <HqPage ctx={ctx} />;

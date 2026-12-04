@@ -24,7 +24,8 @@ const addDays = (d: string, n: number): string => {
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
 };
-type Price = { item_id: string; supplier_name: string; cost_per_1000: number };
+// cost_per_1000 is null when the supplier only has a quote (migration 111): those rows are on the supplier price comparison page
+type Price = { item_id: string; supplier_name: string; cost_per_1000: number | null };
 
 /** Smart stock: what to order (forecast), waste by reason, lots with a date of expiry, dishes whose cost rose, supplier prices (needs `stock.view`; ordering and lots need `stock.manage`). */
 export function StockSmartPage({ ctx }: { ctx: PageContext }) {
@@ -77,7 +78,9 @@ export function StockSmartPage({ ctx }: { ctx: PageContext }) {
       waste: parseWaste(waste.data),
       lots: parseBatches(lots.data),
       cost: parseCostAlerts(cost.data),
-      prices: (Array.isArray(prices.data) ? prices.data : []) as Price[],
+      prices: ((Array.isArray(prices.data) ? prices.data : []) as Price[]).filter(
+        (p) => p.cost_per_1000 !== null,
+      ),
       items: (items.data ?? []) as { id: string; name: LocalizedText; unit: string }[],
     };
   }, `${storeId}`);

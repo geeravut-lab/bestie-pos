@@ -112,6 +112,17 @@ export function TimeClockPage({ ctx }: { ctx: PageContext }) {
   return (
     <div className="admin-page">
       <h1>{t.tcTitle}</h1>
+      {canManage || ctx.permissions.includes('report.view') ? (
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/labour')}
+          >
+            {t.lbLink}
+          </button>
+        </div>
+      ) : null}
       <Notice kind="info">{t.tcIntro}</Notice>
       {msg ? <Notice kind={msg.kind}>{msg.text}</Notice> : null}
       {data.status === 'loading' ? (

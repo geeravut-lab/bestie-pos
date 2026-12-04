@@ -63,6 +63,8 @@ import { FlagsPage } from './FlagsPage';
 import { CreditPage } from './CreditPage';
 import { PointsPage } from './PointsPage';
 import { TimeClockPage } from './TimeClockPage';
+import { LabourPage } from './LabourPage';
+import { VendorPricesPage } from './VendorPricesPage';
 import { WaitlistPage } from './WaitlistPage';
 import { HubPage } from './HubPage';
 import { MarketingPage } from './MarketingPage';
@@ -133,6 +135,8 @@ export function adminPages(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/points') return <PointsPage ctx={ctx} />;
   if (ctx.path === '/waitlist') return <WaitlistPage ctx={ctx} />;
   if (ctx.path === '/timeclock') return <TimeClockPage ctx={ctx} />;
+  if (ctx.path === '/labour') return <LabourPage ctx={ctx} />;
+  if (ctx.path === '/supplier-prices') return <VendorPricesPage ctx={ctx} />;
   if (ctx.path === '/menu-profit') return <MenuProfitPage ctx={ctx} />;
   if (ctx.path === '/promotions') return <PromotionsPage ctx={ctx} />;
   if (ctx.path === '/upsell') return <UpsellPage ctx={ctx} />;

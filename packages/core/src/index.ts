@@ -87,5 +87,7 @@ export * from './upsell';
 export * from './kpi';
 export * from './menuImport';
 export * from './smartOps';
+export * from './labour';
+export * from './vendorPrices';
 export * from './growth';
 export * from './till';

@@ -243,6 +243,13 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
         >
           {t.siTitle}
         </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/supplier-prices')}
+        >
+          {t.vpLink}
+        </button>
         {ctx.isModuleOn?.('fridge.log') !== false ? (
           <button
             type="button"

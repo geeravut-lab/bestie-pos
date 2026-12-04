@@ -64,7 +64,7 @@ describe('<OrderComp> (restaurant ops round 3)', () => {
     const { calls, onComped } = await open({
       comp_order_with_manager: { data: { ok: true, menu_value: 20000 } },
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Service recovery' }));
+    await userEvent.selectOptions(screen.getByLabelText('Reason'), 'service_recovery');
     await userEvent.type(screen.getByLabelText('Guest name (optional)'), 'Table 4');
     await userEvent.type(screen.getByLabelText('Purpose (optional)'), 'cold soup');
     await userEvent.type(screen.getByLabelText('The manager’s PIN'), '4321');
@@ -85,7 +85,7 @@ describe('<OrderComp> (restaurant ops round 3)', () => {
 
   it('a wrong PIN is told plainly and the bill is not closed', async () => {
     const { onComped } = await open({ comp_order_with_manager: { data: { ok: false } } });
-    await userEvent.click(screen.getByRole('button', { name: 'Staff meal' }));
+    await userEvent.selectOptions(screen.getByLabelText('Reason'), 'staff_meal');
     await userEvent.type(screen.getByLabelText('The manager’s PIN'), '0000');
     await userEvent.click(screen.getByRole('button', { name: 'Approve and close at 0' }));
     expect(await screen.findByText(/was not accepted/)).toBeTruthy();
@@ -94,7 +94,7 @@ describe('<OrderComp> (restaurant ops round 3)', () => {
 
   it('a bill with points or money held says why it cannot be comped', async () => {
     await open({ comp_order_with_manager: { error: { code: '55000' } } });
-    await userEvent.click(screen.getByRole('button', { name: 'Owner / house' }));
+    await userEvent.selectOptions(screen.getByLabelText('Reason'), 'house');
     await userEvent.type(screen.getByLabelText('The manager’s PIN'), '4321');
     await userEvent.click(screen.getByRole('button', { name: 'Approve and close at 0' }));
     expect(await screen.findByText(/This bill cannot be comped/)).toBeTruthy();

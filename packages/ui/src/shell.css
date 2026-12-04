@@ -738,6 +738,14 @@ a.nav-card[aria-busy='true'] {
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
+.preview-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+.preview-picks .form-row {
+  margin: 0;
+}
 .preview-note {
   margin: 0;
   font-size: 0.875rem;
@@ -820,6 +828,17 @@ a.nav-card[aria-busy='true'] {
 .form-row {
   display: grid;
   gap: 0.35rem;
+}
+/* a group of controls laid out like any other row (no box), so it lines up with the labelled drop-downs next to it */
+fieldset.form-row {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset.form-row > legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
 }
 .label {
   font-size: 0.875rem;
@@ -2683,25 +2702,7 @@ a.nav-card[aria-busy='true'] {
   grid-column: 1 / -1;
 }
 .island-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   margin: 0.75rem 0;
-}
-.island-filter button {
-  min-height: 40px;
-  padding: 0 0.9rem;
-  border: 1px solid var(--bp-line);
-  border-radius: var(--bp-radius-pill);
-  background: var(--bp-surface);
-  color: var(--bp-ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.island-filter button[aria-pressed='true'] {
-  background: var(--bp-primary);
-  color: var(--bp-on-primary);
 }
 .island-list {
   margin: 0;
@@ -3595,4 +3596,44 @@ a.nav-card[aria-busy='true'] {
 }
 .sheet.guest-filter .chips {
   margin-block: 0.5rem;
+}
+
+/* one button + a sheet for picking several things from a list (ChoiceSheet / DraftSheet, owner order 4 Dec 2026) */
+.choice-sheet {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.choice-sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.choice-sheet-bar .badge {
+  margin-inline-start: 0.4rem;
+}
+.choice-sheet-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.sheet.choice-sheet-body .chips {
+  margin-block: 0.25rem;
+}
+/* a labelled drop-down that replaced a row of buttons: as wide as its label allows, never wider than the screen */
+.pick-select {
+  max-width: 100%;
+}
+/* guest booking forms: a step's heading sits INSIDE its card like the labels of the drop-down steps, not on the border */
+.auth-form > fieldset.card > legend {
+  float: inline-start;
+  width: 100%;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.auth-form > fieldset.card > legend + * {
+  clear: both;
 }

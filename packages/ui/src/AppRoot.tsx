@@ -160,37 +160,49 @@ function Frame({
       {live ? null : (
         <div className="preview-strip" role="group" aria-label={t.homePreviewNote}>
           <p className="muted preview-note">{t.homePreviewNote}</p>
-          <div className="chips" role="group" aria-label={t.homePreviewLabel}>
-            {roles.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className="chip"
-                aria-pressed={r === role}
-                onClick={() => {
+          <div className="preview-picks">
+            <div className="form-row">
+              <label className="label" htmlFor="preview-role">
+                {t.homePreviewLabel}
+              </label>
+              <select
+                id="preview-role"
+                className="field"
+                value={role}
+                onChange={(e) => {
+                  const r = e.target.value as typeof role;
                   setRole(r);
                   remember(ROLE_KEY + app, r);
                 }}
               >
-                {t[roleLabelKey(r)]}
-              </button>
-            ))}
-          </div>
-          <div className="chips" role="group" aria-label={t.profileLabel}>
-            {PREVIEW_PROFILES.map((p) => (
-              <button
-                key={p}
-                type="button"
-                className="chip"
-                aria-pressed={p === profile}
-                onClick={() => {
+                {roles.map((r) => (
+                  <option key={r} value={r}>
+                    {t[roleLabelKey(r)]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-row">
+              <label className="label" htmlFor="preview-profile">
+                {t.profileLabel}
+              </label>
+              <select
+                id="preview-profile"
+                className="field"
+                value={profile}
+                onChange={(e) => {
+                  const p = e.target.value as typeof profile;
                   setProfile(p);
                   remember(PROFILE_KEY, p);
                 }}
               >
-                {profileLabel[p]}
-              </button>
-            ))}
+                {PREVIEW_PROFILES.map((p) => (
+                  <option key={p} value={p}>
+                    {profileLabel[p]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       )}

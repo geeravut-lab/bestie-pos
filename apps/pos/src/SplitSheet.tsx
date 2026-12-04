@@ -112,20 +112,22 @@ export function SplitSheet({
         ) : seats.length === 0 ? (
           <Notice kind="info">{t.splitSeatNone}</Notice>
         ) : (
-          <div className="chips" role="radiogroup" aria-label={t.splitModeSeats}>
-            {seats.map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={seat === s}
-                className="chip"
-                aria-pressed={seat === s}
-                onClick={() => setSeat(s)}
-              >
-                {fmt(t.splitSeat, { n: s })}
-              </button>
-            ))}
+          <div className="form-row">
+            <label className="label" htmlFor="split-seat">
+              {t.splitPickSeat}
+            </label>
+            <select
+              id="split-seat"
+              className="field"
+              value={seat ?? ''}
+              onChange={(e) => setSeat(e.target.value ? Number(e.target.value) : null)}
+            >
+              {seats.map((s) => (
+                <option key={s} value={s}>
+                  {fmt(t.splitSeat, { n: s })}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 

@@ -74,8 +74,8 @@ function api(opts: { book?: unknown; status?: unknown; info?: unknown } = {}) {
 }
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('radio', { name: /VIP 1/ }));
-  await user.click(screen.getByRole('button', { name: '120 min' }));
+  await user.selectOptions(await screen.findByLabelText('1. Choose a room'), ROOM);
+  await user.selectOptions(screen.getByLabelText('2. Choose how long'), '120');
   const date = screen.getByLabelText('3. Choose a day') as HTMLInputElement;
   await user.type(date, day);
   await user.click(await screen.findByRole('button', { name: '20:00' }));
@@ -104,8 +104,8 @@ describe('<KaraokeBookPage>', () => {
     vi.stubGlobal('fetch', api());
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole('radio', { name: /VIP 1/ }));
-    await user.click(screen.getByRole('button', { name: '120 min' }));
+    await user.selectOptions(await screen.findByLabelText('1. Choose a room'), ROOM);
+    await user.selectOptions(screen.getByLabelText('2. Choose how long'), '120');
     expect(screen.getByText(/Room price for the time you picked: ฿600/)).toBeTruthy();
     expect(screen.getByText(/Deposit ฿180 \(30% of the room price\)/)).toBeTruthy();
   });

@@ -42,15 +42,23 @@ export function IslandShops({ shops }: { shops: readonly IslandShop[] }) {
         onChange={(e) => setQuery(e.target.value)}
       />
       {present.length > 1 ? (
-        <div className="island-filter" role="group" aria-label={t.npShops}>
-          <button type="button" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
-            {t.niAll}
-          </button>
-          {present.map((c) => (
-            <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}>
-              {t[CAT_KEY[c]]}
-            </button>
-          ))}
+        <div className="form-row island-filter">
+          <label className="label" htmlFor="island-cat">
+            {t.niCatLabel}
+          </label>
+          <select
+            id="island-cat"
+            className="field"
+            value={cat}
+            onChange={(e) => setCat(e.target.value as NetworkCategory | 'all')}
+          >
+            <option value="all">{t.niAll}</option>
+            {present.map((c) => (
+              <option key={c} value={c}>
+                {t[CAT_KEY[c]]}
+              </option>
+            ))}
+          </select>
         </div>
       ) : null}
       {shown.length === 0 ? <p className="muted">{q ? t.niNoMatch : t.niEmpty}</p> : null}

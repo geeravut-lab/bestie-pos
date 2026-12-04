@@ -160,6 +160,9 @@ describe('stock v2: value and barcode', () => {
   });
 });
 
+// the order form also reads the latest supplier prices (migration 111); these tests are about what is SENT
+const rpcsSent = (db: { rpcs: { fn: string; args: unknown }[] }) =>
+  db.rpcs.filter((r) => r.fn !== 'supplier_prices');
 describe('stock v2: suppliers and purchase orders', () => {
   it('adds a supplier', async () => {
     const db = fakeDb(tables());
@@ -198,8 +201,8 @@ describe('stock v2: suppliers and purchase orders', () => {
     await userEvent.type(screen.getByLabelText('Quantity ordered (l)'), '12.5');
     await userEvent.type(screen.getByLabelText('Price per litre (baht)'), '64');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(db.rpcs).toHaveLength(1));
-    expect(db.rpcs[0]).toEqual({
+    await waitFor(() => expect(rpcsSent(db)).toHaveLength(1));
+    expect(rpcsSent(db)[0]).toEqual({
       fn: 'save_purchase_order',
       args: {
         p: {
@@ -222,7 +225,7 @@ describe('stock v2: suppliers and purchase orders', () => {
     await userEvent.selectOptions(screen.getByLabelText('Supplier'), 'sup1');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText(/Add at least one line/)).toBeTruthy();
-    expect(db.rpcs).toHaveLength(0);
+    expect(rpcsSent(db)).toHaveLength(0);
   });
 
   it('receives part of an order: sends what is typed per line', async () => {
@@ -236,8 +239,8 @@ describe('stock v2: suppliers and purchase orders', () => {
     await userEvent.clear(box);
     await userEvent.type(box, '2.5');
     await userEvent.click(screen.getByRole('button', { name: 'Book the delivery' }));
-    await waitFor(() => expect(db.rpcs).toHaveLength(1));
-    expect(db.rpcs[0]).toEqual({
+    await waitFor(() => expect(rpcsSent(db)).toHaveLength(1));
+    expect(rpcsSent(db)[0]).toEqual({
       fn: 'receive_purchase_order',
       args: { p: { po_id: 'po1', lines: [{ line_id: 'pl1', quantity: 2500 }] } },
     });
@@ -249,8 +252,8 @@ describe('stock v2: suppliers and purchase orders', () => {
     await openTab('Purchase orders');
     const draft = (await screen.findByText('PO-0002')).closest('li')!;
     await userEvent.click(within(draft).getByRole('button', { name: 'Mark as sent' }));
-    await waitFor(() => expect(db.rpcs).toHaveLength(1));
-    expect(db.rpcs[0]).toEqual({
+    await waitFor(() => expect(rpcsSent(db)).toHaveLength(1));
+    expect(rpcsSent(db)[0]).toEqual({
       fn: 'set_purchase_order_status',
       args: { p_po: 'po2', p_status: 'sent' },
     });

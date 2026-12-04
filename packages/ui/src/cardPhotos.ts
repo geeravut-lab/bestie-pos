@@ -36,6 +36,7 @@ import analyticsPhoto from './cards/analytics.webp';
 import platformAdminsPhoto from './cards/platformAdmins.webp';
 import orgMembersPhoto from './cards/orgMembers.webp';
 import stockPhoto from './cards/stock.webp';
+import menuPhoto from './cards/menu.webp';
 
 export const CARD_PHOTOS: Partial<Record<ArtId, string>> = {
   sell: sellPhoto,
@@ -67,4 +68,5 @@ export const CARD_PHOTOS: Partial<Record<ArtId, string>> = {
   platformAdmins: platformAdminsPhoto,
   orgMembers: orgMembersPhoto,
   stock: stockPhoto,
+  menu: menuPhoto,
 };

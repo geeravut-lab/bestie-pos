@@ -75,7 +75,7 @@ const mount = () =>
     </I18nProvider>,
   );
 const fill = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: /Massage/ }));
+  await userEvent.selectOptions(await screen.findByLabelText('1. Choose a service'), SVC);
   fireEvent.change(screen.getByLabelText('3. Choose a day'), { target: { value: '2099-01-02' } });
   await userEvent.click(await screen.findByRole('button', { name: '10:30' }));
   await userEvent.type(screen.getByLabelText('Name'), 'Anna');
@@ -102,8 +102,8 @@ describe('<BookingPage>', () => {
     );
     mount();
     expect(await screen.findByText('Salon Breeze')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Massage · 60 min · ฿1,000/ })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Nok' }));
+    expect(screen.getByRole('option', { name: /Massage · 60 min · ฿1,000/ })).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText('2. Choose who'), PRO);
     await fill();
     await userEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
     expect(await screen.findByText('You are booked')).toBeTruthy();
@@ -156,7 +156,7 @@ describe('<BookingPage>', () => {
   it('a day with no free time says so', async () => {
     vi.stubGlobal('fetch', route({ slots: [] }));
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: /Massage/ }));
+    await userEvent.selectOptions(await screen.findByLabelText('1. Choose a service'), SVC);
     fireEvent.change(screen.getByLabelText('3. Choose a day'), { target: { value: '2099-01-02' } });
     expect(await screen.findByText(/No free times that day/)).toBeTruthy();
   });

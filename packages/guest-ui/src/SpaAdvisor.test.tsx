@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@bestie/i18n';
@@ -43,7 +43,10 @@ describe('<SpaAdvisor>', () => {
   });
   it('suggests services, leaves out what is unsafe, and tells the therapist what to check', async () => {
     const onPick = mount(spa);
-    await userEvent.click(await screen.findByRole('button', { name: 'Relax and unwind' }));
+    await userEvent.selectOptions(
+      await screen.findByLabelText('What would you like most?'),
+      'relax',
+    );
     await userEvent.click(screen.getByLabelText('Pregnant'));
     await userEvent.click(screen.getByRole('button', { name: 'Show suggestions' }));
     expect(await screen.findByText('Oil massage')).toBeTruthy();
@@ -53,6 +56,24 @@ describe('<SpaAdvisor>', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Choose this service' }));
     expect(onPick).toHaveBeenCalledWith('oil', 'Spa advisor: please check pregnant');
     expect(screen.getByText(/We will tell the therapist what to check/)).toBeTruthy();
+  });
+  it('goal and pressure are labelled drop-downs; areas open a sheet and count only after Confirm', async () => {
+    mount(spa);
+    const goal = (await screen.findByLabelText('What would you like most?')) as HTMLSelectElement;
+    expect(goal.tagName).toBe('SELECT');
+    expect(goal.value).toBe('');
+    expect((screen.getByLabelText('Preferred pressure') as HTMLSelectElement).tagName).toBe(
+      'SELECT',
+    );
+    const areas = screen.getByRole('button', { name: 'Where do you want attention?' });
+    await userEvent.click(areas);
+    const dialog = screen.getByRole('dialog', { name: 'Where do you want attention?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Where do you want attention\?/ }).textContent,
+    ).toContain('1 selected');
   });
   it('a fever stops the suggestions altogether', async () => {
     mount(spa);

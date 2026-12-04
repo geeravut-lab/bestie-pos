@@ -340,6 +340,13 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
           label={t.foMapTitle}
           viewKey="bestie-folio-view"
           canArrange={canEdit}
+          onManage={() =>
+            requestAnimationFrame(() => {
+              const el = document.getElementById('room-manager');
+              if (typeof el?.scrollIntoView === 'function')
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })
+          }
           onSaveLayout={(changed, zoneChanges) =>
             saveRoomLayout(ctx.client, 'folio', storeId ?? '', changed, zoneChanges)
           }
@@ -733,7 +740,7 @@ export function FolioPage({ ctx }: { ctx: PageContext }) {
         </section>
       ) : null}
 
-      <section className="card admin-card" aria-label={t.foRooms}>
+      <section id="room-manager" className="card admin-card" aria-label={t.foRooms}>
         <h2>{t.foRooms}</h2>
         <ul className="member-list">
           {(d?.rooms ?? []).map((r) => (

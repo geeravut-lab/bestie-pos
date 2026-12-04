@@ -113,7 +113,7 @@ export function ResourcesPage({ ctx }: { ctx: PageContext }) {
       ) : null}
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
       {data.data && data.data.length === 0 ? <p className="muted">{t.resEmpty}</p> : null}
-      <ul className="member-list">
+      <ul id="room-manager" className="member-list">
         {(data.data ?? []).map((r) => (
           <li key={r.id} className="member-row">
             <div className="member-head">
@@ -210,7 +210,18 @@ export function ResourcesPage({ ctx }: { ctx: PageContext }) {
       {storeId && placesOn ? (
         <section className="res-plan" aria-labelledby="res-plan-title">
           <h2 id="res-plan-title">{t.resPlanTitle}</h2>
-          <ResourcePlan key={storeId} ctx={ctx} storeId={storeId} />
+          <ResourcePlan
+            key={storeId}
+            ctx={ctx}
+            storeId={storeId}
+            onManage={() =>
+              requestAnimationFrame(() => {
+                const el = document.getElementById('room-manager');
+                if (typeof el?.scrollIntoView === 'function')
+                  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              })
+            }
+          />
         </section>
       ) : null}
       {storeId && ctx.isModuleOn?.('booking.online') ? (

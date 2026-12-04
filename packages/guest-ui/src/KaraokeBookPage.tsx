@@ -355,47 +355,56 @@ function Form({
   if (info.rooms.length === 0) return <p>{t.kbkNoRooms}</p>;
   return (
     <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
-      <fieldset className="card">
-        <legend>{t.kbkStepRoom}</legend>
-        {info.rooms.map((r) => (
-          <label key={r.id} className="choice">
-            <input
-              type="radio"
-              name="kb-room"
-              checked={roomId === r.id}
-              onChange={() => {
-                setRoomId(r.id);
-                setMinutes(r.lengths.includes(minutes) ? minutes : 0);
-                setTime('');
-              }}
-            />{' '}
-            {r.name} · {fmt(t.kbkPerHour, { price: formatTHB(r.ratePerHour) })}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className="card">
-        <legend>{t.kbkStepLength}</legend>
+      <div className="card form-row">
+        <label className="label" htmlFor="kbk-room">
+          {t.kbkStepRoom}
+        </label>
+        <select
+          id="kbk-room"
+          className="field"
+          value={roomId}
+          onChange={(e) => {
+            const r = info.rooms.find((x) => x.id === e.target.value);
+            setRoomId(e.target.value);
+            setMinutes(r && r.lengths.includes(minutes) ? minutes : 0);
+            setTime('');
+          }}
+        >
+          {roomId ? null : <option value="">{t.pickPlaceholder}</option>}
+          {info.rooms.map((r) => (
+            <option key={r.id} value={r.id}>
+              {`${r.name} · ${fmt(t.kbkPerHour, { price: formatTHB(r.ratePerHour) })}`}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="card form-row">
+        <label className="label" htmlFor="kbk-length">
+          {t.kbkStepLength}
+        </label>
         {room ? (
-          <div className="actions">
+          <select
+            id="kbk-length"
+            className="field"
+            value={minutes || ''}
+            onChange={(e) => {
+              setMinutes(Number(e.target.value) || 0);
+              setTime('');
+            }}
+          >
+            {minutes ? null : <option value="">{t.pickPlaceholder}</option>}
             {room.lengths.map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={minutes === m ? 'btn btn-primary' : 'btn btn-secondary'}
-                aria-pressed={minutes === m}
-                onClick={() => {
-                  setMinutes(m);
-                  setTime('');
-                }}
-              >
+              <option key={m} value={m}>
                 {fmt(t.bkMinutes, { n: m })}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         ) : (
-          <p className="muted">{t.kbkPickRoomFirst}</p>
+          <p className="muted" id="kbk-length">
+            {t.kbkPickRoomFirst}
+          </p>
         )}
-      </fieldset>
+      </div>
       <fieldset className="card">
         <legend>{t.bkStepDay}</legend>
         <input

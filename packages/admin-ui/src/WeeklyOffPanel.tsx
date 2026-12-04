@@ -110,11 +110,13 @@ export function WeeklyOffPanel({
                   type="button"
                   className="chip"
                   aria-pressed={days.includes(d)}
+                  aria-label={tx(t, `wkDay_${d}`)}
                   onClick={() =>
                     setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])
                   }
                 >
-                  {tx(t, `wkDay_${d}`)}
+                  {/* short names keep the seven days on one row of a phone (owner order 4 Dec 2026) */}
+                  {tx(t, `prWday${d}`)}
                 </button>
               ))}
             </div>

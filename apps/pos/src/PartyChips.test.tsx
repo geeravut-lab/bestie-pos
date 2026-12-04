@@ -20,9 +20,10 @@ describe('party chips on the till', () => {
     const onChange = mount({ adults: 2 }, false);
     await userEvent.click(screen.getByRole('button', { name: 'More: Children' }));
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, children: 1 });
-    await userEvent.click(screen.getByRole('button', { name: 'Family' }));
+    // the kind of party and the origin are labelled drop-downs (owner order 4 Dec 2026)
+    await userEvent.selectOptions(screen.getByLabelText('Kind of party'), 'family');
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, type: 'family' });
-    await userEvent.click(screen.getByRole('button', { name: 'Foreign' }));
+    await userEvent.selectOptions(screen.getByLabelText('Guests from'), 'foreign');
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, origin: 'foreign' });
     await userEvent.click(screen.getByRole('button', { name: 'Clear the guest details' }));
     expect(onChange).toHaveBeenLastCalledWith(null);

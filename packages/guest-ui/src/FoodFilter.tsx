@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { EMPTY_FILTER, formatTHB, hasDietConstraint } from '@bestie/core';
+import { EMPTY_FILTER, formatTHB } from '@bestie/core';
 import type { DietFilter, DietTag } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, DraftSheet } from '@bestie/ui';
 import { askGuestAi } from './guestApi';
 
 const COMMON_EXCLUDE: readonly DietTag[] = [
@@ -27,12 +27,60 @@ const union = <T,>(a: readonly T[], b: readonly T[]): T[] => [
   ...b.filter((x) => !a.includes(x)),
 ];
 
+/** How many conditions the guest picked (shown on the button). */
+export function filterCount(f: DietFilter): number {
+  return (
+    f.exclude.length +
+    f.require.length +
+    (f.maxSpice !== null ? 1 : 0) +
+    (f.maxPrice !== null ? 1 : 0) +
+    f.keywords.length
+  );
+}
+
 /**
- * "Find food that suits you": toggle buttons that work with no AI at all, and — when the shop switched the assistant on —
- * a box where the guest types it in their own words. Either way the result is the same `DietFilter`, applied to the menu
- * by plain code in the page; the assistant only fills the buttons in.
+ * "Find food that suits you": one button (owner report 4 Dec 2026: the chips took half a phone screen; the shared `DraftSheet`) that opens a sheet with the
+ * choices — toggle buttons that work with no AI at all and, when the shop switched the assistant on, a box where the guest types it
+ * in their own words. The choices are a draft until "Confirm"; closing the sheet keeps what was there. "Clear filters" sits next
+ * to the button while anything is picked. Either way the result is the same `DietFilter`, applied to the menu by plain code.
  */
 export function FoodFilter({
+  token,
+  ai,
+  filter,
+  onChange,
+}: {
+  token: string;
+  ai: boolean;
+  filter: DietFilter;
+  onChange: (f: DietFilter) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <section className="guest-filter-bar" aria-label={t.gsFilterTitle}>
+      <DraftSheet<DietFilter>
+        label={t.gsFilterTitle}
+        icon="🥗"
+        value={filter}
+        count={filterCount}
+        empty={EMPTY_FILTER}
+        onChange={onChange}
+        hint={t.gsFilterHint}
+        clearLabel={t.gsFilterClear}
+        confirmLabel={t.gsFilterConfirm}
+        countLabel={(n) => fmt(t.gsFilterActive, { n })}
+        sheetClassName="guest-filter"
+      >
+        {(draft, setDraft) => (
+          <FilterBody token={token} ai={ai} filter={draft} onChange={setDraft} />
+        )}
+      </DraftSheet>
+    </section>
+  );
+}
+
+/** The sheet's body: the toggle chips and, with the assistant on, the box that fills them in from the guest's words. */
+function FilterBody({
   token,
   ai,
   filter,
@@ -50,8 +98,6 @@ export function FoodFilter({
 
   const excludeChips = union(COMMON_EXCLUDE, filter.exclude);
   const requireChips = union(COMMON_REQUIRE, filter.require);
-  const active =
-    hasDietConstraint(filter) || filter.maxPrice !== null || filter.keywords.length > 0;
 
   const ask = async () => {
     const q = text.trim();
@@ -63,8 +109,7 @@ export function FoodFilter({
   };
 
   return (
-    <section className="card guest-filter" aria-label={t.gsFilterTitle}>
-      <h2>{t.gsFilterTitle}</h2>
+    <>
       <div className="chips" role="group" aria-label={t.gsFilterTitle}>
         {excludeChips.map((tag) => (
           <button
@@ -129,13 +174,7 @@ export function FoodFilter({
             {`“${k}”`}
           </button>
         ))}
-        {active ? (
-          <button type="button" className="chip chip-note" onClick={() => onChange(EMPTY_FILTER)}>
-            {t.gsFilterClear}
-          </button>
-        ) : null}
       </div>
-
       {ai ? (
         <form
           className="guest-ask"
@@ -162,6 +201,6 @@ export function FoodFilter({
           ) : null}
         </form>
       ) : null}
-    </section>
+    </>
   );
 }

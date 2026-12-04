@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PageContext } from '@bestie/auth';
@@ -36,7 +36,14 @@ describe('<SpaAdvisorPage>', () => {
   it('ticks the types of a service and saves them through the database function', async () => {
     const db = fakeDb(tables());
     wrap(<SpaAdvisorPage ctx={ctx(db.client)} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Aromatherapy' }));
+    // the types are ticked in a sheet behind one button; only Confirm keeps them (owner order 4 Dec 2026)
+    await userEvent.click(await screen.findByRole('button', { name: /Types of Oil massage/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByRole('button', { name: 'Oil massage' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await userEvent.click(sheet.getByRole('button', { name: 'Aromatherapy' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Confirm' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'save_spa_tags')).toBe(true));
     expect(db.rpcs.find((r) => r.fn === 'save_spa_tags')!.args).toEqual({

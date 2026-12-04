@@ -212,7 +212,9 @@ const labelTexts = [
   ),
 ];
 for (const l of labelTexts) items.push({ html: esc(l), cls: 'lbm' });
+const t0 = Date.now();
 const sizes = await page.evaluate(measure, items);
+console.log(`measured ${items.length} boxes in ${Math.round((Date.now() - t0) / 1000)} s`);
 let k = 0;
 for (const x of parts) {
   x.h = new Map();
@@ -390,7 +392,11 @@ const html = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta n
 await page.setViewportSize({ width: 900, height: 1200 });
 await page.setContent(html, { waitUntil: 'load' });
 await page.evaluate(() => globalThis.document.fonts.ready);
+page.on('console', (m) => console.log(m.text()));
+console.log('setContent done');
+const t1 = Date.now();
 const res = await page.evaluate(paginate);
+console.log(`paginated in ${Math.round((Date.now() - t1) / 1000)} s`);
 const out = join(ROOT, 'docs');
 writeFileSync(
   join(out, `${DOC.file}.html`),

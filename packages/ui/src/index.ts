@@ -3,6 +3,8 @@ export type { AppId, AppRootProps, LiveSession } from './AppRoot';
 export { AppShell, roleNavIds } from './AppShell';
 export type { ShellProps } from './AppShell';
 export { AsyncButton } from './AsyncButton';
+export { ChoiceSheet, DraftSheet } from './ChoiceSheet';
+export type { ChoiceOption, ChoiceSheetProps, DraftSheetProps } from './ChoiceSheet';
 export { Icon } from './Icons';
 export { Illustration } from './Illustration';
 export { InstallAppButton, InstallAppCard } from './InstallApp';

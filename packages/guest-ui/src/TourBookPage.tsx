@@ -382,27 +382,31 @@ function Form({
   if (info.slots.length === 0) return <p>{t.tbkNoSlots}</p>;
   return (
     <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
-      <fieldset className="card">
-        <legend>{t.tbkStepTour}</legend>
-        {info.slots.map((s) => (
-          <label key={s.id} className="choice">
-            <input
-              type="radio"
-              name="tour-slot"
-              checked={slotId === s.id}
-              disabled={s.seatsLeft < 1}
-              onChange={() => {
-                setSlotId(s.id);
-              }}
-            />{' '}
-            <strong>{guestName(s.title, lang)}</strong> · {when(s.startsAt, lang)} ·{' '}
-            {fmt(t.bkMinutes, { n: s.durationMin })} ·{' '}
-            {fmt(t.tbkPerSeat, { price: formatTHB(s.price) })} ·{' '}
-            {fmt(t.tbkSeatsLeft, { n: s.seatsLeft })}
-            {s.note ? <span className="muted"> · {s.note}</span> : null}
-          </label>
-        ))}
-      </fieldset>
+      <div className="card form-row">
+        <label className="label" htmlFor="tbk-slot">
+          {t.tbkStepTour}
+        </label>
+        <select
+          id="tbk-slot"
+          className="field"
+          value={slotId}
+          onChange={(e) => setSlotId(e.target.value)}
+        >
+          {slotId ? null : <option value="">{t.pickPlaceholder}</option>}
+          {info.slots.map((s) => (
+            <option key={s.id} value={s.id} disabled={s.seatsLeft < 1}>
+              {[
+                guestName(s.title, lang),
+                when(s.startsAt, lang),
+                fmt(t.bkMinutes, { n: s.durationMin }),
+                fmt(t.tbkPerSeat, { price: formatTHB(s.price) }),
+                fmt(t.tbkSeatsLeft, { n: s.seatsLeft }),
+              ].join(' · ')}
+            </option>
+          ))}
+        </select>
+        {slot?.note ? <p className="muted">{slot.note}</p> : null}
+      </div>
       <fieldset className="card">
         <legend>{t.tbkStepSeats}</legend>
         <div className="form-row">

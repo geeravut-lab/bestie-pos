@@ -4,7 +4,7 @@ import type { DietTag, ItemFood } from '@bestie/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorText, toErrorCode, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ChoiceSheet } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import { draftFoodTags } from './aiApi';
 
@@ -49,26 +49,13 @@ export function FoodInfoFields({
   return (
     <fieldset className="audit-group">
       <legend>{t.foodTitle}</legend>
-      <p className="muted">{t.foodTags}</p>
-      <div className="chips" role="group" aria-label={t.foodTags}>
-        {DIET_TAGS.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            className="chip"
-            aria-pressed={food.tags.includes(tag)}
-            onClick={() =>
-              set({
-                tags: food.tags.includes(tag)
-                  ? food.tags.filter((x) => x !== tag)
-                  : [...food.tags, tag],
-              })
-            }
-          >
-            {tagText(tag)}
-          </button>
-        ))}
-      </div>
+      {/* several tags from a closed list: one button + a sheet with Confirm / Clear (owner order 4 Dec 2026) */}
+      <ChoiceSheet
+        label={t.foodTags}
+        options={DIET_TAGS.map((tag) => ({ value: tag, label: tagText(tag) }))}
+        value={food.tags}
+        onChange={(tags) => set({ tags })}
+      />
       <div className="form-row">
         <label className="label" htmlFor={`${idPrefix}-spice`}>
           {t.foodSpice}

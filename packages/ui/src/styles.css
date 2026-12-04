@@ -169,6 +169,11 @@ h3 {
   border-radius: var(--bp-radius-card);
   box-shadow: var(--bp-shadow);
 }
+/* every card keeps its text off the edge (owner report 4 Dec 2026: the incentive card, the Tourist Pass and guest cards had
+   none). :where() keeps this at zero specificity, so a card that sets its own padding (admin-card, auth-card, tiles…) wins. */
+:where(.card) {
+  padding: 0.9rem 1rem;
+}
 
 /* ── form fields (16px so iOS never zooms) ───────────────────────────────── */
 .field {
@@ -224,6 +229,16 @@ h3 {
 }
 
 /* ── language switch ─────────────────────────────────────────────────────── */
+.lang-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+.lang-select .field {
+  width: auto;
+  min-width: 7.5rem;
+}
 .lang-switch {
   display: inline-flex;
   padding: 3px;

@@ -364,6 +364,8 @@ export function RoomPlan({
   canArrange,
   onSaveLayout,
   onSaved,
+  onManage,
+  manageLabel,
 }: {
   label: string;
   items: readonly RoomPlanItem[];
@@ -377,6 +379,9 @@ export function RoomPlan({
     zoneChanges: Map<string, string>,
   ) => Promise<ErrorKey | null>;
   onSaved: () => void;
+  /** "Add or remove rooms and areas": takes the person to where the page adds / removes rooms (owner report 4 Dec 2026). */
+  onManage?: () => void;
+  manageLabel?: string;
 }) {
   const { t } = useI18n();
   const [view, setView] = useState<View>(() => firstView(viewKey));
@@ -465,6 +470,11 @@ export function RoomPlan({
             {t.roomPlanEdit}
           </button>
         ) : null}
+        {canArrange && onManage && !editing ? (
+          <button type="button" className="btn btn-secondary" onClick={onManage}>
+            {manageLabel ?? t.roomsManageOpen}
+          </button>
+        ) : null}
       </div>
       {view === 'list' ? (
         <RoomBoard
@@ -540,7 +550,137 @@ export function RoomPlan({
           />
         </section>
       ) : null}
+      {canArrange && !editing ? (
+        <RoomZoneManager
+          items={items}
+          zoneOf={zoneOf}
+          onSave={async (zoneName, to) => {
+            // every room of the area keeps its spot (placed ones as drawn) and gets the new area name
+            const inZone = items.filter((x) => zoneOf(x.id) === zoneName);
+            const placed = new Map(
+              placeAll(
+                inZone.map((x) => ({ id: x.id, name: x.name, box: x.box, size: ROOM_SIZE })),
+              ),
+            );
+            const boxes = new Map<string, TableBox>();
+            const changes = new Map<string, string>();
+            for (const x of inZone) {
+              const b = x.box ?? placed.get(x.id);
+              if (b) boxes.set(x.id, b);
+              changes.set(x.id, to);
+            }
+            const err = await onSaveLayout(boxes, changes);
+            if (!err) onSaved();
+            return err;
+          }}
+        />
+      ) : null}
+      {!canArrange ? <p className="muted">{t.roomsManageWho}</p> : null}
     </div>
+  );
+}
+
+/** Rename or remove an area / floor of the rooms in one go (owner report 4 Dec 2026). */
+function RoomZoneManager({
+  items,
+  zoneOf,
+  onSave,
+}: {
+  items: readonly RoomPlanItem[];
+  zoneOf: (id: string) => string;
+  onSave: (zone: string, to: string) => Promise<ErrorKey | null>;
+}) {
+  const { t } = useI18n();
+  const counts = new Map<string, number>();
+  for (const x of items) {
+    const z = zoneOf(x.id);
+    if (z) counts.set(z, (counts.get(z) ?? 0) + 1);
+  }
+  const zones = [...counts.entries()];
+  return (
+    <details className="room-zones">
+      <summary>{t.roomZonesManage}</summary>
+      <p className="muted">{t.roomZonesManageHint}</p>
+      {zones.length === 0 ? <p className="muted">{t.roomZonesNone}</p> : null}
+      <ul className="member-list">
+        {zones.map(([z, n], i) => (
+          <RoomZoneRow key={z} idx={i} zone={z} count={n} onSave={onSave} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function RoomZoneRow({
+  idx,
+  zone,
+  count,
+  onSave,
+}: {
+  idx: number;
+  zone: string;
+  count: number;
+  onSave: (zone: string, to: string) => Promise<ErrorKey | null>;
+}) {
+  const { t } = useI18n();
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(zone);
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const rename = async () => {
+    setError(null);
+    const to = name.trim();
+    if (to.length < 1 || to.length > 40) return setError('err_table_invalid');
+    if (to === zone) return setRenaming(false);
+    const err = await onSave(zone, to);
+    if (err) return setError(err);
+    setRenaming(false);
+  };
+  const remove = async () => {
+    setError(null);
+    const err = await onSave(zone, '');
+    if (err) setError(err);
+  };
+  return (
+    <li className="member-row">
+      <div className="member-head">
+        <strong>{zone}</strong>
+        <span className="muted">{fmt(t.roomZoneCount, { n: count })}</span>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-expanded={renaming}
+          onClick={() => {
+            setName(zone);
+            setRenaming(!renaming);
+          }}
+        >
+          {t.zoneRename}
+        </button>
+        <AsyncButton variant="secondary" onClick={remove}>
+          {t.roomZoneRemove}
+        </AsyncButton>
+      </div>
+      {renaming ? (
+        <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
+          <div className="form-row">
+            <label className="label" htmlFor={`room-zone-name-${idx}`}>
+              {t.zoneNewName}
+            </label>
+            <input
+              id={`room-zone-name-${idx}`}
+              className="field"
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <AsyncButton type="submit" onClick={rename}>
+            {t.zoneRenameSave}
+          </AsyncButton>
+        </form>
+      ) : null}
+      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+    </li>
   );
 }
 

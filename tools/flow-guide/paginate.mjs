@@ -22,6 +22,7 @@ export function measure(items) {
     d.innerHTML = it.html;
     box.append(d);
     const r = d.getBoundingClientRect();
+    d.remove(); // measured: leave the layout, so the next measurement does not lay out every earlier one again
     return { h: Math.ceil(r.height), w: Math.ceil(r.width) };
   });
   box.remove();
@@ -32,9 +33,13 @@ export function paginate() {
   const doc = globalThis.document;
   const src = doc.getElementById('src');
   const out = doc.getElementById('out');
+  src.style.display = 'none'; // blocks waiting to be placed are not laid out (they are measured once moved onto a page)
   let body = null;
   const pages = [];
   const newPage = () => {
+    // a finished page leaves the layout while the next one is filled (each "does it fit" check would otherwise lay out
+    // every page done so far: hours for 300+ pages); all pages come back before the footers are drawn
+    if (pages.length) pages[pages.length - 1].style.display = 'none';
     const page = doc.createElement('section');
     page.className = 'page';
     body = doc.createElement('div');
@@ -90,10 +95,12 @@ export function paginate() {
       row.remove();
       // keep "keep with next" rows (group headings) with the row after them
       const carry = [];
-      while (tb.rows.length && tb.rows[tb.rows.length - 1].dataset.keepnext)
-        carry.unshift(tb.rows[tb.rows.length - 1]);
+      // walk up from the last row (the rows are removed only below: reading the same last row again looped for ever)
+      for (let j = tb.rows.length - 1; j >= 0 && tb.rows[j].dataset.keepnext; j--)
+        carry.unshift(tb.rows[j]);
       // a heading never ends a page with a single row under it: the heading and that row move on together
-      if (headed && tb.rows.length === 1 && body.children.length > 1) carry.unshift(tb.rows[0]);
+      if (headed && tb.rows.length - carry.length === 1 && body.children.length > 1)
+        carry.unshift(tb.rows[0]);
       for (const c of carry) c.remove();
       const first = tb.rows.length === 0;
       if (first) cur.remove();
@@ -143,13 +150,21 @@ export function paginate() {
     }
   };
 
-  for (const blk of [...src.children]) {
+  const all = [...src.children];
+  const startedAt = Date.now();
+  let done = 0;
+  for (const blk of all) {
+    if (++done % 25 === 0)
+      globalThis.console.log(
+        `paginate ${done}/${all.length} blocks, ${pages.length} pages, ${Math.round((Date.now() - startedAt) / 1000)} s`,
+      );
     if (blk.dataset.break === 'page' && !empty()) newPage();
     if (blk.dataset.split === 'rows') placeRows(blk);
     else if (blk.dataset.split === 'list') placeList(blk);
     else placeWhole(blk);
   }
   src.remove();
+  for (const p of pages) p.style.display = '';
 
   // footers and page numbers
   const total = pages.length;

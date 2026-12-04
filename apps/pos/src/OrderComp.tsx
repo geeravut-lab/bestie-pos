@@ -115,18 +115,23 @@ export function OrderComp({
       {approvers.data && approvers.data.length === 0 ? (
         <Notice kind="info">{t.voidMgrNoApprovers}</Notice>
       ) : null}
-      <div className="chips" role="group" aria-label={t.compReason}>
-        {COMP_REASONS.map((r) => (
-          <button
-            key={r}
-            type="button"
-            className="chip"
-            aria-pressed={reason === r}
-            onClick={() => setReason(r)}
-          >
-            {reasonLabel(t, r)}
-          </button>
-        ))}
+      <div className="form-row">
+        <label className="label" htmlFor="comp-reason">
+          {t.compReason}
+        </label>
+        <select
+          id="comp-reason"
+          className="field"
+          value={reason}
+          onChange={(e) => setReason(e.target.value as CompReason | '')}
+        >
+          <option value="">{t.pickPlaceholder}</option>
+          {COMP_REASONS.map((r) => (
+            <option key={r} value={r}>
+              {reasonLabel(t, r)}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="form-row">
         <label className="label" htmlFor="comp-guest">

@@ -75,7 +75,7 @@ function api(opts: { book?: unknown; status?: unknown; info?: unknown } = {}) {
 }
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('radio', { name: /Snorkel/ }));
+  await user.selectOptions(await screen.findByLabelText('1. Choose a tour'), SLOT);
   const seats = screen.getByLabelText('Seats');
   await user.clear(seats);
   await user.type(seats, '2');

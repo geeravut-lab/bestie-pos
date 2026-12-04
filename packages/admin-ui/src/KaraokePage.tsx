@@ -301,6 +301,14 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
           label={t.karMapTitle}
           viewKey="bestie-karaoke-view"
           canArrange={canEdit}
+          onManage={() => {
+            setDraft((x) => x ?? { ...NEW_ROOM });
+            requestAnimationFrame(() => {
+              const el = document.getElementById('room-manager');
+              if (typeof el?.scrollIntoView === 'function')
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+          }}
           onSaveLayout={(changed, zoneChanges) =>
             saveRoomLayout(ctx.client, 'karaoke', storeId, changed, zoneChanges)
           }
@@ -722,6 +730,7 @@ export function KaraokePage({ ctx }: { ctx: PageContext }) {
       </section>
       {draft ? (
         <form
+          id="room-manager"
           className="card admin-card auth-form"
           onSubmit={(e) => e.preventDefault()}
           aria-label={t.karEditRoom}

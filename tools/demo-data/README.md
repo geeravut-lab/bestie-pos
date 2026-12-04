@@ -101,7 +101,7 @@ shift closes with the drawer exactly right (cash refunds leave it). Safe to run 
 
 ## 4 Dec batch (`comps`, `offmenu2`, `sets`, `ratings`, `labour`, `safety` steps)
 
-Each needs its migration (107–112) and is safe to run again; **tried on the local demo copy only so far**.
+Each needs its migration (107–112) and is safe to run again; **applied to the live demo on 4 Dec** (2 comps, 1 PIN-approved off-menu dish with swaps, 1 event on a tour slot, 3 set lines, 144 dish ratings, 3 staffing rules, 3 quotes, 5 checklists with 20 runs, 4 pieces of equipment).
 
 - `comps` (after `pnl`, and `recipes` for comp costs): two comped bills closed at 0, a manager discount, a void with a manager PIN, six drawer openings, exception thresholds and incentive gates (food-cost floor 15 %, feedback cap 20 %, cut-off 2 days) and the freeze.
 - `offmenu2` (after `events`; switches `slots.booking` on for Island Kitchen): an off-menu dish approved by a manager PIN, based on a menu item with ingredient swaps and booked from stock when paid; the Chef's Table copy linked to a tour slot.

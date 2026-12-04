@@ -18,3 +18,6 @@ supabase/.temp/
 # Playwright
 test-results/
 playwright-report/
+
+# temporary agent worktrees (never committed)
+.claude/worktrees/

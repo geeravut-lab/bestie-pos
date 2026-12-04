@@ -977,37 +977,43 @@ function ItemsTab({
         </div>
       ) : null}
       {panel?.kind === 'add' ? panelBox() : null}
-      <form className="filters" onSubmit={(e) => e.preventDefault()}>
-        <div className="form-row">
-          <label className="label" htmlFor="st-scan">
-            {t.stockScan}
-          </label>
-          <div className="scan-row">
-            <input
-              id="st-scan"
-              className="field tabular"
-              autoComplete="off"
-              value={scan}
-              onChange={(e) => setScan(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  findByCode();
-                }
-              }}
-            />
-            <ScanButton
-              field={t.stockScan}
-              onCode={(c) => {
-                setScan(c);
-                findByCode(c);
-              }}
-            />
-          </div>
+      {/* one row: the code box takes the room, Scan and Search keep their own size (owner report 4 Dec: the box was a
+          sliver next to a wide Search button on a phone); on a narrow screen the buttons drop under the box */}
+      <form
+        className="form-row scan-lookup"
+        onSubmit={(e) => {
+          e.preventDefault();
+          findByCode();
+        }}
+      >
+        <label className="label" htmlFor="st-scan">
+          {t.stockScan}
+        </label>
+        <div className="scan-row">
+          <input
+            id="st-scan"
+            className="field tabular"
+            autoComplete="off"
+            value={scan}
+            onChange={(e) => setScan(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                findByCode();
+              }
+            }}
+          />
+          <ScanButton
+            field={t.stockScan}
+            onCode={(c) => {
+              setScan(c);
+              findByCode(c);
+            }}
+          />
+          <button type="submit" className="btn btn-secondary">
+            {t.stockScanGo}
+          </button>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => findByCode()}>
-          {t.stockScanGo}
-        </button>
       </form>
       {scanMsg ? <Notice kind="info">{scanMsg}</Notice> : null}
       {d.items.length === 0 ? <p className="muted">{t.stockEmpty}</p> : null}

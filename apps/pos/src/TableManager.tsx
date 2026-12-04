@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { errorText, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, PickOrType } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import type { OrderDoc } from '@bestie/core';
@@ -333,19 +333,13 @@ function TableForm({
           <label className="label" htmlFor={`${idPrefix}-zone`}>
             {t.tableZone}
           </label>
-          <input
+          <PickOrType
             id={`${idPrefix}-zone`}
-            className="field"
             value={zone}
-            maxLength={40}
-            list={`${idPrefix}-zones`}
-            onChange={(e) => setZone(e.target.value)}
+            options={zones.map((z) => z.zone)}
+            emptyLabel={t.tablesNoZone}
+            onChange={setZone}
           />
-          <datalist id={`${idPrefix}-zones`}>
-            {zones.map((z) => (
-              <option key={z.zone} value={z.zone} />
-            ))}
-          </datalist>
         </div>
         <div className="form-row">
           <label className="label" htmlFor={`${idPrefix}-seats`}>

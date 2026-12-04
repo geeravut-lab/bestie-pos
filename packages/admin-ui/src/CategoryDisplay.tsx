@@ -3,7 +3,7 @@ import { localizedName, scheduleOpenAt } from '@bestie/core';
 import type { CategorySchedule, LocalizedText } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, PickOrType } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -65,7 +65,6 @@ export function CategoryDisplayForm({
     if (err) return setError(err);
     setSaved(true);
   };
-  const listId = `${idPrefix}-sections`;
 
   return (
     <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
@@ -75,23 +74,17 @@ export function CategoryDisplayForm({
           <label className="label" htmlFor={`${idPrefix}-sec-th`}>
             {t.catSection}
           </label>
-          <input
+          <PickOrType
             id={`${idPrefix}-sec-th`}
-            className="field"
-            list={listId}
-            maxLength={40}
             value={th}
-            onChange={(e) => {
-              setTh(e.target.value);
-              const known = sections.find((x) => x.th === e.target.value.trim());
+            options={sections.map((x) => x.th)}
+            emptyLabel={t.catSectionNone}
+            onChange={(v) => {
+              setTh(v);
+              const known = sections.find((x) => x.th === v.trim());
               if (known?.en && !en) setEn(known.en);
             }}
           />
-          <datalist id={listId}>
-            {sections.map((x) => (
-              <option key={x.th} value={x.th} />
-            ))}
-          </datalist>
         </div>
         <div className="form-row">
           <label className="label" htmlFor={`${idPrefix}-sec-en`}>

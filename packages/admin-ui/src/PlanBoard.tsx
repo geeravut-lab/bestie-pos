@@ -12,7 +12,7 @@ import { PLAN_W, layoutZone, planHeight, seatDots, snapBox } from '@bestie/core'
 import type { TableBox, TableShape } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, RoomBoard } from '@bestie/ui';
+import { AsyncButton, PickOrType, RoomBoard } from '@bestie/ui';
 import type { BoardItem } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
@@ -496,26 +496,22 @@ export function RoomPlan({
           setDraft={setDraft}
           extraDirty={zoneChanges.size > 0}
           selectedExtra={(id) => (
-            <div className="field room-zone-field">
-              <label htmlFor={`room-zone-${id}`}>{t.roomZoneLabel}</label>
-              <input
+            <div className="form-row room-zone-field">
+              <label className="label" htmlFor={`room-zone-${id}`}>
+                {t.roomZoneLabel}
+              </label>
+              <PickOrType
+                key={id}
                 id={`room-zone-${id}`}
-                list="room-zone-list"
-                maxLength={40}
                 value={zoneDraft.get(id) ?? zoneOf(id)}
-                onChange={(e) => {
+                options={zoneKeys}
+                emptyLabel={t.tablesNoZone}
+                onChange={(v) => {
                   const next = new Map(zoneDraft);
-                  next.set(id, e.target.value);
+                  next.set(id, v);
                   setZoneDraft(next);
                 }}
               />
-              <datalist id="room-zone-list">
-                {zoneKeys
-                  .filter((z) => z)
-                  .map((z) => (
-                    <option key={z} value={z} />
-                  ))}
-              </datalist>
               <small className="muted">{t.roomZoneHint}</small>
             </div>
           )}

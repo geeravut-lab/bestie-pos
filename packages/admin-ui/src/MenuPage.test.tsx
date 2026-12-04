@@ -137,7 +137,12 @@ describe('<MenuPage> items', () => {
       .getAllByRole('listitem')
       .find((li) => li.querySelector('strong')?.textContent === 'One dish')!;
     await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
-    await userEvent.type(within(row).getByLabelText('Menu section (top row)'), 'อาหาร');
+    // the section is a drop-down of the sections in use + "Type a new name…" (no datalist: Android could not pick from it)
+    await userEvent.selectOptions(
+      within(row).getByLabelText('Menu section (top row)'),
+      'Type a new name…',
+    );
+    await userEvent.type(within(row).getByLabelText('New name'), 'อาหาร');
     await userEvent.type(within(row).getByLabelText('Menu section in English'), 'Food');
     await userEvent.click(within(row).getByLabelText('Show only on some days and times'));
     const days = within(row).getByRole('group', { name: 'Days' });

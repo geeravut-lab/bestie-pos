@@ -289,6 +289,8 @@
 
 - 2026-12-04 — **What stays a button** (owner answer after PR #118): the till's category tabs, the floor-plan / room-plan zone tabs and the spa advisor's health check boxes stay as visible buttons (speed at the till; a safety screen stays fully visible). Every other pick-from-a-list on guest and staff pages is a labelled drop-down or one button with a sheet. The guides' screenshots follow the drop-downs (retaken from the local rig only).
 
+- 2026-12-04 — **No `datalist` for "pick or type a name"** (owner report: the area box could not be chosen on an Android phone). Browser datalists are unreliable on touch screens (Android Chrome filters the list by what is already typed and does not always take a tap), so a field that offers names already in use and also accepts a new one is `PickOrType`: a `<select>` of the names in use (+ the empty choice such as *General*) and *Type a new name…*, which shows a text box. Used for table zones, room areas / floors and menu sections; the stored value is still free text, so nothing in the database changed. Disabled bottom-row buttons of the till may wrap to two lines; the charge button never wraps.
+
 ## Proposed (confirm)
 - Live sync = Supabase Realtime "ping" topics + refetch, per docs/LIVE-SYNC-KNOWLEDGE.md (adapted from Next.js `router.refresh()` to React Query/refetch).
 - Vercel layout: ONE Vercel project rooted at `apps/pos` serves `bestie-pos.vercel.app` (login, role home, POS, SSO callback). `apps/admin` and `apps/guest` get their own Vercel projects/URLs later (or are folded in as routes) — see Open questions.

@@ -168,6 +168,18 @@ The in-app bell and inbox (`/notifications`) work with nothing to set up. Delive
 ## 9. AI for guests and menu drafting (modules `ai.guest`, task `menu_tags`)
 Set `ANTHROPIC_API_KEY` and/or `GOOGLE_API_KEY` (server-only, Vercel). Then pick provider and model for the tasks `guest_menu_qa` (guest filter) and `menu_tags` (owner's tag draft) at `/ai` as platform admin and press **Test**. Switch the module **Guest menu assistant (AI)** on per shop at `/modules` (needs the Pro plan and QR ordering). Without a key, or with the module off, nothing breaks: the guest filter buttons and manual tags work as before. Check cost after a week: the target is under THB 1 per guest session with the small default models.
 
+## 7d. Delivery partner (Grab) — optional, not wired yet (round 6)
+
+| Variable | What |
+|---|---|
+| `DELIVERY_PARTNER` | `grab` to choose the Grab adapter; anything else = none (no fallback) |
+| `GRAB_CLIENT_ID`, `GRAB_CLIENT_SECRET` | the partner credentials Grab issues under a partner agreement (server only, never `VITE_`) |
+| `GRAB_BASE_URL`, `GRAB_AUTH_URL` | optional; https only (staging addresses during the test run) |
+
+Nothing calls the adapter yet: when a shop has the agreement, check the endpoint paths and field names against Grab's current partner documentation, run it in Grab's staging environment, then route Grab's pushed orders into `/api/delivery/intake`.
+
+**Fridge sensors** need no variable: each fridge gets its own key on `/fridges` (shown once) and the sensor posts `{"temp_c": 3.6}` to `POST /api/fridge/reading` with `Authorization: Bearer <key>`. **The holding-company feed** needs no variable either: the owner sets the address on `/portal`; pushes go out from `/api/notify/tick` (the scheduler of §8).
+
 ## 7c. PMS (Cloudbeds / Mews) — optional, not wired to the till yet
 `functions/src/pms.ts` holds two adapters (guests in the house, post a charge) behind one interface. Set `PMS_PROVIDER=cloudbeds` with `CLOUDBEDS_API_KEY`, or `PMS_PROVIDER=mews` with `MEWS_CLIENT_TOKEN` + `MEWS_ACCESS_TOKEN` (server-only Vercel variables, never public). Without them the adapter is "none" — never a fallback. The adapters were written from the providers' public documentation and tested with a fake HTTP client only: **a sandbox run against a real Cloudbeds / Mews account is needed, and the paths and field names re-checked against their current docs, before any resort relies on it.** The resort's own folio (`/folio`) works without any PMS.
 

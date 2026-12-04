@@ -66,6 +66,10 @@ tips), two table-QR guest orders, guest feedback, 4 closed shifts (one 20 baht s
 
 `node tools/demo-data/run.mjs remote till` (needs migrations 94 and 96 and the earlier steps; safe to run again) gives Island Kitchen and Breeze Café menu sections, lays out Island Kitchen's two zones (Indoor, Beach) as a real restaurant and places the rooms of **Sing Along** (two VIP rooms along the corridor, the small room across it) and **Palm Resort** (three bungalows on the beach, one by the garden) through `save_room_layout`, as the owner would.
 
+## Restaurant ops round 6 (`ops6` step)
+
+`node tools/demo-data/run.mjs local ops6` (needs migration 106 and the setup / extras / full steps; safe to run again; **run only locally so far**) gives Island Kitchen: the **fridge log** switched on with a *Walk-in chiller* (0–5 °C, twice a day) and a *Freezer* (−25 to −18 °C, once a day) and a week of readings — one 8.2 °C three days ago with its corrective action, acknowledged by the manager 15 minutes later; **two more LINE MAN orders** (LM-DEMO-2 with a shop-paid XMAS promotion of 30.00, LM-DEMO-3) through the intake, paid by the platform and handed to riders, LM-DEMO-1 tagged XMAS too; the platform's statement **LINE MAN 2026-W49** imported — two orders match, LM-DEMO-2 differs because the statement took 35.00 of promotion; and the **holding-company feed** set up with the placeholder address `https://hq.example.com/bestie-feed`, **switched off**, with two earlier days already kept as version 1 and shown as sent. Rotating the LINE MAN intake token is part of the step (the old demo token stops working).
+
 ## What it does NOT do (honestly)
 - **PromptPay and card payments are not simulated**: they only exist when Stripe's signed webhook confirms them, and faking that
   would put pretend Stripe payments in the books. Demo bills are cash, split cash, Bestie Credit and Points.

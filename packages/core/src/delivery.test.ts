@@ -77,10 +77,20 @@ describe('delivery', () => {
       bills: 3,
       gross: 51000,
       commission: 14300,
+      promo: 0,
+      fees: 0,
       net: 36700,
+      handed: 0,
       paidOut: 10000,
       owed: 26700,
     });
+    // a report written before migration 106 has no promo / fee / handover keys: they read as 0 / none
+    expect(rows[0]).toMatchObject({ promo: 0, fees: 0, handed: 0, waitMin: null });
+    expect(
+      parseDeliveryReport([
+        { platform_id: 'c', code: 'grab', promo: 2000, fees: '500', handed: 1, wait_min: 7 },
+      ])[0],
+    ).toMatchObject({ promo: 2000, fees: 500, handed: 1, waitMin: 7 });
     expect(parseDeliveryReport(null)).toEqual([]);
   });
   it('reads the delivery details of a bill', () => {

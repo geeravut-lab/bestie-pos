@@ -66,6 +66,8 @@ const STEP_FILES = {
   events: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r8_events.sql'],
   // restaurant ops round 5: party chips on Island Kitchen's table bills, kitchen "ready" times, a few sold-out evenings and a price change (needs migration 105); safe to run again
   party: () => ['00_helpers.sql', 'r6_party_zones.sql'],
+  // restaurant ops round 6: the fridge log (two fridges, a week of readings, one alert acknowledged), two more LINE MAN orders with a promotion, handover stamps and an imported statement, the holding-company feed (switched off) (needs migration 106); safe to run again
+  ops6: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r7_fridge_delivery.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

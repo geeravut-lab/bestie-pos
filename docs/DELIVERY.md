@@ -23,6 +23,13 @@ Module `delivery` (plan Pro, off by default). Migration `20261119032000_delivery
 }
 ```
 
+## Money per bill, statements and the rider (round 6, migration 106)
+
+- **Order screen → Delivery box**: *Shop-paid promotion* and *Campaign tag* (saved with *Save the promotion*), and *Handed to the rider* (rider name / code, stamped once with the time and who handed it over).
+- **Delivery report**: promotion, other fees, **net = sales − commission − shop-paid promotion − other fees**, handed-over bills and the average wait from food ready to the rider; **campaign results** per tag.
+- **Platform statements** (`/delivery`, needs payment.take + report.view): paste or upload the CSV the platform sends (headers in English or Thai: order number, gross / sales, commission / GP, promotion / discount, fees, net); *Import the statement*; each order shows **matched / different / no such bill**, plus the bills of the period the statement leaves out and the total difference; *Use the statement's promo and fees* copies them onto the bill; *Record this statement's payout* writes one payout for the statement's total.
+- **Grab partner API adapter** (`functions/src/grab.ts`, variables `DELIVERY_PARTNER=grab`, `GRAB_CLIENT_ID`, `GRAB_CLIENT_SECRET`, optional `GRAB_BASE_URL`, `GRAB_AUTH_URL`): turns a pushed GrabFood order into the intake body above and can accept / reject / mark ready. **Not wired and not run against Grab**: it needs a partner agreement and Grab-issued credentials, then a staging run.
+
 ## What is NOT built — and why
 
 - **No call to the real LINE MAN or Grab merchant APIs.** They need a partner agreement and credentials of the shop's own; nobody on the build side has them. Whatever holds those credentials (the platform's tablet app, a partner integrator, a small script) posts the format above. When the shop has an agreement, an adapter that turns the platform's payload into this format is a small piece of work.

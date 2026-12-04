@@ -1,6 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { parseDeliveryNote, parseFood, parseRecipeDraft } from '@bestie/core';
-import type { AskPreset, DeliveryNote, DietTag, RecipeDraft } from '@bestie/core';
+import {
+  eventMenuDraftFromLines,
+  parseDeliveryNote,
+  parseFood,
+  parseRecipeDraft,
+} from '@bestie/core';
+import type { AskPreset, DeliveryNote, DietTag, EventMenuDraft, RecipeDraft } from '@bestie/core';
 import { AppError } from '@bestie/i18n';
 
 /** Call /api/ai with the signed-in admin's JWT. Only a code ever reaches the screen, never a provider message. */
@@ -211,6 +216,41 @@ export async function draftRecipe(
   const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (!b || b.available !== true) return { available: false };
   const draft = parseRecipeDraft(JSON.stringify({ portions: b.portions, lines: b.lines }));
+  return draft ? { available: true, draft } : { available: false };
+}
+
+export type EventMenuDraftAnswer =
+  { available: true; draft: EventMenuDraft } | { available: false };
+
+/**
+ * Ask for a DRAFT event menu from the chef's text or a photo / picture of a PDF page (stock.manage, round 4 part 2).
+ * Nothing is saved: a person ticks and fixes every line first. The model never sees prices or the shop's menu.
+ */
+export async function draftEventMenu(
+  client: SupabaseClient,
+  storeId: string,
+  input: { text?: string; photo?: { mime: string; base64: string } },
+  fetchImpl: typeof fetch = fetch,
+): Promise<EventMenuDraftAnswer> {
+  const { data } = await client.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AppError('err_forbidden');
+  const res = await fetchImpl('/api/stock/event-menu-draft', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      store_id: storeId,
+      ...(input.text ? { text: input.text } : {}),
+      ...(input.photo ? { mime: input.photo.mime, data: input.photo.base64 } : {}),
+    }),
+  });
+  if (res.status === 403) throw new AppError('err_forbidden');
+  if (res.status === 429) throw new AppError('err_rate_limited');
+  if (res.status === 422) throw new AppError('err_invalid_input');
+  if (!res.ok) throw new AppError('err_unknown');
+  const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!b || b.available !== true) return { available: false };
+  const draft = eventMenuDraftFromLines(b.lines);
   return draft ? { available: true, draft } : { available: false };
 }
 

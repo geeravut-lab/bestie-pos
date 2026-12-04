@@ -515,6 +515,10 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
 
   const newLines = order.lines.filter((l) => l.status === 'new');
   const sentLines = order.lines.filter((l) => l.status !== 'new' && l.status !== 'void');
+  const baseNameOf = (l: LineDoc) => {
+    const b = l.offMenuBase ? menu.items.find((i) => i.id === l.offMenuBase?.itemId) : undefined;
+    return b ? localizedName(b.name, lang) : null;
+  };
   const lineRow = (l: LineDoc) => (
     <LineRow
       key={l.id}
@@ -526,6 +530,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       apply={apply}
       seatsOn={canEdit}
       translate={{ ctx, storeId: order.storeId }}
+      baseName={baseNameOf(l)}
     />
   );
 
@@ -919,14 +924,22 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             </AsyncButton>
           ) : null}
         </div>
-        {canOffMenu ? (
+        {canEdit ? (
+          // with price.override the dish goes on the bill here (works offline); otherwise a manager's PIN, checked by the server
           <OffMenuForm
+            ctx={ctx}
+            storeId={order.storeId}
+            orderId={order.id}
+            online={netUp}
+            canOverride={canOffMenu}
+            menu={menu.items}
             onAdd={async (p) => {
               await apply((o) =>
                 addOffMenuLine(o, { lineId: crypto.randomUUID(), ...p, staffId: ctx.staffId }),
               );
               close();
             }}
+            onAdded={close}
           />
         ) : null}
         {canEdit ? (
@@ -1213,6 +1226,7 @@ function LineRow({
   apply,
   seatsOn,
   translate,
+  baseName = null,
 }: {
   line: LineDoc;
   locale: 'th-TH' | 'en-GB';
@@ -1223,6 +1237,8 @@ function LineRow({
   apply: (fn: (o: OrderDoc) => OrderDoc) => Promise<void>;
   seatsOn: boolean;
   translate: { ctx: PageContext; storeId: string };
+  /** The menu item an off-menu dish is based on (its name), when it has one. */
+  baseName?: string | null;
 }) {
   const { t, lang } = useI18n();
   const name = localizedName(line.name, lang);
@@ -1256,6 +1272,9 @@ function LineRow({
         </span>
         <strong>{name}</strong>
         {line.offMenu ? <span className="badge">{t.offMenuTag}</span> : null}
+        {line.offMenu && baseName ? (
+          <span className="muted">{fmt(t.offMenuBasedTag, { name: baseName })}</span>
+        ) : null}
         <span className="till-line-tag" data-status={line.status}>
           {tag}
         </span>

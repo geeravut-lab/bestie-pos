@@ -6,8 +6,15 @@ import {
   parseSchedule,
   parseSection,
   bySort,
+  parseSetMenuData,
 } from '@bestie/core';
-import type { CategorySchedule, ChannelPrices, ItemFood, LocalizedText } from '@bestie/core';
+import type {
+  CategorySchedule,
+  ChannelPrices,
+  ItemFood,
+  LocalizedText,
+  SetMenuData,
+} from '@bestie/core';
 import type { ErrorKey } from '@bestie/i18n';
 
 export type Cat = {
@@ -61,7 +68,37 @@ export type Opt = {
   sort: number;
   created_at: string;
 };
-export type Menu = { cats: Cat[]; items: Item[]; groups: Group[]; opts: Opt[] };
+export type Menu = {
+  cats: Cat[];
+  items: Item[];
+  groups: Group[];
+  opts: Opt[];
+  /** Set menus: fixed parts and options that stand for a dish (absent when the shop has none, or the database is older). */
+  sets?: SetMenuData;
+};
+
+/** The shop's set-menu structure; never fails the menu (an older database or a refused read = no sets). */
+async function loadSets(client: SupabaseClient, storeId: string): Promise<SetMenuData | null> {
+  try {
+    const [parts, dishes] = await Promise.all([
+      client
+        .from('menu_set_parts')
+        .select('set_item_id, part_item_id, quantity')
+        .eq('store_id', storeId),
+      client
+        .from('modifier_option_dishes')
+        .select('option_id, menu_item_id')
+        .eq('store_id', storeId),
+    ]);
+    const d = parseSetMenuData(
+      (parts as { data?: unknown } | null)?.data,
+      (dishes as { data?: unknown } | null)?.data,
+    );
+    return d.parts.length > 0 || d.optionDishes.length > 0 ? d : null;
+  } catch {
+    return null;
+  }
+}
 
 type Row = Record<string, unknown>;
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -82,7 +119,7 @@ export async function loadMenu(client: SupabaseClient, storeId: string): Promise
     const r = await q('menu_categories', 'id, name, sort, active, section, schedule, created_at');
     return r.error ? q('menu_categories', 'id, name, sort, active, created_at') : r;
   };
-  const [cats, items, groups, opts] = await Promise.all([
+  const [cats, items, groups, opts, sets] = await Promise.all([
     catsQuery(),
     q(
       'menu_items',
@@ -93,6 +130,7 @@ export async function loadMenu(client: SupabaseClient, storeId: string): Promise
       'modifier_options',
       'id, group_id, name, price_delta, channel_delta, barcode, sku, active, sort, created_at',
     ),
+    loadSets(client, storeId),
   ]);
   if (cats.error || items.error || groups.error || opts.error) throw new Error('load');
   const rows = (r: { data: unknown }) => (r.data ?? []) as unknown as Row[];
@@ -158,6 +196,7 @@ export async function loadMenu(client: SupabaseClient, storeId: string): Promise
       created_at: str(r.created_at),
     })),
   };
+  if (sets) out.sets = sets;
   out.cats.sort(bySort);
   out.items.sort(bySort);
   out.groups.sort(bySort);

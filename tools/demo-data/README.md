@@ -99,3 +99,13 @@ shift closes with the drawer exactly right (cash refunds leave it). Safe to run 
 
 `node tools/demo-data/run.mjs remote events` (needs migration 104 and the `pnl` step; safe to run again) gives Island Kitchen a Chef's Table ten days ago (8 of 10 seats paid by transfer, a guest chef and plate hire, a menu costed from two recipes and one typed course plus a wine pairing with no cost yet, prawns / chicken / coconut milk issued and some prawns brought back), the same event copied to next month, a wedding buffet five days ago with two production sheets, and five off-menu dishes on today's bills (one name keyed three times, so the queue suggests a menu item; the crab omelette costed with its real ingredients).
 
+## 4 Dec batch (`comps`, `offmenu2`, `sets`, `ratings`, `labour`, `safety` steps)
+
+Each needs its migration (107–112) and is safe to run again; **tried on the local demo copy only so far**.
+
+- `comps` (after `pnl`, and `recipes` for comp costs): two comped bills closed at 0, a manager discount, a void with a manager PIN, six drawer openings, exception thresholds and incentive gates (food-cost floor 15 %, feedback cap 20 %, cut-off 2 days) and the freeze.
+- `offmenu2` (after `events`; switches `slots.booking` on for Island Kitchen): an off-menu dish approved by a manager PIN, based on a menu item with ingredient swaps and booked from stock when paid; the Chef's Table copy linked to a tour slot.
+- `sets` (after `recipes`): *ชุดกลางวันเลือกจานหลัก* (spring rolls, Thai iced tea and a choice of pad Thai or green curry) with paid bills and one open sent bill (the bar sees the tea, the kitchen the food), and a market supplier whose scale labels carry a price check digit.
+- `ratings` (after `full` and `ops6`): café option stock and two weeks of sales with options, three weeks of dish ratings (tom yum flagged low), a table rating today, a 6-hour gap on the walk-in chiller and a day of freezer sensor readings with a defrost excursion.
+- `labour` (after `cost`): staffing settings and rules for waiter / kitchen / cashier, a planned shift next Monday, a second supplier (Thong Sala Fresh Market) and three quotes, two of them beaten by deliveries.
+- `safety` (after `setup`, best after `ops6`): five food-safety checklists with a week of checks (one late, two missed, one critical failure), four pieces of equipment, two services, one fixed and one open breakdown.

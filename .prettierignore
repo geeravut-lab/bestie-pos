@@ -5,3 +5,4 @@ pnpm-lock.yaml
 *.md
 packages/ui/brand
 tools/infographics/out
+docs/SYSTEM-FLOWS.html

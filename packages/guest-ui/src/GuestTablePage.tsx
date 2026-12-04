@@ -22,6 +22,7 @@ import type { CartLine, DietFilter, GuestGroup, GuestItem } from '@bestie/core';
 import { GUEST_LANGS, fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import { AsyncButton, LangSwitch, Spinner, useBackLayer } from '@bestie/ui';
+import { DishRatings } from './DishRatings';
 import { FeedbackForm, ShopInfo } from './ShopInfo';
 import {
   callStaff,
@@ -633,6 +634,13 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
           )}
         </section>
       ) : null}
+
+      {data.kiosk ? null : (
+        <DishRatings
+          token={token}
+          refresh={data.bill.lines.filter((l) => l.status === 'served').length + (paid ? 1000 : 0)}
+        />
+      )}
 
       {data.kiosk ? null : <FeedbackForm token={token} />}
 

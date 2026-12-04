@@ -14,6 +14,10 @@ import type { ReceiptDoc } from './payments';
 import { receiptFromRows } from './receiptRows';
 import { normalizeParty, partyFromRow, sameParty } from './party';
 import type { Party } from './party';
+import { offMenuBaseToRow, parseOffMenuBase, validOffMenuBase } from './offMenuBase';
+import type { OffMenuBase } from './offMenuBase';
+import { parseLineParts } from './setLines';
+import type { LinePart } from './setLines';
 
 export type LineStatus = 'new' | 'sent' | 'ready' | 'served' | 'void';
 export type LineModifier = { id: string; name: LocalizedText; priceDelta: Satang };
@@ -39,6 +43,12 @@ export type LineDoc = {
   promoId?: string | null;
   /** A dish that is not on the menu, typed at the till (needs `price.override`); costed by an estimate until reviewed. */
   offMenu?: boolean;
+  /** The menu item an off-menu dish is based on, with its swapped / removed / added ingredients (costed and deducted from it). */
+  offMenuBase?: OffMenuBase | null;
+  /** Who approved an off-menu dish with their PIN (staff id; set by the server only). */
+  offMenuApprovedBy?: string | null;
+  /** A set menu: the dishes inside it (fixed parts + dishes chosen through options), each routed by its own station. */
+  parts?: LinePart[];
 };
 
 export type OrderDoc = {
@@ -75,7 +85,7 @@ export const MAX_QTY = 99;
 export class OrderError extends Error {
   constructor(
     readonly code:
-      'closed' | 'selection' | 'quantity' | 'not_found' | 'sent_locked' | 'split' | 'name',
+      'closed' | 'selection' | 'quantity' | 'not_found' | 'sent_locked' | 'split' | 'name' | 'base',
     message?: string,
   ) {
     super(message ?? code);
@@ -127,6 +137,8 @@ export type OrderItemInput = {
   name: LocalizedText;
   prices: ChannelPrices;
   station: 'kitchen' | 'bar' | null;
+  /** The fixed parts of a set menu (setLines.fixedPartsFor); absent for an ordinary dish. */
+  parts?: readonly LinePart[];
 };
 export type OrderGroupInput = {
   id: string;
@@ -139,6 +151,8 @@ export type OrderGroupInput = {
     name: LocalizedText;
     priceDelta: Satang;
     channelDelta?: Partial<Record<Channel, Satang>>;
+    /** The dish this option stands for in a set ("one curry of three"; setLines.optionDishFor). */
+    dish?: Omit<LinePart, 'quantity'> | null;
   }[];
 };
 
@@ -190,6 +204,10 @@ export function addLine(
   const unitPrice = base + modifiers.reduce((a, m) => a + m.priceDelta, 0);
   if (unitPrice < 0) throw new MoneyError('line price cannot be negative');
   const note = p.note?.trim() ? p.note.trim().slice(0, 200) : null;
+  const parts: LinePart[] = [
+    ...(p.item.parts ?? []),
+    ...chosen.flatMap((m) => (m.dish ? [{ ...m.dish, quantity: 1, chosen: true }] : [])),
+  ];
 
   const same = o.lines.find(
     (l) =>
@@ -213,6 +231,7 @@ export function addLine(
     modifiers,
     note,
     station: p.item.station,
+    ...(parts.length > 0 ? { parts } : {}),
     status: 'new',
     seat: p.seat ?? null,
     voidReason: null,
@@ -242,9 +261,12 @@ export function addOffMenuLine(
     note?: string | null;
     seat?: number | null;
     staffId?: string | null;
+    /** Based on a menu item with its ingredient changes (optional). */
+    base?: OffMenuBase | null;
   },
 ): OrderDoc {
   assertOpen(o);
+  if (p.base && !validOffMenuBase(p.base)) throw new OrderError('base');
   const name = p.name.trim().replace(/\s+/g, ' ');
   if (!name || name.length > OFF_MENU_NAME_MAX) throw new OrderError('name');
   if (!Number.isInteger(p.unitPrice) || p.unitPrice < 0 || p.unitPrice > OFF_MENU_PRICE_MAX)
@@ -266,6 +288,7 @@ export function addOffMenuLine(
     sentAt: null,
     createdBy: p.staffId ?? null,
     offMenu: true,
+    ...(p.base ? { offMenuBase: p.base } : {}),
   };
   return { ...o, lines: [...o.lines, line] };
 }
@@ -428,10 +451,15 @@ export function lineToRow(o: OrderDoc, l: LineDoc): Record<string, unknown> {
     promo_id: l.promoId ?? null,
     // only sent when true, so a till keeps working against a database that has not got the column yet
     ...(l.offMenu ? { off_menu: true } : {}),
+    ...(l.offMenu && l.offMenuBase ? { offmenu_base: offMenuBaseToRow(l.offMenuBase) } : {}),
   };
 }
 
 type Row = Record<string, unknown>;
+const partsOf = (raw: unknown): { parts?: LinePart[] } => {
+  const parts = parseLineParts(raw);
+  return parts ? { parts } : {};
+};
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const int = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -475,6 +503,13 @@ export function rowsToOrder(
       listPrice: int(l.list_price),
       promoId: str(l.promo_id),
       ...(l.off_menu === true ? { offMenu: true } : {}),
+      ...(l.off_menu === true && parseOffMenuBase(l.offmenu_base)
+        ? { offMenuBase: parseOffMenuBase(l.offmenu_base) }
+        : {}),
+      ...(typeof l.offmenu_approved_by === 'string'
+        ? { offMenuApprovedBy: l.offmenu_approved_by }
+        : {}),
+      ...partsOf(l.parts),
     });
   }
   lines.sort((a, b) => (a.sentAt ?? '9').localeCompare(b.sentAt ?? '9'));

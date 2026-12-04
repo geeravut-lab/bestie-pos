@@ -229,6 +229,10 @@ export type OffMenuGroup = {
   unitPrice: number;
   open: string[];
   last: string | null;
+  /** Lines costed from their base dish (reviewed by themselves when the bill was paid). */
+  based: number;
+  /** Lines added with a manager's PIN. */
+  approved: number;
 };
 export type OffMenuQueue = { groups: OffMenuGroup[]; bps: number };
 
@@ -250,6 +254,8 @@ export function parseOffMenuQueue(raw: unknown): OffMenuQueue {
       unitPrice: num(g.unit_price),
       open: Array.isArray(g.open) ? g.open.filter((x): x is string => typeof x === 'string') : [],
       last: nstr(g.last),
+      based: num(g.based),
+      approved: num(g.approved),
     })),
   };
 }
@@ -258,3 +264,56 @@ export function parseOffMenuQueue(raw: unknown): OffMenuQueue {
 export const OFF_MENU_SUGGEST_AT = 3;
 export const suggestMenuItem = (g: Pick<OffMenuGroup, 'lines' | 'reviewedAll'>): boolean =>
   !g.reviewedAll && g.lines >= OFF_MENU_SUGGEST_AT;
+
+// ── an event sold through a tour slot (round 4, part 2) ─────────────────────
+export type EventSlot = {
+  id: string;
+  title: { th: string; en?: string };
+  startsAt: string;
+  capacity: number;
+  price: number;
+  status: 'open' | 'cancelled';
+  /** Seats of live bookings (booked / checked in). */
+  seats: number;
+  bookings: number;
+  /** Deposits held for the live bookings (satang). */
+  deposits: number;
+  paidBills: number;
+};
+export type EventSlots = { enabled: boolean; linked: EventSlot | null; choices: EventSlot[] };
+
+export function parseEventSlot(r: unknown): EventSlot | null {
+  if (!isRec(r) || typeof r.id !== 'string') return null;
+  const title = isRec(r.title) ? r.title : {};
+  return {
+    id: r.id,
+    title: {
+      th: str(title.th),
+      ...(typeof title.en === 'string' && title.en ? { en: title.en } : {}),
+    },
+    startsAt: str(r.starts_at),
+    capacity: num(r.capacity),
+    price: num(r.price),
+    status: r.status === 'cancelled' ? 'cancelled' : 'open',
+    seats: num(r.seats),
+    bookings: num(r.bookings),
+    deposits: num(r.deposits),
+    paidBills: num(r.paid_bills),
+  };
+}
+
+export function parseEventSlots(raw: unknown): EventSlots {
+  if (!isRec(raw)) return { enabled: false, linked: null, choices: [] };
+  return {
+    enabled: raw.enabled === true,
+    linked: parseEventSlot(raw.linked),
+    choices: (Array.isArray(raw.choices) ? raw.choices : []).flatMap((c) => {
+      const s = parseEventSlot(c);
+      return s ? [s] : [];
+    }),
+  };
+}
+
+/** Seats still free on a slot (never below zero). */
+export const slotSeatsLeft = (s: Pick<EventSlot, 'capacity' | 'seats'>): number =>
+  Math.max(0, s.capacity - s.seats);

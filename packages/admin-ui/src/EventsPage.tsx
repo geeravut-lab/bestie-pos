@@ -19,6 +19,7 @@ import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { EventMenuAiDraft, EventSlotPanel } from './EventsExtras';
 import { bpsToPct } from './StockLots';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
@@ -786,6 +787,16 @@ function EventDetail({
           </div>
         </div>
       ) : null}
+      {canEdit && d ? (
+        <EventMenuAiDraft
+          ctx={ctx}
+          ev={ev}
+          storeId={storeId}
+          menu={d.menu}
+          nextSort={d.items.length + 1}
+          onSaved={refresh}
+        />
+      ) : null}
 
       <h3>{t.evOtherCosts}</h3>
       {d && d.costs.length > 0 ? (
@@ -914,6 +925,8 @@ function EventDetail({
           </div>
         </>
       ) : null}
+
+      <EventSlotPanel ctx={ctx} ev={ev} canEdit={canEdit} onChanged={refresh} />
 
       {ev.kind === 'buffet' || (rep?.rounds.length ?? 0) > 0 ? (
         <>

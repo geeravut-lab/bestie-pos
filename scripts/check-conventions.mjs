@@ -39,6 +39,7 @@ const PRINT_ONLY = new Set([
   'packages/admin-ui/src/CountSheet.tsx',
   'packages/admin-ui/src/DepositSlip.tsx',
   'packages/admin-ui/src/FridgeLogSheet.tsx',
+  'packages/admin-ui/src/FoodSafetySheet.tsx',
 ]);
 
 const problems = [];

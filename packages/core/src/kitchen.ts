@@ -5,6 +5,7 @@
 import { liveLines } from './orders';
 import type { LineDoc, OrderDoc } from './orders';
 import type { Channel, LocalizedText } from './types';
+import { lineStations, stationView } from './setLines';
 
 export type Station = 'kitchen' | 'bar';
 export type KitchenStatus = 'sent' | 'ready' | 'served';
@@ -16,6 +17,8 @@ export type TicketLine = {
   options: LocalizedText[];
   note: string | null;
   status: LineDoc['status'];
+  /** A set menu: the dishes of it this station makes (indented under the set; set quantity × part quantity). */
+  parts: { name: LocalizedText; quantity: number }[];
 };
 
 export type AgeLevel = 'ok' | 'warn' | 'late';
@@ -39,18 +42,21 @@ export type Ticket = {
   lines: TicketLine[];
 };
 
-const toLine = (l: LineDoc): TicketLine => ({
+const toLine = (l: LineDoc, station: Station | null): TicketLine => ({
   id: l.id,
   name: l.name,
   quantity: l.quantity,
   options: l.modifiers.map((m) => m.name),
   note: l.note,
   status: l.status,
+  parts: stationView(l, station).parts.map((p) => ({ name: p.name, quantity: p.quantity })),
 });
 
-/** A station screen shows its own lines; a screen with no station (expo) shows every line that HAS a station. */
-const forStation = (l: LineDoc, station: Station | null): boolean =>
-  l.station !== null && (station === null || l.station === station);
+/**
+ * A station screen shows its own lines; a screen with no station (expo) shows every line that HAS a station. A set menu is
+ * routed by its parts (setLines.stationView): the bar sees a set only for its drink, the kitchen for its food.
+ */
+const forStation = (l: LineDoc, station: Station | null): boolean => stationView(l, station).show;
 
 const minutesSince = (iso: string | null, now: number): number => {
   const t = iso ? Date.parse(iso) : NaN;
@@ -85,7 +91,7 @@ export function kitchenTickets(
         sentAt,
         ageMinutes,
         age: state === 'new' ? ageLevel(ageMinutes) : 'ok',
-        lines: lines.map(toLine),
+        lines: lines.map((l) => toLine(l, station)),
       });
     }
   }
@@ -114,7 +120,7 @@ export function queueBoard(orders: readonly OrderDoc[]): {
   const ready: QueueEntry[] = [];
   for (const o of orders) {
     if (o.status === 'void' || o.channel === 'dine-in') continue;
-    const lines = liveLines(o).filter((l) => l.station !== null && l.status !== 'new');
+    const lines = liveLines(o).filter((l) => lineStations(l).length > 0 && l.status !== 'new');
     if (lines.length === 0) continue;
     const entry = {
       orderId: o.id,

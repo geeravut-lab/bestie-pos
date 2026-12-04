@@ -11,6 +11,7 @@ import {
   saveOrder,
   setDeviceBinding,
 } from '@bestie/offline';
+import { askOpenOnArrival } from '@bestie/ui';
 import { FloorPlanPage } from './FloorPlanPage';
 import { OrderPage } from './OrderPage';
 import { OrdersPage } from './OrdersPage';
@@ -304,12 +305,27 @@ describe('<FloorPlanPage>', () => {
     bindTablet();
     mountEn(<FloorPlanPage ctx={pageCtx(posClient(baseTables()))} />);
     await screen.findByRole('heading', { name: 'Terrace' });
-    expect(screen.queryByRole('heading', { name: 'Manage tables' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Manage tables and zones' })).toBeNull();
+    // the others are told who can (and that a cashier-account device never shows it)
+    expect(screen.getByText(/owner or a manager \(menu edit right\)/)).toBeTruthy();
     cleanup();
     mountEn(
       <FloorPlanPage ctx={pageCtx(posClient(baseTables()), { permissions: ['menu.edit'] })} />,
     );
-    expect(await screen.findByRole('heading', { name: 'Manage tables' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Manage tables and zones' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Zones' })).toBeNull();
+    // the button at the top opens the manager (also with no tables yet)
+    const [top] = screen.getAllByRole('button', { name: 'Add or remove tables and zones' });
+    await userEvent.click(top!);
+    expect(await screen.findByRole('heading', { name: 'Zones' })).toBeTruthy();
+  });
+
+  it('opens with the table manager open when the menu page asked for it', async () => {
+    bindTablet();
+    askOpenOnArrival('table-manager');
+    mountEn(<FloorPlanPage ctx={pageCtx(posClient({ ...baseTables(), dining_tables: [] }), { permissions: ['menu.edit'] })} />);
+    expect(await screen.findByRole('heading', { name: 'Zones' })).toBeTruthy();
+    expect(screen.getByText('No tables in this shop yet.')).toBeTruthy();
   });
 });
 

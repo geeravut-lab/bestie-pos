@@ -28,3 +28,4 @@ export type { InstallState } from './useInstallApp';
 export * from './RoomBoard';
 export { WorkModeSwitch } from './WorkModeSwitch';
 export { readWorkMode, saveWorkMode, useWorkMode } from './workMode';
+export { askOpenOnArrival, takeOpenOnArrival } from './openOnArrival';

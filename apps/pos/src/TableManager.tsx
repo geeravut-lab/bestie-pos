@@ -15,29 +15,45 @@ const writeError = (code: string | undefined): ErrorKey =>
       ? 'err_table_invalid'
       : 'err_save_failed';
 
-/** Add, rename and remove tables. Needs `menu.edit` and a connection (the floor plan is shop setup, not till work). */
+/** The zones in use (non-empty names) with how many tables each holds, in the plan's order. */
+export function zonesInUse(tables: readonly PosTable[]): { zone: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const tb of [...tables].sort((a, b) => a.sort - b.sort)) {
+    if (tb.zone) m.set(tb.zone, (m.get(tb.zone) ?? 0) + 1);
+  }
+  return [...m.entries()].map(([zone, count]) => ({ zone, count }));
+}
+
+/**
+ * Add, rename and remove tables and zones. Needs `menu.edit` and a connection (the floor plan is shop setup, not till work).
+ * A zone is the text on its tables: renaming one rewrites it on every table of the zone, removing one moves them to "General".
+ */
 export function TableManager({
   ctx,
   storeId,
   tables,
   orders,
   onChanged,
+  open,
+  onOpen,
 }: {
   ctx: PageContext;
   storeId: string;
   tables: PosTable[];
   orders: OrderDoc[];
   onChanged: () => void;
+  open: boolean;
+  onOpen: () => void;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const zones = zonesInUse(tables);
   return (
-    <section className="card admin-card">
+    <section className="card admin-card" id="table-manager">
       <h2>{t.tablesManage}</h2>
       <p className="muted">{t.tablesManageHint}</p>
       {!open ? (
-        <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
-          {t.tablesManage}
+        <button type="button" className="btn btn-secondary" onClick={onOpen}>
+          {t.tablesManageOpen}
         </button>
       ) : (
         <>
@@ -47,6 +63,7 @@ export function TableManager({
                 key={tb.id}
                 ctx={ctx}
                 table={tb}
+                zones={zones}
                 busy={orders.some((o) => o.tableId === tb.id)}
                 onChanged={onChanged}
               />
@@ -55,6 +72,7 @@ export function TableManager({
           <TableForm
             idPrefix="tbl-new"
             label={t.tableAdd}
+            zones={zones}
             onSave={async (v) => {
               const { error } = await ctx.client.from('dining_tables').insert({
                 id: crypto.randomUUID(),
@@ -71,20 +89,133 @@ export function TableManager({
             }}
             clearOnSave
           />
+          <h3>{t.zonesTitle}</h3>
+          <p className="muted">{t.zonesHint}</p>
+          {zones.length === 0 ? (
+            <p className="muted">{t.zoneNone}</p>
+          ) : (
+            <ul className="member-list">
+              {zones.map((z, i) => (
+                <ZoneRow
+                  key={z.zone}
+                  idx={i}
+                  ctx={ctx}
+                  storeId={storeId}
+                  zone={z.zone}
+                  count={z.count}
+                  onChanged={onChanged}
+                />
+              ))}
+            </ul>
+          )}
         </>
       )}
     </section>
   );
 }
 
+/** One zone: rename it on every table, or remove it (its tables move to "General"; nothing is deleted). */
+function ZoneRow({
+  idx,
+  ctx,
+  storeId,
+  zone,
+  count,
+  onChanged,
+}: {
+  idx: number;
+  ctx: PageContext;
+  storeId: string;
+  zone: string;
+  count: number;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(zone);
+  const [error, setError] = useState<ErrorKey | null>(null);
+
+  const setZone = async (to: string) => {
+    const { error: err } = await ctx.client
+      .from('dining_tables')
+      .update({ zone: to })
+      .eq('store_id', storeId)
+      .eq('zone', zone)
+      .is('deleted_at', null)
+      .select('id');
+    return err ? writeError(err.code) : null;
+  };
+  const rename = async () => {
+    setError(null);
+    const to = name.trim();
+    if (to.length < 1 || to.length > 40) return setError('err_table_invalid');
+    if (to === zone) return setRenaming(false);
+    const err = await setZone(to);
+    if (err) return setError(err);
+    setRenaming(false);
+    onChanged();
+  };
+  const remove = async () => {
+    setError(null);
+    const err = await setZone('');
+    if (err) return setError(err);
+    onChanged();
+  };
+
+  return (
+    <li className="member-row">
+      <div className="member-head">
+        <strong>{zone}</strong>
+        <span className="muted">{t.zoneTables.replace('{n}', String(count))}</span>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-expanded={renaming}
+          onClick={() => {
+            setName(zone);
+            setRenaming(!renaming);
+          }}
+        >
+          {t.zoneRename}
+        </button>
+        <AsyncButton variant="secondary" onClick={remove}>
+          {t.zoneRemove}
+        </AsyncButton>
+      </div>
+      {renaming ? (
+        <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
+          <div className="form-row">
+            <label className="label" htmlFor={`zone-name-${idx}`}>
+              {t.zoneNewName}
+            </label>
+            <input
+              id={`zone-name-${idx}`}
+              className="field"
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <AsyncButton type="submit" onClick={rename}>
+            {t.zoneRenameSave}
+          </AsyncButton>
+        </form>
+      ) : null}
+      {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+    </li>
+  );
+}
+
 function TableRow({
   ctx,
   table,
+  zones,
   busy,
   onChanged,
 }: {
   ctx: PageContext;
   table: PosTable;
+  zones: { zone: string }[];
   busy: boolean;
   onChanged: () => void;
 }) {
@@ -125,6 +256,7 @@ function TableRow({
         <TableForm
           idPrefix={`tbl-${table.id}`}
           label={t.tableSave}
+          zones={zones}
           initial={table}
           onSave={async (v) => {
             const { data, error: err } = await ctx.client
@@ -147,12 +279,14 @@ function TableForm({
   idPrefix,
   label,
   initial,
+  zones,
   onSave,
   clearOnSave = false,
 }: {
   idPrefix: string;
   label: string;
   initial?: PosTable;
+  zones: { zone: string }[];
   onSave: (v: { name: string; zone: string; seats: number }) => Promise<ErrorKey | null>;
   clearOnSave?: boolean;
 }) {
@@ -204,8 +338,14 @@ function TableForm({
             className="field"
             value={zone}
             maxLength={40}
+            list={`${idPrefix}-zones`}
             onChange={(e) => setZone(e.target.value)}
           />
+          <datalist id={`${idPrefix}-zones`}>
+            {zones.map((z) => (
+              <option key={z.zone} value={z.zone} />
+            ))}
+          </datalist>
         </div>
         <div className="form-row">
           <label className="label" htmlFor={`${idPrefix}-seats`}>

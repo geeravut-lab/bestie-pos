@@ -28,3 +28,14 @@ export type { InstallState } from './useInstallApp';
 export * from './RoomBoard';
 export { WorkModeSwitch } from './WorkModeSwitch';
 export { readWorkMode, saveWorkMode, useWorkMode } from './workMode';
+export { askOpenOnArrival, takeOpenOnArrival } from './openOnArrival';
+export { ScanButton } from './ScanButton';
+export {
+  SCAN_FORMATS,
+  SAME_CODE_MS,
+  acceptCode,
+  cameraAvailable,
+  makeDetector,
+  nativeIsEnough,
+} from './scanEngine';
+export type { ScanFormat, ScanDetector } from './scanEngine';

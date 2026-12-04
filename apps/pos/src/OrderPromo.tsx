@@ -12,7 +12,7 @@ import {
 import type { OrderDoc, Promotion } from '@bestie/core';
 import type { Item, Menu } from '@bestie/admin-ui';
 import { fmt, useI18n } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ScanButton } from '@bestie/ui';
 import type { PageContext } from '@bestie/auth';
 import { cachedRead } from '@bestie/offline';
 
@@ -119,13 +119,16 @@ export function OrderPromo({
               <label className="label" htmlFor="promo-code">
                 {t.prCodeField}
               </label>
-              <input
-                id="promo-code"
-                className="field"
-                maxLength={20}
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-              />
+              <div className="scan-row">
+                <input
+                  id="promo-code"
+                  className="field"
+                  maxLength={20}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                />
+                <ScanButton field={t.prCodeField} onCode={(c) => setCode(c.toUpperCase())} />
+              </div>
             </div>
           ) : null}
           <div className="chips">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CRYPTO_NETWORKS,
+  walletAddressFromScan,
   addressFormatOk,
   addressParts,
   amountTolerance,
@@ -180,5 +181,17 @@ describe('address checksums', () => {
     expect(tronAddressValid('TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6')).toBe(false);
     expect(cryptoAddressValid('ethereum', '0xdAC17F958D2ee523a2206206994597C13D831ec7')).toBe(true);
     expect(cryptoAddressValid('tron', '0xdAC17F958D2ee523a2206206994597C13D831ec7')).toBe(false);
+  });
+});
+
+describe('walletAddressFromScan', () => {
+  it('keeps a bare address and strips payment URIs', () => {
+    const tron = 'TJRabPrwbZy45sbavfcjinPJC18kjpRTv8';
+    const eth = '0x52908400098527886E0F7030069857D2E4169EE7';
+    expect(walletAddressFromScan(tron)).toBe(tron);
+    expect(walletAddressFromScan(` ${eth} `)).toBe(eth);
+    expect(walletAddressFromScan(`tron:${tron}?amount=12.5`)).toBe(tron);
+    expect(walletAddressFromScan(`ethereum:${eth}@1?value=1e18`)).toBe(eth);
+    expect(walletAddressFromScan(`ethereum:pay-${eth}`)).toBe(eth);
   });
 });

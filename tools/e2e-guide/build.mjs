@@ -1,4 +1,4 @@
-// Builds docs/E2E-TEST-GUIDE.html and .pdf (Thai) from flows1/flows2/content.
+// Builds docs/E2E-TEST-GUIDE.html and .pdf (Thai) from flows1–4/content.
 // Run: node tools/e2e-guide/build.mjs   (needs Playwright's Chromium and the shots in $SHOTS_DIR, default /tmp/shots)
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -6,7 +6,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FLOWS1 } from './flows1.mjs';
 import { FLOWS2 } from './flows2.mjs';
-import { FLOWS3, COVERAGE } from './flows3.mjs';
+import { FLOWS3, COVERAGE as COVERAGE3 } from './flows3.mjs';
+import { FLOWS4, COVERAGE4 } from './flows4.mjs';
 import * as C from './content.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,8 @@ const fontDir = join(
 );
 const b64 = (p) => readFileSync(p).toString('base64');
 const shotsDir = process.env.SHOTS_DIR || '/tmp/shots';
-const FLOWS = [...FLOWS1, ...FLOWS2, ...FLOWS3];
+const FLOWS = [...FLOWS1, ...FLOWS2, ...FLOWS3, ...FLOWS4];
+const COVERAGE = [...COVERAGE3, ...COVERAGE4];
 const esc = (s) =>
   String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -167,7 +169,7 @@ th{background:var(--p);color:#fff;text-align:left}code{font-family:monospace;fon
 .goal,.meta{margin:2pt 0}.pre,.notes{background:var(--bg);border:1px solid #cfe9e6;border-radius:5pt;padding:4pt 8pt;margin:6pt 0;font-size:9pt}.pre ul,.notes ul{margin:2pt 0 0;padding-left:14pt}
 table.lane th{text-align:center;font-size:8.6pt}table.lane td{height:20pt;padding:2pt 4pt;font-size:8pt}table.lane td.empty{background:repeating-linear-gradient(45deg,#fafcfc,#fafcfc 4px,#fff 4px,#fff 8px)}
 .dot{display:inline-block;min-width:13pt;height:13pt;border-radius:50%;color:#fff;font-size:7.5pt;text-align:center;line-height:13pt;margin-right:3pt;font-weight:700}
-table.steps tr{page-break-inside:avoid}.n{width:16pt;text-align:center;font-weight:700}.who{width:52pt;font-weight:600}.where{width:62pt;color:#334}.exp{background:#f4fbf6}.chk{width:44pt;font-size:8pt;white-space:nowrap}
+table.steps tr{page-break-inside:avoid}.n{width:16pt;text-align:center;font-weight:700}.who{width:64pt;font-weight:600}.where{width:62pt;color:#334}.exp{background:#f4fbf6}.chk{width:44pt;font-size:8pt;white-space:nowrap}
 .box{display:inline-block;width:8pt;height:8pt;border:1px solid #556;margin-right:2pt;vertical-align:middle}
 .rec{font-size:8.5pt;color:#556;margin-top:8pt;border-top:1px dashed #9ab}
 .fshots{display:flex;flex-wrap:wrap;gap:6pt}.fshots figure{margin:0;flex:0 0 calc(33.3% - 4pt);page-break-inside:avoid}.fshots img{width:100%;max-height:70mm;object-fit:cover;object-position:top;border:1px solid #ccd;border-radius:4pt}.fshots figcaption{font-size:8pt;color:#4f6577}
@@ -206,7 +208,7 @@ ${FLOWS.map(flowHtml).join('\n')}
 <div class="part" style="page-break-before:avoid"><h1>ภาคผนวก ข · ข้อมูลเดโมที่มีอยู่แล้ว</h1>${dataTable}</div>
 <div class="part"><h1>ภาคผนวก ค · สิ่งที่ทดสอบไม่ได้หรือต้องมีของจริง</h1><p>รายการนี้ไม่ใช่ข้อบกพร่อง แต่คือสิ่งที่ต้องมีคีย์ อุปกรณ์ หรือการตรวจจากผู้เชี่ยวชาญก่อน</p>${noTable}</div>
 <div class="part"><h1>ภาคผนวก ง · ตารางครบทุกฟังก์ชัน (Feature coverage)</h1>
-<p>ตารางนี้ไล่ทุกโมดูลในทะเบียนโมดูลและทุกหน้าจอของระบบ ว่าทดสอบอยู่ใน flow ไหน ถ้าพบฟังก์ชันที่ไม่มีใน flow ใดเลย ให้แจ้งทีมเพื่อเพิ่ม (ไฟล์ต้นทาง tools/e2e-guide/flows3.mjs)</p>${covTable}</div>
+<p>ตารางนี้ไล่ทุกโมดูลในทะเบียนโมดูลและทุกหน้าจอของระบบ ว่าทดสอบอยู่ใน flow ไหน ถ้าพบฟังก์ชันที่ไม่มีใน flow ใดเลย ให้แจ้งทีมเพื่อเพิ่ม (ไฟล์ต้นทาง tools/e2e-guide/flows3.mjs และ flows4.mjs)</p>${covTable}</div>
 </body></html>`;
 
 const out = join(root, 'docs');

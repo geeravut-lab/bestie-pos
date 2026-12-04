@@ -3,7 +3,7 @@ import { normalizePhone, parseCustomerCard, parseCustomerCards, searchWorthy } f
 import type { CustomerCard } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 
@@ -18,7 +18,7 @@ export function CustomerPicker({
   idPrefix?: string;
 }) {
   const { t } = useI18n();
-  const [q, setQ] = useState('');
+  const [query, setQ] = useState('');
   const [found, setFound] = useState<CustomerCard[] | null>(null);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [adding, setAdding] = useState(false);
@@ -27,8 +27,9 @@ export function CustomerPicker({
   const [consent, setConsent] = useState(false);
   const [note, setNote] = useState<'duplicate' | 'bad' | null>(null);
 
-  const search = async () => {
+  const search = async (typed?: string) => {
     setError(null);
+    const q = typed ?? query;
     if (!searchWorthy(q)) return setFound([]);
     const { data, error: err } = await ctx.client.rpc('find_customers', {
       p_org: ctx.orgId,
@@ -72,16 +73,25 @@ export function CustomerPicker({
           <label className="label" htmlFor={`${idPrefix}-q`}>
             {t.custSearchLabel}
           </label>
-          <input
-            id={`${idPrefix}-q`}
-            className="field"
-            value={q}
-            placeholder={t.custSearchHint}
-            maxLength={60}
-            onChange={(e) => setQ(e.target.value)}
-          />
+          <div className="scan-row">
+            <input
+              id={`${idPrefix}-q`}
+              className="field"
+              value={query}
+              placeholder={t.custSearchHint}
+              maxLength={60}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <ScanButton
+              field={t.custSearchLabel}
+              onCode={(c) => {
+                setQ(c);
+                return search(c);
+              }}
+            />
+          </div>
         </div>
-        <AsyncButton onClick={search}>{t.custSearch}</AsyncButton>
+        <AsyncButton onClick={() => search()}>{t.custSearch}</AsyncButton>
       </form>
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
       {found && found.length === 0 ? <p className="muted">{t.custNone}</p> : null}

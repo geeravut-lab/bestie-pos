@@ -19,6 +19,7 @@ import {
   Spinner,
   dropReturn,
   keepLayerForReturn,
+  takeOpenOnArrival,
   pendingReturn,
   useAsyncAction,
   useBackLayer,
@@ -79,6 +80,21 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   const [picking, setPicking] = useState<PosTable | null>(null);
   const [acting, setActing] = useState<PosTable | null>(null);
   const [editing, setEditing] = useState(false);
+  // "Add or remove tables and zones" (owner report 4 Dec 2026: nobody found the card at the bottom of the page)
+  const [managing, setManaging] = useState(() => takeOpenOnArrival('table-manager'));
+  const openManager = useCallback(() => {
+    setManaging(true);
+    requestAnimationFrame(() => {
+      const el = document.getElementById('table-manager');
+      if (typeof el?.scrollIntoView === 'function')
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, []);
+  const askedManager = useRef(managing);
+  useEffect(() => {
+    if (askedManager.current && canManage) openManager();
+    askedManager.current = false;
+  }, [canManage, openManager]);
   const [draft, setDraft] = useState<Map<string, TableBox>>(() => new Map());
   // Back from a bill opened from a table's sheet brings that sheet back (owner report 3 Dec 2026)
   const returnSeen = useRef(false);
@@ -171,6 +187,13 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
       {!binding ? <NeedsDevice ctx={ctx} /> : null}
       <ShiftOpenBar ctx={ctx} />
       {tables.length === 0 ? <Notice kind="info">{t.tablesEmpty}</Notice> : null}
+      {canManage && !editing ? (
+        <div className="actions">
+          <button type="button" className="btn btn-secondary" onClick={openManager}>
+            {t.tablesManageOpen}
+          </button>
+        </div>
+      ) : null}
 
       {tables.length > 0 ? (
         <div className="plan-toolbar">
@@ -284,8 +307,12 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
           tables={tables}
           orders={orders}
           onChanged={remote.reload}
+          open={managing}
+          onOpen={() => setManaging(true)}
         />
-      ) : null}
+      ) : (
+        <p className="muted">{t.tablesManageWho}</p>
+      )}
 
       {picking && storeId ? (
         <PickDeviceSheet

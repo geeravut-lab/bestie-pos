@@ -6,11 +6,12 @@ import {
   formatUnits,
   priceInputValue,
   toCsv,
+  walletAddressFromScan,
 } from '@bestie/core';
 import type { CryptoNetwork } from '@bestie/core';
 import { errorText, fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { useRemote } from './useRemote';
@@ -240,12 +241,19 @@ function WalletsCard({
                   <label className="label" htmlFor={`cw-${n}`}>
                     {t.cryWalletAddress} ({n})
                   </label>
-                  <input
-                    id={`cw-${n}`}
-                    className="field mono"
-                    value={address[n]}
-                    onChange={(e) => setAddress((s) => ({ ...s, [n]: e.target.value }))}
-                  />
+                  <div className="scan-row">
+                    <input
+                      id={`cw-${n}`}
+                      className="field mono"
+                      value={address[n]}
+                      onChange={(e) => setAddress((s) => ({ ...s, [n]: e.target.value }))}
+                    />
+                    <ScanButton
+                      field={t.cryWalletAddress}
+                      formats={['qr_code']}
+                      onCode={(c) => setAddress((s) => ({ ...s, [n]: walletAddressFromScan(c) }))}
+                    />
+                  </div>
                 </div>
                 {bad === n ? <Notice kind="error">{t.cryWalletBad}</Notice> : null}
                 <AsyncButton variant={w ? 'secondary' : 'primary'} onClick={() => save(n, !!w)}>

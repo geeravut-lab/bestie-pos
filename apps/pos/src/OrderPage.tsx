@@ -41,7 +41,7 @@ import type {
 import type { Item, Menu } from '@bestie/admin-ui';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
-import { AsyncButton, useBackLayer } from '@bestie/ui';
+import { AsyncButton, ScanButton, useBackLayer } from '@bestie/ui';
 import {
   BarButton,
   ItemRows,
@@ -75,7 +75,6 @@ import type { PosTable } from './posData';
 import { changeOrder, mergeBills, payCash, splitBill } from './orderActions';
 import { SplitSheet } from './SplitSheet';
 import { LoadFailed, Loading, Page, seatedText } from './PosBits';
-import { CameraScan } from './CameraScan';
 import { ModifierSheet } from './ModifierSheet';
 import { ManagerVoid } from './ManagerVoid';
 import { OrderCustomer } from './OrderCustomer';
@@ -844,7 +843,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             }}
           />
           {scanNote ? <Notice kind={scanNote.kind}>{scanNote.text}</Notice> : null}
-          {canEdit ? <CameraScan onCode={(c) => doScan(c)} /> : null}
+          {canEdit ? <ScanButton field={t.scanLabel} continuous onCode={(c) => doScan(c)} /> : null}
         </form>
         <SearchResults
           items={menu.items.filter((i) => cats.some((c) => c.id === i.category_id))}

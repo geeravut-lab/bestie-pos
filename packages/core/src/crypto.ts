@@ -313,3 +313,16 @@ export function tronAddressValid(address: string): boolean {
 /** Format for Ethereum (case-insensitive: the EIP-55 checksum needs keccak and is checked by the wallet app and by the 6+6 comparison). */
 export const cryptoAddressValid = (network: CryptoNetwork, address: string): boolean =>
   network === 'tron' ? tronAddressValid(address) : addressFormatOk('ethereum', address);
+
+/**
+ * A wallet address read from a QR code: wallets often encode a payment URI (`tron:T…?amount=…`, `ethereum:0x…@1?value=…`,
+ * EIP-681 `ethereum:pay-0x…`) instead of the bare address. Returns the address part only; the checksum rules above still decide
+ * whether it is valid.
+ */
+export function walletAddressFromScan(raw: string): string {
+  let s = raw.trim();
+  const m = /^[a-z][a-z0-9+.-]*:(?:\/\/)?(.*)$/i.exec(s);
+  if (m && !/^0x/i.test(s)) s = m[1] ?? '';
+  s = s.replace(/^pay-/i, '');
+  return s.split(/[?@/#]/)[0]!.trim();
+}

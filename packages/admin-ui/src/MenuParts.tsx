@@ -3,7 +3,7 @@ import { nameProblems, toLocalizedText } from '@bestie/core';
 import type { LocalizedText } from '@bestie/core';
 import { errorText, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 
 /** Thai (required) + English (optional) name fields with their own labels. */
@@ -177,28 +177,34 @@ export function CodeFields({
         <label className="label" htmlFor={`${idPrefix}-barcode`}>
           {t.menuBarcode}
         </label>
-        <input
-          id={`${idPrefix}-barcode`}
-          className="field tabular"
-          maxLength={40}
-          autoComplete="off"
-          value={barcode}
-          onChange={(e) => onBarcode(e.target.value)}
-        />
+        <div className="scan-row">
+          <input
+            id={`${idPrefix}-barcode`}
+            className="field tabular"
+            maxLength={40}
+            autoComplete="off"
+            value={barcode}
+            onChange={(e) => onBarcode(e.target.value)}
+          />
+          <ScanButton field={t.menuBarcode} onCode={onBarcode} />
+        </div>
         <p className="muted">{t.menuCodeHint}</p>
       </div>
       <div className="form-row">
         <label className="label" htmlFor={`${idPrefix}-sku`}>
           {t.menuSku}
         </label>
-        <input
-          id={`${idPrefix}-sku`}
-          className="field tabular"
-          maxLength={40}
-          autoComplete="off"
-          value={sku}
-          onChange={(e) => onSku(e.target.value)}
-        />
+        <div className="scan-row">
+          <input
+            id={`${idPrefix}-sku`}
+            className="field tabular"
+            maxLength={40}
+            autoComplete="off"
+            value={sku}
+            onChange={(e) => onSku(e.target.value)}
+          />
+          <ScanButton field={t.menuSku} onCode={onSku} />
+        </div>
       </div>
     </>
   );

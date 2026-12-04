@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { errorText, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, askOpenOnArrival } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { loadMenu } from './menuData';
@@ -89,6 +89,18 @@ function MenuEditor({ ctx, stores }: { ctx: PageContext; stores: StoreRow[] }) {
               {text}
             </button>
           ))}
+          {ctx.isModuleOn?.('tables.floorplan') ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                askOpenOnArrival('table-manager');
+                ctx.navigate('/tables');
+              }}
+            >
+              {t.tablesManageLink}
+            </button>
+          ) : null}
           {ctx.isModuleOn?.('kiosk') ? (
             <button
               type="button"

@@ -15,3 +15,15 @@ What runs:
 6. the scripts here (`node s_salon.cjs` …) with Playwright; `tokens.sql` makes the `tokens.json` they read. Staff screens use a 390 × 844 phone viewport (`VP=tablet` for a tablet).
 
 Resize the PNGs to JPEG into `../shots` and run `node ../build.mjs`.
+
+## Restaurant-operations screenshots (STAFF-GUIDE ch. 17–21, E2E flows T51–T68)
+
+`ops-lib.cjs` is the shared helper (one account per job, viewport per role, the shop chosen through the shop switcher's
+own storage key; shots go to `$OUT`, default `/tmp/cm/ops`). Run, in this order (the kitchen / guest scripts send and
+serve the bill the till script opened on table T1 of Island Kitchen — they write only to the local demo database):
+
+    node ops-stock.cjs && node ops-stock2.cjs && node ops-owner.cjs
+    TBL=T1 node ops-till.cjs && node ops-kitchen.cjs && node ops-guest.cjs && node ops-guest2.cjs && node ops-extra.cjs
+
+Then shrink the `r-*.png` files to JPEG in `tools/staff-guide/shots` (tablet 900 px wide, phone 460 px, quality 76) and
+run `node tools/staff-guide/build.mjs` and `node tools/e2e-guide/build.mjs`.

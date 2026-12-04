@@ -110,7 +110,7 @@ Every module is OFF until the owner switches it on at `/modules` (some need the 
 - [ ] Days off (one-off and weekly) block both the front desk and the online page
 
 **Retail**
-- [ ] Barcodes on items and variants; scan with a handheld scanner and with the camera (Chrome / Android); price labels print; stock count sheet; a return by cash and one onto Credit
+- [ ] Barcodes on items and variants; scan with a handheld scanner and with the camera (📷 Scan next to every barcode / QR box: try one Android phone AND one iPhone / iPad); price labels print; stock count sheet; a return by cash and one onto Credit
 
 **Karaoke**
 - [ ] Room timer start / pause / stop (database clock), a time package, a bill `KR…`; the room QR queue page, add a song by link; online room booking with a deposit and the hold release

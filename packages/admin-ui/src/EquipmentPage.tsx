@@ -14,7 +14,7 @@ import {
 } from '@bestie/core';
 import type { Equipment, EquipmentKind, EquipmentPlan, ServiceKind } from '@bestie/core';
 import { fmt, formatDate, formatDateTime, useI18n } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, ScanButton } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { preparePicture } from './imagePrep';
@@ -356,7 +356,23 @@ export function EquipmentPage({ ctx }: { ctx: PageContext }) {
       {text('eq-zone', t.eqZone, eq.zone, (x) => setEq({ ...eq, zone: x }), 40)}
       {text('eq-brand', t.eqBrand, eq.brand, (x) => setEq({ ...eq, brand: x }), 60)}
       {text('eq-model', t.eqModel, eq.model, (x) => setEq({ ...eq, model: x }), 60)}
-      {text('eq-serial', t.eqSerial, eq.serial, (x) => setEq({ ...eq, serial: x }), 60)}
+      {field(
+        'eq-serial',
+        t.eqSerial,
+        <div className="scan-row">
+          <input
+            id="eq-serial"
+            className="field"
+            maxLength={60}
+            value={eq.serial}
+            onChange={(e) => setEq({ ...eq, serial: e.target.value })}
+          />
+          <ScanButton
+            field={t.eqSerial}
+            onCode={(c) => setEq((q) => ({ ...q, serial: c.slice(0, 60) }))}
+          />
+        </div>,
+      )}
       {date('eq-bought', t.eqBought, eq.boughtOn, (x) => setEq({ ...eq, boughtOn: x }))}
       {date('eq-warranty', t.eqWarranty, eq.warrantyUntil, (x) =>
         setEq({ ...eq, warrantyUntil: x }),

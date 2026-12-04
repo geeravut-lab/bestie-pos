@@ -4568,7 +4568,7 @@ const th = {
   calDepositBad: 'กรอกจำนวนเงินให้ถูกต้อง (ไม่เกินราคาบริการรวมกัน) และเลือกเครื่องที่รับเงินสด',
   commTitle: 'ค่าคอมมิชชันและทิป',
   commIntro:
-    'คิดจากบิลที่จ่ายแล้วในช่วงที่เลือก: ช่าง/หมอนวดของนัดหมายนั้นได้ค่าคอมฯ (ถ้าไม่ใช่บิลนัดหมาย คนเปิดบิลได้) แยกบริการ (เมนูที่ตั้งความยาวเป็นนาที) กับสินค้า ฐานคิดคือยอดรายการตามที่ขาย ยังไม่หักส่วนลดทั้งบิล แต้ม และ VAT',
+    'คิดจากบิลที่จ่ายแล้วในช่วงที่เลือก: ช่าง/หมอนวดของนัดหมายนั้นได้ค่าคอมฯ (ถ้าไม่ใช่บิลนัดหมาย คนเปิดบิลได้) แยกบริการ (เมนูที่ตั้งความยาวเป็นนาที) กับสินค้า ฐานคิดตั้งได้ที่หน้านโยบายบัญชีของร้าน (ค่าเริ่มต้นคือยอดก่อน VAT หลังหักส่วนลดทุกแบบ รวมส่วนลดทั้งบิลและแต้ม)',
   commOff: 'ฟีเจอร์ค่าคอมมิชชันปิดอยู่ในร้านนี้ เปิดได้ที่หน้า "ฟีเจอร์ของร้าน"',
   commStaff: 'พนักงาน',
   commServices: 'ยอดบริการ',
@@ -10325,8 +10325,8 @@ const en = {
     'Enter a valid amount (all deposits together stay within the price) and pick the till that took the cash',
   commTitle: 'Commission and tips',
   commIntro:
-    'Worked out from the bills paid in the period: the stylist / therapist of the appointment earns (for a bill that is not an appointment, whoever opened it), services (menu items with a length in minutes) apart from products. The base is the line amount as sold: bill-level discounts, Points and VAT are not taken off.',
-  commOff: 'The commission module is off in this shop. Switch it on under "Modules".',
+    'Worked out from the bills paid in the period: the stylist / therapist of the appointment earns (for a bill that is not an appointment, whoever opened it), services (menu items with a length in minutes) apart from products. The base is set on the shop accounting policy page (by default the amount before VAT, after every discount including bill-level discounts and Points).',
+  commOff: 'Commission is off in this shop. Switch it on under "Shop features".',
   commStaff: 'Person',
   commServices: 'Services',
   commProducts: 'Products',

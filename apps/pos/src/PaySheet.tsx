@@ -209,9 +209,16 @@ function CashPane({
   const [error, setError] = useState<ErrorKey | null>(null);
   const tendered = parsePriceInput(text) ?? 0;
   const s = cashSettlement(total, rule, tendered);
+  // nothing to pay (a comp, only free items): the bill closes with no money taken
+  const nothingDue = total === 0;
 
   const confirm = async () => {
     setError(null);
+    if (nothingDue) {
+      const err = await onPay(0);
+      if (err) setError(err);
+      return;
+    }
     if (s.payable <= 0 || s.short > 0 || parsePriceInput(text) === null)
       return setError('err_pay_failed');
     const err = await onPay(tendered);
@@ -304,10 +311,13 @@ function CashPane({
         </button>
       </div>
       <div className="pay-cash-foot">
-        <p className="muted">{t.payNote}</p>
+        <p className="muted">{nothingDue ? t.payNothingDue : t.payNote}</p>
         {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
         <div className="actions">
-          <AsyncButton disabled={s.payable <= 0 || s.short > 0 || text === ''} onClick={confirm}>
+          <AsyncButton
+            disabled={!nothingDue && (s.payable <= 0 || s.short > 0 || text === '')}
+            onClick={confirm}
+          >
             {t.payConfirm}
           </AsyncButton>
           <button type="button" className="btn btn-secondary" onClick={onClose}>

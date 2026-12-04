@@ -1,4 +1,4 @@
-import { localizedName } from '@bestie/core';
+import { localizedName, stationView } from '@bestie/core';
 import type { LineDoc, OrderDoc, PrintJob, TicketStation } from '@bestie/core';
 import { dict, fmt } from '@bestie/i18n';
 import type { ReceiptRow } from './rows';
@@ -52,6 +52,13 @@ export function buildTicketRows(p: {
       strong: true,
       ...(subs.length > 0 ? { sub: subs.join(' · ') } : {}),
     });
+    // a set menu: the dishes of it this station makes, one indented row each
+    for (const part of stationView(l, p.station).parts)
+      rows.push({
+        kind: 'row',
+        left: fmt(d.ticketPart, { qty: part.quantity, name: localizedName(part.name, 'th') }),
+        right: '',
+      });
   }
   rows.push({ kind: 'rule' });
   return rows;
@@ -93,6 +100,12 @@ export function buildJobTicketRows(job: PrintJob): ReceiptRow[] {
       strong: true,
       ...(subs.length > 0 ? { sub: subs.join(' · ') } : {}),
     });
+    for (const part of l.parts)
+      rows.push({
+        kind: 'row',
+        left: fmt(d.ticketPart, { qty: part.quantity, name: part.nameTh }),
+        right: '',
+      });
   }
   rows.push({ kind: 'rule' });
   return rows;

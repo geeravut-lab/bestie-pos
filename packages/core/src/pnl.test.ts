@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { expenseOnDay, incentiveCsv, parseExpenses, parseIncentive, parsePnl } from './pnl';
+import {
+  DEFAULT_INCENTIVE_GATES,
+  expenseOnDay,
+  incentiveCsv,
+  parseExpenses,
+  parseIncentive,
+  parseIncentiveGates,
+  parseMyIncentive,
+  parsePnl,
+} from './pnl';
 
 const base = {
   onDate: null,
@@ -110,5 +119,84 @@ describe('reading the P&L and the incentive', () => {
       shares: [{ staff_id: 's', name: 'Noi', days: 3, amount: 16667 }],
     })!;
     expect(incentiveCsv(m, ['Month', 'Name', 'Days', 'Amount'])).toContain('2026-11,Noi,3,166.67');
+  });
+});
+
+describe('comps, gates and the staff view (migration 107)', () => {
+  it('reads the comps line by known reasons and why a day did not win', () => {
+    const r = parsePnl({
+      gates: { food_cost_floor_bps: 1500, feedback_cap_bps: null, freeze_days: 2 },
+      days: [
+        {
+          day: '2026-12-03',
+          sales: 100000,
+          comps: 60000,
+          comps_by_reason: { marketing: 40000, staff_meal: 20000, bogus: 5 },
+          win: false,
+          win_misses: ['food_cost_below_floor', 'unknown_code'],
+        },
+      ],
+    })!;
+    expect(r.gates).toEqual({ foodCostFloorBps: 1500, feedbackCapBps: null, freezeDays: 2 });
+    expect(r.days[0]).toMatchObject({
+      comps: 60000,
+      compsByReason: { marketing: 40000, staff_meal: 20000 },
+      winMisses: ['food_cost_below_floor'],
+    });
+  });
+  it('defaults the gates when a shop has none (only the 2-day cut-off)', () => {
+    expect(parseIncentiveGates(null)).toEqual(DEFAULT_INCENTIVE_GATES);
+    expect(DEFAULT_INCENTIVE_GATES).toEqual({
+      foodCostFloorBps: null,
+      feedbackCapBps: null,
+      freezeDays: 2,
+    });
+  });
+  it('reads a held pool, the feedback share and the days changed after the cut-off', () => {
+    const m = parseIncentive({
+      month: '2026-11',
+      pool: 0,
+      pool_earned: 50000,
+      released: false,
+      feedback: { total: 4, low: 2, share_bps: 5000, cap_bps: 2000 },
+      changed_days: [{ day: '2026-11-03', frozen_win: true, live_win: false }],
+      frozen_days: 30,
+    })!;
+    expect(m).toMatchObject({ pool: 0, poolEarned: 50000, released: false, frozenDays: 30 });
+    expect(m.feedback).toEqual({ total: 4, low: 2, shareBps: 5000, capBps: 2000 });
+    expect(m.changedDays).toEqual([{ day: '2026-11-03', frozenWin: true, liveWin: false }]);
+    // an answer from before migration 107 still reads as released, earned = pool
+    expect(parseIncentive({ month: '2026-10', pool: 500 })).toMatchObject({
+      released: true,
+      poolEarned: 500,
+      changedDays: [],
+    });
+  });
+  it('reads what a staff member sees, and nothing when the shop has no pool', () => {
+    expect(parseMyIncentive({ set_up: false })).toEqual({ setUp: false });
+    expect(parseMyIncentive('x')).toBeNull();
+    const m = parseMyIncentive({
+      set_up: true,
+      month: '2026-12',
+      per_day: 50000,
+      pool: 150000,
+      pool_earned: 150000,
+      released: true,
+      wins: 3,
+      days: 3,
+      last_day: { day: '2026-12-03', win: false, misses: ['food_cost_high'] },
+      my_days: 2,
+      days_total: 6,
+      my_share: 50000,
+      open_shift: true,
+      provisional: true,
+    });
+    expect(m).toMatchObject({
+      setUp: true,
+      wins: 3,
+      myShare: 50000,
+      provisional: true,
+      lastDay: { day: '2026-12-03', win: false, misses: ['food_cost_high'] },
+    });
   });
 });

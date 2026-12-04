@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   addLine,
   addOffMenuLine,
+  fixedPartsFor,
+  optionDishFor,
   formatTHB,
   hasUnsent,
   isOrderOpen,
@@ -64,6 +66,7 @@ import {
   useOutboxCounts,
   usePractice,
 } from '@bestie/offline';
+import { DishRateStaff } from './DishRateStaff';
 import { NoteTranslate } from './NoteTranslate';
 import { PartyChips } from './PartyChips';
 import { useOpenStays } from './useOpenStays';
@@ -79,6 +82,7 @@ import { OrderCustomer } from './OrderCustomer';
 import { OrderDelivery, useDeliveryBill } from './OrderDelivery';
 import { OrderPromo, useOrderExtras } from './OrderPromo';
 import { OrderDiscount } from './OrderDiscount';
+import { OrderComp } from './OrderComp';
 import { OrderStamps } from './OrderStamps';
 import { DisplayFeed } from './customerDisplay';
 import { OffMenuForm } from './OffMenuForm';
@@ -145,15 +149,21 @@ const groupInput = (menu: Menu, id: string): OrderGroupInput | null => {
         name: o.name,
         priceDelta: o.price_delta,
         channelDelta: o.channel_delta as Partial<Record<Channel, number>>,
+        dish: optionDishFor(o.id, menu.sets, menu.items),
       })),
   };
 };
-const itemInput = (i: Item): OrderItemInput => ({
-  id: i.id,
-  name: i.name,
-  prices: i.prices,
-  station: i.station,
-});
+const itemInput = (i: Item, menu?: Menu): OrderItemInput => {
+  // a set menu carries its dishes, so the kitchen / bar tickets this tablet prints already show them
+  const parts = fixedPartsFor(i.id, menu?.sets, menu?.items ?? []);
+  return {
+    id: i.id,
+    name: i.name,
+    prices: i.prices,
+    station: i.station,
+    ...(parts.length > 0 ? { parts } : {}),
+  };
+};
 
 /** The bill of one table / counter order: tap the menu to add, send to the kitchen, change before it is sent. */
 export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string }) {
@@ -372,7 +382,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
     return apply((o) =>
       addLine(o, {
         lineId: crypto.randomUUID(),
-        item: itemInput(item),
+        item: itemInput(item, menu),
         groups,
         selected: [],
         quantity: 1,
@@ -425,7 +435,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
           await apply((o) =>
             addLine(o, {
               lineId: crypto.randomUUID(),
-              item: itemInput(item),
+              item: itemInput(item, menu),
               groups,
               selected,
               quantity: 1,
@@ -515,6 +525,10 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
 
   const newLines = order.lines.filter((l) => l.status === 'new');
   const sentLines = order.lines.filter((l) => l.status !== 'new' && l.status !== 'void');
+  const baseNameOf = (l: LineDoc) => {
+    const b = l.offMenuBase ? menu.items.find((i) => i.id === l.offMenuBase?.itemId) : undefined;
+    return b ? localizedName(b.name, lang) : null;
+  };
   const lineRow = (l: LineDoc) => (
     <LineRow
       key={l.id}
@@ -526,6 +540,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       apply={apply}
       seatsOn={canEdit}
       translate={{ ctx, storeId: order.storeId }}
+      baseName={baseNameOf(l)}
     />
   );
 
@@ -919,14 +934,51 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             </AsyncButton>
           ) : null}
         </div>
-        {canOffMenu ? (
+        {canEdit && canPay && binding ? (
+          <OrderComp
+            ctx={ctx}
+            orderId={order.id}
+            storeId={order.storeId}
+            online={netUp}
+            onComped={async () => {
+              // the bill is now worth 0: close it through the normal cash closing with nothing to pay
+              const err = await payCash({
+                orderId: order.id,
+                tendered: 0,
+                binding,
+                billConfig: billConfigFor(config, order.channel),
+                roundingRule: config.cashRounding,
+                seller: {
+                  sellerName: config.sellerName,
+                  sellerTaxId: config.sellerTaxId,
+                  branchCode: config.branchCode,
+                  vatRegistered: config.vatRegistered,
+                },
+                staffId: ctx.staffId,
+                staffName: ctx.staffName,
+                lang: config.defaultLang,
+              });
+              if (!err) ctx.navigate(`/receipt/${order.id}`);
+              return err;
+            }}
+          />
+        ) : null}
+        {canEdit ? (
+          // with price.override the dish goes on the bill here (works offline); otherwise a manager's PIN, checked by the server
           <OffMenuForm
+            ctx={ctx}
+            storeId={order.storeId}
+            orderId={order.id}
+            online={netUp}
+            canOverride={canOffMenu}
+            menu={menu.items}
             onAdd={async (p) => {
               await apply((o) =>
                 addOffMenuLine(o, { lineId: crypto.randomUUID(), ...p, staffId: ctx.staffId }),
               );
               close();
             }}
+            onAdded={close}
           />
         ) : null}
         {canEdit ? (
@@ -1174,7 +1226,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       ) : null}
       {picking ? (
         <ModifierSheet
-          item={itemInput(picking.item)}
+          item={itemInput(picking.item, menu)}
           groups={picking.groups}
           channel={order.channel}
           onClose={() => setPicking(null)}
@@ -1182,7 +1234,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             await apply((o) =>
               addLine(o, {
                 lineId: crypto.randomUUID(),
-                item: itemInput(picking.item),
+                item: itemInput(picking.item, menu),
                 groups: picking.groups,
                 selected,
                 quantity,
@@ -1213,6 +1265,7 @@ function LineRow({
   apply,
   seatsOn,
   translate,
+  baseName = null,
 }: {
   line: LineDoc;
   locale: 'th-TH' | 'en-GB';
@@ -1223,6 +1276,8 @@ function LineRow({
   apply: (fn: (o: OrderDoc) => OrderDoc) => Promise<void>;
   seatsOn: boolean;
   translate: { ctx: PageContext; storeId: string };
+  /** The menu item an off-menu dish is based on (its name), when it has one. */
+  baseName?: string | null;
 }) {
   const { t, lang } = useI18n();
   const name = localizedName(line.name, lang);
@@ -1256,6 +1311,9 @@ function LineRow({
         </span>
         <strong>{name}</strong>
         {line.offMenu ? <span className="badge">{t.offMenuTag}</span> : null}
+        {line.offMenu && baseName ? (
+          <span className="muted">{fmt(t.offMenuBasedTag, { name: baseName })}</span>
+        ) : null}
         <span className="till-line-tag" data-status={line.status}>
           {tag}
         </span>
@@ -1355,6 +1413,9 @@ function LineRow({
             </p>
             {line.note ? (
               <NoteTranslate ctx={translate.ctx} storeId={translate.storeId} text={line.note} />
+            ) : null}
+            {line.itemId && (line.status === 'ready' || line.status === 'served') ? (
+              <DishRateStaff ctx={translate.ctx} lineId={line.id} name={name} />
             ) : null}
             {canVoid && !isNew ? (
               voiding ? (

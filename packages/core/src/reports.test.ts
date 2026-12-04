@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseSalesReport, presetRange, reportCsv } from './reports';
+import {
+  parseSalesReport,
+  parseSetSpreadReport,
+  presetRange,
+  reportCsv,
+  setSpreadCsv,
+} from './reports';
 
 const raw = {
   range: { from: '2026-11-16', to: '2026-11-17' },
@@ -61,5 +67,41 @@ describe('reportCsv', () => {
   });
   it('formats the hour column', () => {
     expect(reportCsv(r, 'hours')).toContain('09:00,1,1.00');
+  });
+});
+
+describe('sales by dish with sets spread over their dishes', () => {
+  const r = parseSetSpreadReport({
+    totals: { revenue: '36000', set_lines: 1 },
+    items: [
+      {
+        name_th: 'rice',
+        name_en: 'Fried rice',
+        quantity: 3,
+        revenue: 14182,
+        direct_quantity: 1,
+        direct_revenue: 6000,
+        set_quantity: 2,
+        set_revenue: 8182,
+      },
+      'junk',
+    ],
+    sets: [{ name_th: 'lunch', quantity: 2, revenue: 30000 }],
+  });
+  it('reads the answer defensively', () => {
+    expect(r.totals).toEqual({ revenue: 36000, setLines: 1 });
+    expect(r.items[0]).toMatchObject({ directRevenue: 6000, setRevenue: 8182, setQuantity: 2 });
+    expect(r.items[1]).toMatchObject({ nameTh: '', revenue: 0 });
+    expect(r.sets).toEqual([{ nameTh: 'lunch', nameEn: '', quantity: 2, revenue: 30000 }]);
+    expect(parseSetSpreadReport(null)).toEqual({
+      totals: { revenue: 0, setLines: 0 },
+      items: [],
+      sets: [],
+    });
+  });
+  it('exports dishes then the sets marked as a reference', () => {
+    const csv = setSpreadCsv({ ...r, items: [r.items[0]!] });
+    expect(csv).toContain('item,rice,Fried rice,3,141.82,1,60.00,2,81.82');
+    expect(csv).toContain('set,lunch,,2,300.00');
   });
 });

@@ -7,6 +7,7 @@ import {
   incentiveCsv,
   parseExpenses,
   parseIncentive,
+  parseIncentiveGates,
   parsePnl,
   parsePnlSettings,
   parsePriceInput,
@@ -62,6 +63,15 @@ export function PnlPage({ ctx }: { ctx: PageContext }) {
     <div className="admin-page">
       <h1>{t.pnlTitle}</h1>
       <Notice kind="info">{t.pnlIntro}</Notice>
+      <div className="actions">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/exceptions')}
+        >
+          {t.excLink}
+        </button>
+      </div>
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
       {note ? <Notice kind="success">{note}</Notice> : null}
       <div className="tabs" role="tablist">
@@ -90,14 +100,17 @@ export function PnlPage({ ctx }: { ctx: PageContext }) {
         />
       ) : null}
       {tab === 'targets' ? (
-        <TargetsTab
-          ctx={ctx}
-          storeId={storeId}
-          canEdit={canEdit}
-          money={money}
-          fail={fail}
-          done={done}
-        />
+        <>
+          <TargetsTab
+            ctx={ctx}
+            storeId={storeId}
+            canEdit={canEdit}
+            money={money}
+            fail={fail}
+            done={done}
+          />
+          <GatesForm ctx={ctx} storeId={storeId} canEdit={canEdit} fail={fail} done={done} />
+        </>
       ) : null}
       {tab === 'incentive' ? (
         <IncentiveTab
@@ -200,6 +213,10 @@ function DaysTab({
             <dd className="tabular">{money(rep.totals.gross ?? 0)}</dd>
           </div>
           <div>
+            <dt>{t.pnlComps}</dt>
+            <dd className="tabular">{money(rep.totals.comps ?? 0)}</dd>
+          </div>
+          <div>
             <dt>{t.pnlExpenses}</dt>
             <dd className="tabular">{money(rep.totals.expenses ?? 0)}</dd>
           </div>
@@ -226,6 +243,7 @@ function DaysTab({
                 <th>{t.pnlStaffFood}</th>
                 <th>{t.pnlPlaces}</th>
                 <th>{t.pnlShrinkage}</th>
+                <th>{t.pnlComps}</th>
                 <th>{t.pnlExpenses}</th>
                 <th>{t.pnlNet}</th>
                 <th>{t.pnlFlags}</th>
@@ -260,6 +278,17 @@ function DaysTab({
                     ) : null}
                   </td>
                   <td className="tabular">{money(d.shrinkage)}</td>
+                  <td className="tabular">
+                    {money(d.comps)}
+                    {d.comps > 0 ? (
+                      <span className="muted">
+                        {' '}
+                        {Object.entries(d.compsByReason)
+                          .map(([k, v]) => `${tx(t, `compReason_${k}`)} ${money(v ?? 0)}`)
+                          .join(' · ')}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="tabular">{money(d.expenses)}</td>
                   <td className="tabular">
                     <strong>{money(d.net)}</strong> <span className="muted">{pct(d.netBps)}</span>
@@ -270,6 +299,12 @@ function DaysTab({
                         {tx(t, `pnlFlag_${f}`)}
                       </span>
                     ))}
+                    {!d.win && d.winMisses.length > 0 && d.sales > 0 ? (
+                      <span className="muted">
+                        {' '}
+                        {d.winMisses.map((x) => tx(t, `incMiss_${x}`)).join(' · ')}
+                      </span>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -698,11 +733,90 @@ function TargetsTab({ ctx, storeId, canEdit, money, fail, done }: Common) {
   );
 }
 
+/** The quality gates of the incentive (food-cost floor, feedback cap, cut-off): data, owner / staff.manage, audited. */
+function GatesForm({ ctx, storeId, canEdit, fail, done }: Omit<Common, 'money'>) {
+  const { t } = useI18n();
+  const [f, setF] = useState<{ floor: string; cap: string; freeze: string } | null>(null);
+  const [problem, setProblem] = useState(false);
+  const data = useRemote(async () => {
+    const r = await ctx.client.rpc('incentive_gates', { p_store: storeId });
+    return parseIncentiveGates(r.error ? null : r.data);
+  }, storeId);
+  const g = data.data;
+  const form =
+    f ??
+    (g
+      ? {
+          floor: g.foodCostFloorBps === null ? '' : bpsToPct(g.foodCostFloorBps),
+          cap: g.feedbackCapBps === null ? '' : bpsToPct(g.feedbackCapBps),
+          freeze: g.freezeDays === null ? '' : String(g.freezeDays),
+        }
+      : null);
+  if (!form) return null;
+  const save = async () => {
+    setProblem(false);
+    const floor = form.floor.trim() ? pctToBps(form.floor) : null;
+    const cap = form.cap.trim() ? pctToBps(form.cap) : null;
+    const freeze = form.freeze.trim() ? Number(form.freeze.trim()) : null;
+    if (
+      (form.floor.trim() && (floor === null || floor < 1)) ||
+      (form.cap.trim() && cap === null) ||
+      (freeze !== null && !(Number.isInteger(freeze) && freeze >= 0 && freeze <= 14))
+    )
+      return setProblem(true);
+    const r = await ctx.client.rpc('save_incentive_gates', {
+      p: {
+        store_id: storeId,
+        food_cost_floor_bps: floor,
+        feedback_cap_bps: cap,
+        freeze_days: freeze,
+      },
+    });
+    if (r.error) return fail(r.error.code);
+    setF(null);
+    data.reload();
+    done();
+  };
+  const field = (k: 'floor' | 'cap' | 'freeze', label: string, hint: string) => (
+    <div className="form-row">
+      <label className="label" htmlFor={`pg-${k}`}>
+        {label}
+      </label>
+      <input
+        id={`pg-${k}`}
+        className="field tabular"
+        inputMode="decimal"
+        disabled={!canEdit}
+        placeholder={t.excThrOff}
+        value={form[k]}
+        onChange={(e) => setF({ ...form, [k]: e.target.value })}
+      />
+      <small className="muted">{hint}</small>
+    </div>
+  );
+  return (
+    <form
+      className="card admin-card auth-form"
+      aria-label={t.pnlGatesTitle}
+      onSubmit={(e) => e.preventDefault()}
+    >
+      <h2>{t.pnlGatesTitle}</h2>
+      <p className="muted">{t.pnlGatesHint}</p>
+      {field('floor', t.pnlGateFloor, t.pnlGateFloorHint)}
+      {field('cap', t.pnlGateCap, t.pnlGateCapHint)}
+      {field('freeze', t.pnlGateFreeze, t.pnlGateFreezeHint)}
+      {problem ? <Notice kind="error">{t.pnlCheckFields}</Notice> : null}
+      {canEdit ? <AsyncButton onClick={save}>{t.pnlSave}</AsyncButton> : null}
+    </form>
+  );
+}
+
 function IncentiveTab({ ctx, storeId, canEdit, money, fail, done }: Common) {
   const { t } = useI18n();
   const day = today();
   const lastMonth = shift(`${day.slice(0, 7)}-01`, -1).slice(0, 7);
   const [month, setMonth] = useState(lastMonth);
+  const [confirmed, setConfirmed] = useState<string[]>([]);
   const data = useRemote(async () => {
     const r = await ctx.client.rpc('incentive_month', { p: { store_id: storeId, month } });
     if (r.error) throw new Error('load');
@@ -710,8 +824,11 @@ function IncentiveTab({ ctx, storeId, canEdit, money, fail, done }: Common) {
   }, `${storeId}:${month}`);
   const m = data.data;
   const record = async () => {
-    const r = await ctx.client.rpc('record_incentive', { p: { store_id: storeId, month } });
+    const r = await ctx.client.rpc('record_incentive', {
+      p: { store_id: storeId, month, confirm_days: confirmed },
+    });
     if (r.error) return fail(r.error.code);
+    setConfirmed([]);
     data.reload();
     done();
   };
@@ -768,6 +885,42 @@ function IncentiveTab({ ctx, storeId, canEdit, money, fail, done }: Common) {
               <dd className="tabular">{String(m.daysTotal)}</dd>
             </div>
           </dl>
+          {!m.released ? (
+            <Notice kind="info">
+              {fmt(t.pnlHeld, {
+                amount: money(m.poolEarned),
+                low: m.feedback.low,
+                total: m.feedback.total,
+                pct: bpsToPct(m.feedback.shareBps ?? 0),
+                cap: bpsToPct(m.feedback.capBps ?? 0),
+              })}
+            </Notice>
+          ) : null}
+          {!m.recorded && m.changedDays.length > 0 ? (
+            <fieldset className="card admin-card">
+              <legend>{t.pnlChangedTitle}</legend>
+              <p className="muted">{t.pnlChangedHint}</p>
+              {m.changedDays.map((c) => (
+                <label key={c.day} className="check">
+                  <input
+                    type="checkbox"
+                    disabled={!canEdit}
+                    checked={confirmed.includes(c.day)}
+                    onChange={(e) =>
+                      setConfirmed((x) =>
+                        e.target.checked ? [...x, c.day] : x.filter((d) => d !== c.day),
+                      )
+                    }
+                  />{' '}
+                  {fmt(t.pnlChangedDay, {
+                    date: c.day,
+                    frozen: c.frozenWin ? t.pnlWin : t.pnlNotWin,
+                    live: c.liveWin ? t.pnlWin : t.pnlNotWin,
+                  })}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           {m.recorded ? (
             <Notice kind="success">{t.pnlRecorded}</Notice>
           ) : !m.complete ? (
@@ -798,7 +951,12 @@ function IncentiveTab({ ctx, storeId, canEdit, money, fail, done }: Common) {
           ) : null}
           <div className="actions">
             {canEdit && m.complete && !m.recorded && m.shares.length > 0 ? (
-              <AsyncButton onClick={record}>{t.pnlRecord}</AsyncButton>
+              <AsyncButton
+                disabled={m.changedDays.some((c) => !confirmed.includes(c.day))}
+                onClick={record}
+              >
+                {t.pnlRecord}
+              </AsyncButton>
             ) : null}
             {m.shares.length > 0 ? (
               <AsyncButton variant="secondary" onClick={download}>

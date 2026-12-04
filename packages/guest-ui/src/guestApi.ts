@@ -1,7 +1,7 @@
 import { parseGuestBill, parseGuestMenu } from '@bestie/core';
 import type { CartLine, GuestBill, GuestMenu } from '@bestie/core';
-import { orderPayload, parseFilter, parseInfoCards } from '@bestie/core';
-import type { DietFilter, InfoCard } from '@bestie/core';
+import { orderPayload, parseFilter, parseGuestDishLines, parseInfoCards } from '@bestie/core';
+import type { DietFilter, GuestDishLines, InfoCard } from '@bestie/core';
 
 export type GuestPayInfo = {
   enabled: boolean;
@@ -356,5 +356,39 @@ export async function loadEta(
     return typeof b.minutes === 'number' && b.minutes > 0 ? b.minutes : null;
   } catch {
     return null;
+  }
+}
+
+/** The dishes this table may rate now (migration 110); disabled / empty when guest stars are off or nothing reached the table. */
+export async function loadDishLines(
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GuestDishLines> {
+  try {
+    const res = await fetchImpl(`/api/guest/dish-rating?t=${encodeURIComponent(token)}`);
+    if (!res.ok) return { enabled: false, lines: [] };
+    return parseGuestDishLines(await res.json().catch(() => null));
+  } catch {
+    return { enabled: false, lines: [] };
+  }
+}
+
+export type DishRatingResult = 'sent' | 'too_many' | 'failed';
+
+export async function sendDishRatings(
+  token: string,
+  ratings: { line_id: string; rating: number; comment: string | null }[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<DishRatingResult> {
+  try {
+    const res = await fetchImpl('/api/guest/dish-rating', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: token, ratings }),
+    });
+    if (res.ok) return 'sent';
+    return res.status === 429 ? 'too_many' : 'failed';
+  } catch {
+    return 'failed';
   }
 }

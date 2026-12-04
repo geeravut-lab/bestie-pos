@@ -68,6 +68,19 @@ const STEP_FILES = {
   party: () => ['00_helpers.sql', 'r6_party_zones.sql'],
   // restaurant ops round 6: the fridge log (two fridges, a week of readings, one alert acknowledged), two more LINE MAN orders with a promotion, handover stamps and an imported statement, the holding-company feed (switched off) (needs migration 106); safe to run again
   ops6: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r7_fridge_delivery.sql'],
+  // 4 Dec batch (migrations 107–112; each safe to run again):
+  // comps closed at 0, a manager discount, a PIN void, drawer openings, exception thresholds and incentive gates (needs `pnl`; `recipes` for comp costs)
+  comps: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r9a_comps_exceptions.sql'],
+  // an off-menu dish approved by PIN and based on a menu item with swaps, the Chef's Table copy linked to a tour slot (needs `events`; switches slots.booking on)
+  offmenu2: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r9b_offmenu_events.sql'],
+  // a lunch set with a drink for the bar and food for the kitchen, set bills, a market supplier with a check-digit scale layout (needs `recipes`)
+  sets: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r9c_sets_receiving.sql'],
+  // café option stock and two weeks of sales with options, three weeks of dish ratings, fridge gap + a freezer defrost excursion (needs `full` and `ops6`)
+  ratings: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r9d_addons_ratings_fridge.sql'],
+  // staffing rules + settings, a planned shift, a second supplier, supplier quotes (needs `cost`)
+  labour: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r9e_labour_vendor.sql'],
+  // a week of food-safety checks (late, missed, a critical failure), four pieces of equipment, services and breakdowns (needs `setup`)
+  safety: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r9f_safety_maintenance.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

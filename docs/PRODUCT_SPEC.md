@@ -96,6 +96,8 @@ need appointments); enabling one auto-enables its dependencies. Disabling hides 
 | Integration hub (API keys, webhooks, accountant CSV) | ○ | ○ | ○ | ○ | ○ | ○ | Pro |
 | Waiting list + table turnover | ● | ● | – | – | – | – | Basic |
 | Staff time clock + shift schedule | ○ | ○ | ○ | ○ | ○ | ○ | Basic |
+| Food-safety checklists (opening / closing, temperatures, cleaning; ready-made Thai lists) | ○ | ○ | ○ | ○ | ○ | ○ | Basic |
+| Equipment maintenance log (register, service plans, breakdown reports, cost to the daily P&L) | ○ | ○ | ○ | ○ | ○ | ○ | Basic |
 | AI business manager (morning brief, action centre) | ○ | ○ | ○ | ○ | ○ | ○ | Pro |
 | Tours: slots with seats, guide, check-in, deposit | – | – | – | – | – | – | Pro (default for the Tours profile) |
 | Karaoke room booking online with a deposit (needs rooms; off by default) | – | – | – | – | – | – | Pro |

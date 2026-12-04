@@ -1,0 +1,55 @@
+# Flow guide — `docs/SYSTEM-FLOWS.pdf`
+
+Thai document of every working flow of Bestie POS: one swimlane diagram per part, a step table (who · what · which menu ·
+notice · next), rules and related flows. Modelled on the owner's sample (RooSuk flows).
+
+```bash
+node tools/flow-guide/validate.mjs   # check the flows only (fast)
+node tools/flow-guide/build.mjs      # validate + build docs/SYSTEM-FLOWS.html and docs/SYSTEM-FLOWS.pdf
+FLOW_LOOSE=1 node tools/flow-guide/build.mjs   # while writing: a link to a flow nobody has written yet is only a warning
+```
+
+Needs `pnpm install` (fonts IBM Plex Sans Thai + Inter from `node_modules/.pnpm`) and Playwright's Chromium.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `flows/*.mjs` | The flows. Each file exports `FLOWS`; every file in the folder is loaded, flows are sorted by code. |
+| `planned.mjs` | Codes of flows of a later round that a flow may already link to (`flow:` of a link node, `related`). |
+| `vocab.mjs` | Lanes (who acts, column order, colour recipe), node kinds, business types. |
+| `theme.mjs` | Reads the colour tokens from `packages/ui/src/theme.css` (no colour is typed in the generator). |
+| `layout.mjs` | Swimlane layout (rows, columns) and orthogonal arrow routing, SVG drawing. |
+| `paginate.mjs` | Runs in Chromium: measures text, lays blocks on fixed A4 pages, page numbers, TOC numbers. |
+| `validate.mjs` | The checks below; also knows every route of the apps. |
+| `content.mjs` | Fixed text: cover, how to read, appendix notes. |
+
+## A flow
+
+```js
+{
+  code: 'R12', group: 'หน้าร้าน: …', title: '…', types: ['restaurant', 'cafe'], summary: '…',
+  parts: [{ title: '1) …', nodes: [
+    { n: 1, lane: 'waiter', kind: 'start', title: '…', screen: 'พนักงานเสิร์ฟ › ผังโต๊ะ /tables', to: [2] },
+    { n: 2, lane: 'system', kind: 'decision', title: '…?', detail: '…', to: [[3, 'ใช่'], [4, 'ไม่']] },
+    { n: 3, lane: 'waiter', kind: 'link', title: '…', flow: 'R05', to: [4] },
+    { n: 4, lane: 'waiter', kind: 'end', title: '…' },
+  ] }],
+  rules: ['…'], related: ['R05'],
+}
+```
+
+- Lanes: `guest cashier waiter kitchen manager owner stock platform system external`. Kinds: `start step decision system link end`.
+- Node numbers run 1..n across the parts of a flow; `to` points at a node of the SAME part (end a part with an end node
+  "ไปแผนภาพ 2" instead of an arrow into the next part). Every decision exit has a label.
+- `detail`, `screen`, `notify` fill the step table. Write `code` in backticks; a route in `screen` (`/tables`, `/order/<id>`)
+  must exist in the apps' routers — the validator checks it.
+- Keep a part to about 12–14 nodes: a taller diagram is scaled down to fit its page (the build prints which ones).
+- Menu names are the Thai labels of `packages/i18n/src/dict.ts`; facts come from the code. Say what is not built / not tried.
+
+## Checks (`validate.mjs`)
+
+Unique codes · nodes numbered without gaps · `to` targets exist in the part · lanes / kinds / business types from the
+vocabulary · every non-end node has an exit, ends have none · decisions have ≥ 2 labelled exits · link nodes name an
+existing or planned flow · related codes exist · every route in `screen` exists (`ctx.path === '…'` in the routers, nav.ts
+items, path regexes of guest pages, files under `apps/pos/api`).

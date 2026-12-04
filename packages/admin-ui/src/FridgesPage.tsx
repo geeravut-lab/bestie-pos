@@ -6,7 +6,10 @@ import {
   addDays,
   bangkokDate,
   formatTenths,
+  fridgeTimeInRange,
+  inRangeBps,
   outOfRange,
+  parseFridgeKpis,
   parseFridgeLog,
   parseTenths,
   readingsOnDay,
@@ -16,7 +19,9 @@ import { fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { FridgeKpiView } from './FridgeKpiView';
 import { FridgeLogSheet } from './FridgeLogSheet';
+import { bpsToPct } from './StockLots';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
 
@@ -50,12 +55,18 @@ export function FridgesPage({ ctx }: { ctx: PageContext }) {
 
   const data = useRemote(async () => {
     if (!storeId) throw new Error('shop');
-    const [r, st] = await Promise.all([
+    const [r, st, k] = await Promise.all([
       ctx.client.rpc('fridge_log', { p: { store_id: storeId, from, to } }),
       ctx.client.from('stores').select('name').eq('id', storeId).maybeSingle(),
+      ctx.client.rpc('fridge_kpis', { p: { store_id: storeId, from, to } }),
     ]);
     if (r.error) throw new Error('load');
-    return { ...parseFridgeLog(r.data), shop: (st.data as { name?: string } | null)?.name ?? '' };
+    return {
+      ...parseFridgeLog(r.data),
+      shop: (st.data as { name?: string } | null)?.name ?? '',
+      kpis: k.error ? [] : parseFridgeKpis(k.data),
+      loadedAt: Date.now(),
+    };
   }, `${storeId}:${from}:${to}`);
   const { reload } = data;
   useLiveSync(ctx.client, storeId ? [`store:${storeId}`] : [], reload);
@@ -276,6 +287,22 @@ export function FridgesPage({ ctx }: { ctx: PageContext }) {
         {(log?.fridges ?? []).map((f) => {
           const todays = readingsOnDay(log?.readings ?? [], f.id, today);
           const open = reading?.id === f.id;
+          // today so far, from the readings already on screen (the log reaches today)
+          const todayKpi =
+            to === today
+              ? fridgeTimeInRange(
+                  (log?.readings ?? []).filter((x) => x.fridgeId === f.id),
+                  {
+                    minT: f.minT,
+                    maxT: f.maxT,
+                    maxGapMin: log?.kpis.find((k) => k.id === f.id)?.maxGapMin ?? null,
+                  },
+                  today,
+                  today,
+                  log?.loadedAt ?? 0,
+                )[0]
+              : undefined;
+          const todayBps = todayKpi ? inRangeBps(todayKpi) : null;
           return (
             <li key={f.id} className={`member-row${f.openAlert ? ' stock-active' : ''}`}>
               <div className="member-head">
@@ -292,6 +319,9 @@ export function FridgesPage({ ctx }: { ctx: PageContext }) {
                   ? fmt(t.frLast, { temp: formatTenths(f.last.tempT), time: at(f.last.at) })
                   : t.frNoReading}
                 {f.perDay > 0 ? ` · ${fmt(t.frToday, { n: todays.length, need: f.perDay })}` : null}
+                {todayBps !== null && todays.length > 0
+                  ? ` · ${fmt(t.frKpiToday, { pct: bpsToPct(todayBps) })}`
+                  : null}
               </p>
               {f.openAlert ? (
                 <div className="card" role="alert">
@@ -511,10 +541,14 @@ export function FridgesPage({ ctx }: { ctx: PageContext }) {
               to={to}
               readings={log.readings}
               nameOf={nameOf}
+              kpis={log.kpis}
             />
           </>
         ) : null}
       </section>
+      {log ? (
+        <FridgeKpiView ctx={ctx} kpis={log.kpis} canManage={canManage} onSaved={reload} />
+      ) : null}
     </div>
   );
 }

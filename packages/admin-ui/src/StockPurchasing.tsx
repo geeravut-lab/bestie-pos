@@ -3,14 +3,16 @@ import {
   localizedName,
   parsePurchaseOrders,
   parseQty,
+  parseSupplierPrices,
   parseSuppliers,
+  pricePerBigUnit,
   poActions,
   poOutstanding,
   poTotal,
   priceInputValue,
   splitQty,
 } from '@bestie/core';
-import type { PurchaseOrder, StockItem, Supplier } from '@bestie/core';
+import type { PurchaseOrder, StockItem, Supplier, SupplierPrice } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
@@ -181,7 +183,7 @@ export function SuppliersTab({ ctx, storeId, canEdit, fail, done }: Common) {
   );
 }
 
-type Loaded = { suppliers: Supplier[]; orders: PurchaseOrder[] };
+type Loaded = { suppliers: Supplier[]; orders: PurchaseOrder[]; prices: SupplierPrice[] };
 type DraftLine = { itemId: string; qty: string; cost: string };
 type Draft = {
   id: string | null;
@@ -209,7 +211,7 @@ export function OrdersTab({
   } | null>(null);
   const [problem, setProblem] = useState<ErrorKey | 'lines' | 'nothing' | null>(null);
   const data = useRemote<Loaded>(async () => {
-    const [sup, po, lines] = await Promise.all([
+    const [sup, po, lines, prices] = await Promise.all([
       ctx.client
         .from('suppliers')
         .select('id, name, phone, note')
@@ -226,11 +228,14 @@ export function OrdersTab({
         .from('purchase_order_lines')
         .select('id, po_id, item_id, qty_ordered, qty_received, cost_per_1000')
         .eq('store_id', storeId),
+      // the latest price per supplier for each item (deliveries + current quotes, migration 111); a failure only hides the hint
+      ctx.client.rpc('supplier_prices', { p: { store_id: storeId } }),
     ]);
     if (sup.error || po.error || lines.error) throw new Error('load');
     return {
       suppliers: parseSuppliers(sup.data),
       orders: parsePurchaseOrders(po.data, lines.data),
+      prices: prices.error ? [] : parseSupplierPrices(prices.data),
     };
   }, storeId);
   const itemOf = (id: string) => items.find((i) => i.id === id);
@@ -574,6 +579,12 @@ export function OrdersTab({
                     onChange={(e) => setLine(i, { cost: e.target.value })}
                   />
                 </div>
+                <PoLinePrices
+                  prices={(data.data?.prices ?? []).filter((p) => p.itemId === l.itemId)}
+                  supplierId={draft.supplierId}
+                  unit={it?.unit ?? 'pcs'}
+                  money={money}
+                />
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -622,5 +633,38 @@ export function OrdersTab({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Under a purchase-order line: the latest price of every supplier of that item (and its current quote), the chosen supplier first. */
+function PoLinePrices({
+  prices,
+  supplierId,
+  unit,
+  money,
+}: {
+  prices: SupplierPrice[];
+  supplierId: string;
+  unit: StockItem['unit'];
+  money: (n: number) => string;
+}) {
+  const { t } = useI18n();
+  const per = tx(t, `stockPer_${unit}`);
+  const rows = [...prices].sort(
+    (a, b) => Number(b.supplierId === supplierId) - Number(a.supplierId === supplierId),
+  );
+  return (
+    <p className="muted">
+      {rows.length === 0 ? t.vpPoNoPrice : t.vpPoHint}{' '}
+      {rows.map((p) => (
+        <span key={p.supplierId} className="badge">
+          {p.supplierId === supplierId ? <strong>{p.supplierName}</strong> : p.supplierName}
+          {p.cost1000 !== null ? ` ${money(pricePerBigUnit(p.cost1000, unit))}/${per}` : ''}
+          {p.quoteCost !== null
+            ? ` · ${fmt(t.vpPoQuote, { price: `${money(pricePerBigUnit(p.quoteCost, unit))}/${per}` })}`
+            : ''}
+        </span>
+      ))}
+    </p>
   );
 }

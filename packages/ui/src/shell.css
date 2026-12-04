@@ -1068,6 +1068,24 @@ a.nav-card[aria-busy='true'] {
   border-radius: var(--bp-radius-control);
   background: var(--bp-bg);
 }
+/* one item of a food-safety checklist (migration 112); a failed one is outlined until its corrective action is written */
+.fs-item {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-control);
+}
+.fs-item.is-failed {
+  border: 2px solid var(--bp-danger-solid);
+  background: var(--bp-danger-bg);
+}
+.fs-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+}
 .stock-panel > .card,
 .stock-panel > section,
 .stock-panel > form {
@@ -1153,6 +1171,29 @@ a.nav-card[aria-busy='true'] {
 .badge-warn {
   background: var(--bp-warning-bg);
   color: var(--bp-warning-fg);
+}
+/* fridge KPIs (migration 110): in range / out of range / no data as one bar; the figures are also in words */
+.kpi-bar {
+  display: inline-flex;
+  vertical-align: middle;
+  width: 6rem;
+  height: 0.6rem;
+  margin-left: 0.4rem;
+  border-radius: var(--bp-radius-pill);
+  overflow: hidden;
+  background: var(--bp-line);
+}
+.kpi-bar-in {
+  background: var(--bp-primary);
+}
+.kpi-bar-out {
+  background: var(--bp-danger-solid);
+}
+.kpi-bar-gap {
+  background: var(--bp-line);
+}
+.fridge-kpi + .fridge-kpi {
+  margin-top: 1rem;
 }
 .area {
   min-height: 7rem;
@@ -1738,6 +1779,19 @@ a.nav-card[aria-busy='true'] {
 }
 .ticket-note {
   font-weight: 700;
+}
+/* the dishes of a set menu, indented under the set */
+.ticket-lines .ticket-parts {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.2rem 0 0;
+  padding: 0 0 0 1rem;
+  list-style: none;
+  font-size: 1rem;
+  border-left: 3px solid var(--bp-line);
+}
+.ticket-lines .ticket-parts li {
+  display: block;
 }
 .ticket-action {
   min-height: 3.25rem;

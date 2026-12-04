@@ -131,16 +131,20 @@ export function buildCashReceipt(p: {
     total: p.bill.total,
     rounding: s.rounding,
     payable: s.payable,
-    payments: [
-      {
-        id: p.paymentId,
-        tender: 'cash',
-        amount: s.payable,
-        tendered: p.tendered,
-        change: s.change,
-        createdAt: at,
-      },
-    ],
+    // a bill with nothing to pay (given away as a comp, or only free items) closes with no payment at all
+    payments:
+      s.payable === 0
+        ? []
+        : [
+            {
+              id: p.paymentId,
+              tender: 'cash',
+              amount: s.payable,
+              tendered: p.tendered,
+              change: s.change,
+              createdAt: at,
+            },
+          ],
   };
 }
 

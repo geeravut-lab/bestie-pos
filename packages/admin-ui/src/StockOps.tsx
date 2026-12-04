@@ -1688,6 +1688,8 @@ export function ItemOpsSettings({
     max: show(item.maxLevel),
     tare: item.tareG ? String(item.tareG) : '',
     cls: item.shelfClassId ?? '',
+    short: item.shortCode ?? '',
+    plu: item.scalePlu ?? '',
   });
   const [problem, setProblem] = useState(false);
   const classes = useRemote(async () => {
@@ -1705,6 +1707,8 @@ export function ItemOpsSettings({
     const max = f.max.trim() ? parseQty(f.max, big) : null;
     const tare = f.tare.trim() ? Number(f.tare) : null;
     if (
+      (f.short.trim() && !/^[0-9A-Za-z]{2,12}$/.test(f.short.trim())) ||
+      (f.plu.trim() && !/^[0-9]{1,6}$/.test(f.plu.trim())) ||
       (f.tol.trim() && tol === null) ||
       (f.par.trim() && par === null) ||
       (f.max.trim() && max === null) ||
@@ -1719,6 +1723,8 @@ export function ItemOpsSettings({
         max_level: max,
         tare_g: tare,
         shelf_class_id: f.cls || null,
+        short_code: f.short.trim() || null,
+        scale_plu: f.plu.trim() || null,
       })
       .eq('id', item.id)
       .select('id');
@@ -1782,6 +1788,33 @@ export function ItemOpsSettings({
           />
         </div>
       ) : null}
+      <div className="form-row">
+        <label className="label" htmlFor="io-short">
+          {t.rbShortCode}
+        </label>
+        <input
+          id="io-short"
+          className="field tabular"
+          maxLength={12}
+          disabled={!canEdit}
+          value={f.short}
+          onChange={(e) => setF({ ...f, short: e.target.value })}
+        />
+      </div>
+      <div className="form-row">
+        <label className="label" htmlFor="io-plu">
+          {t.rbScalePlu}
+        </label>
+        <input
+          id="io-plu"
+          className="field tabular"
+          inputMode="numeric"
+          maxLength={6}
+          disabled={!canEdit}
+          value={f.plu}
+          onChange={(e) => setF({ ...f, plu: e.target.value.replace(/\D/g, '') })}
+        />
+      </div>
       <div className="form-row">
         <label className="label" htmlFor="io-cls">
           {t.soShelfClass}

@@ -45,6 +45,10 @@ export type StockItem = {
   tareG?: number | null;
   /** Shelf-life class (days to the expiry date, warning, how far a date may be pushed). */
   shelfClassId?: string | null;
+  /** A few letters a receiver types instead of finding the item in a list ("PRW"). */
+  shortCode?: string | null;
+  /** The item number inside a supplier's scale label (EAN-13 starting with 2). */
+  scalePlu?: string | null;
 };
 /** What one batch of a prep item uses (usable units). */
 export type PrepLine = {
@@ -336,6 +340,8 @@ export function parseStockItems(raw: unknown): StockItem[] {
       maxLevel: nullableInt(r.max_level),
       tareG: nullableInt(r.tare_g),
       shelfClassId: typeof r.shelf_class_id === 'string' ? r.shelf_class_id : null,
+      shortCode: typeof r.short_code === 'string' && r.short_code ? r.short_code : null,
+      scalePlu: typeof r.scale_plu === 'string' && r.scale_plu ? r.scale_plu : null,
     });
   }
   return out;

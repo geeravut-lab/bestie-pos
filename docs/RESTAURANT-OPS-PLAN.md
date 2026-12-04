@@ -37,7 +37,7 @@ approval each time.
 | 1a | 2, 3, 16 | Purchase packs (convert to base unit), **FIFO cost lots** (lot cost fixed; a shortfall is costed at the latest price, never re-costed), price history + price-rise alert, yield % on the item and per recipe line, yield test, by-product credit, where-used count and list |
 | 1b | 4, 5, 17 | Prep items with their own recipes (simple = exploded at sale; batch = production log making a lot), hidden cost % (Q factor from the shop's own figures), frying oil per change, energy line per dish shown apart, set menus built from menu items, options that stand for a dish |
 | 1c | 4, 5 (data entry) | **AI recipe draft** from pasted text / a photo (a person confirms every line), import of stock items and recipes from a Wongnai POS export |
-| 2 | 1, 9, 12, 14 | Storage places and cost centres (staff food, Chef's Table, events) with requisitions / returns and their own stock and counts, receiving by pack barcode / scale barcode (layout per supplier) / GS1 / short codes / market-run template with photo, **AI reading of delivery notes** (draft, a person confirms), count plans daily / weekly / monthly, multi-unit counts, partial containers by weight (tare), actual-vs-theoretical variance, expiry alerts by shelf-life class, near-expiry actions (use first / promote / transform / freeze / waste), best-before extension only within the Thai storage-time ceilings, monthly inventory report (whiteboard), daily prep plan from the forecast |
+| 2 ✅ | 1, 9, 12, 14 | Storage places and cost centres (staff food, Chef's Table, events) with requisitions / returns and their own stock and counts, receiving by pack barcode / scale barcode (layout per supplier) / GS1 / short codes / market-run template with photo, **AI reading of delivery notes** (draft, a person confirms), count plans daily / weekly / monthly, multi-unit counts, partial containers by weight (tare), actual-vs-theoretical variance, expiry alerts by shelf-life class, near-expiry actions (use first / promote / transform / freeze / waste), best-before extension only within the Thai storage-time ceilings, monthly inventory report (whiteboard), daily prep plan from the forecast |
 | 3 | 8, 19, 11 | Shop expenses with four drivers (per month ÷ days, per head per day, % of sales or purchases, one-off), staff meals easy mode, comps with a reason as marketing, waste estimate 0.3–0.5 % of purchases, daily P&L with targets and alerts, exception dashboard, incentive pool 500 THB per winning day split by days worked, payroll file |
 | 4 | 6, 7, 10 | Events (Chef's Table, buffets) as costing units with three levels of detail, seats sold through slots with deposits, event P&L, buffet consumption per head; off-menu button with swaps and a "no recipe yet" queue |
 | 5 | 20, 18, 21 | Party chips (adults / children, party type, local / visitor) and the switchable gender chips, zone / floor reports with RevPASH spread over seated time, menu lenses (profit per kitchen minute, pairs, lost sales from sold-out, price changes, voids) |
@@ -50,3 +50,9 @@ approval each time.
 - A sale is never blocked by stock. A stock error never stops a bill from closing.
 - Every module is in the registry, off by default unless the profile needs it, with RLS and tests.
 - AI drafts, people confirm, code computes. No AI output becomes a number without a person's tick.
+
+## Status
+
+- Round 1 (1a–1c) built and live (migrations 98–99, demo step `cost`).
+- Round 2 built (migrations 100–101; waiting for the owner's approval to apply them live). Still to ask the team: the second
+  shelf-life class on the whiteboard (unreadable), and the storage-time ceilings the shop wants per class before freezing is allowed.

@@ -3,8 +3,8 @@
  * names (Thai required, English optional), prices per channel, modifier min/max, price input parsing.
  * Pure — no React, no I/O. Money is integer satang.
  */
-import { MoneyError, parseBaht } from './money';
-import type { Satang } from './money';
+import { MoneyError, parseBaht } from './money.js';
+import type { Satang } from './money.js';
 import type { Channel, ChannelPrices, LocalizedText } from './types';
 
 export const CHANNELS: readonly Channel[] = ['dine-in', 'takeaway', 'delivery', 'qr'];

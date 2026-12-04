@@ -168,6 +168,12 @@ export async function notifyTickResponse(
     const clockClosed = tidyNow
       ? await callRpc(supabaseUrl, serviceRoleKey, 'timeclock_autoclose', {}, f).catch(() => 0)
       : 0;
+    // delivery-note photos of goods in are kept 13 months as the purchase proof, then erased (the goods-in lines stay)
+    const receiptPhotosErased = tidyNow
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'stock_receipt_photos_cleanup', {}, f).catch(
+          () => 0,
+        )
+      : 0;
     const webhooksErased = tidyNow
       ? await callRpc(supabaseUrl, serviceRoleKey, 'webhook_cleanup', {}, f).catch(() => 0)
       : 0;
@@ -192,6 +198,7 @@ export async function notifyTickResponse(
       clockClosed: typeof clockClosed === 'number' ? clockClosed : 0,
       webhooksErased: typeof webhooksErased === 'number' ? webhooksErased : 0,
       clientPhotosErased: typeof clientPhotosErased === 'number' ? clientPhotosErased : 0,
+      receiptPhotosErased: typeof receiptPhotosErased === 'number' ? receiptPhotosErased : 0,
       hairPhotosErased: typeof photosErased === 'number' ? photosErased : 0,
       guestContactsErased: typeof contactsErased === 'number' ? contactsErased : 0,
       healthFormsErased: typeof healthErased === 'number' ? healthErased : 0,

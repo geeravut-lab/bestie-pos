@@ -52,6 +52,7 @@ import {
   ShopCostSettings,
 } from './StockRecipeExtras';
 import { OptionsTab } from './StockOptions';
+import { ReceiveBatch } from './ReceiveBatch';
 import { CountsTab, ExpiryTab, ItemOpsSettings, PlacesTab, ReportsTab } from './StockOps';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
@@ -413,6 +414,7 @@ function ItemsTab({
   const { t, lang } = useI18n();
   const [receive, setReceive] = useState<{ item: StockItem; pack?: string } | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+  const [batch, setBatch] = useState(false);
   const detailItem = d.items.find((i) => i.id === detail);
   const [form, setForm] = useState<{
     id: string | null;
@@ -553,6 +555,22 @@ function ItemsTab({
       <CountSheet items={d.items} shop={d.shop} />
       {canEdit ? (
         <StockImport ctx={ctx} storeId={storeId} money={money} fail={fail} done={done} />
+      ) : null}
+      {canEdit && !batch ? (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setBatch(true)}>
+            {t.rbOpen}
+          </button>
+        </div>
+      ) : null}
+      {batch ? (
+        <ReceiveBatch
+          ctx={ctx}
+          storeId={storeId}
+          items={d.items}
+          onClose={() => setBatch(false)}
+          onDone={done}
+        />
       ) : null}
       <ul className="member-list">
         {d.items.map((i) => {

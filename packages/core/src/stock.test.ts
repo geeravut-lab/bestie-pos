@@ -127,6 +127,13 @@ describe('reading rows', () => {
         prepMode: null,
         batchQty: null,
         hidden: false,
+        countToleranceBps: null,
+        parLevel: null,
+        maxLevel: null,
+        tareG: null,
+        shelfClassId: null,
+        shortCode: null,
+        scalePlu: null,
       },
     ]);
     expect(

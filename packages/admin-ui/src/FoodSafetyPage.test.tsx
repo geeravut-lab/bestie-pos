@@ -109,8 +109,11 @@ describe('<FoodSafetyPage>', () => {
   it("shows today's due checks, the checklists and the record with the failed item and its action", async () => {
     wrap(<FoodSafetyPage ctx={ctx(db().client)} />);
     expect((await screen.findAllByText('Hot food temperatures')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Due now')).toBeTruthy();
-    expect(screen.getByText(/3 due · 2 on time · 0 late · 1 missed · 1 failed items/)).toBeTruthy();
+    // the due list and the record load separately: wait for each
+    expect(await screen.findByText('Due now')).toBeTruthy();
+    expect(
+      await screen.findByText(/3 due · 2 on time · 0 late · 1 missed · 1 failed items/),
+    ).toBeTruthy();
     expect(screen.getByText(/67% on time/)).toBeTruthy();
     expect(screen.getAllByText(/reheated to 80/).length).toBeGreaterThan(0);
     // the cook may not set checklists up

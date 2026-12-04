@@ -172,8 +172,10 @@ select t_rows(:'C', 'authenticated', $$select 1 where (public.void_line_with_man
 insert into public.order_lines (org_id, store_id, order_id, name, unit_price, quantity, status, sent_at, created_by, off_menu)
 values (o('org')::uuid, o('store')::uuid, '66666666-6666-6666-6666-666666666666', '{"th":"ข้าวผัดพิเศษ"}', 8000, 1, 'sent', now(), o('cashier')::uuid, true);
 select t_rows(:'C', 'authenticated', $$select public.record_drawer_open(o('dev')::uuid, array[now(), now() - interval '1 minute', now() - interval '2 minutes', now() - interval '3 minutes', now() - interval '4 minutes', now() - interval '5 minutes'])$$, 1, 'the drawer opened six times');
+-- closed now (still after the drawer openings above): "now + 1 minute" fell on tomorrow in the last minute before
+-- Bangkok midnight, and the shift then dropped out of today's report
 insert into public.shifts (org_id, store_id, device_id, opened_by, opened_at, opening_cash, status, closed_by, closed_at, counted_cash, expected_cash, variance)
-values (o('org')::uuid, o('store')::uuid, o('dev')::uuid, o('cashier')::uuid, now() - interval '3 hours', 100000, 'closed', o('cashier')::uuid, now() + interval '1 minute', 70000, 100000, -30000);
+values (o('org')::uuid, o('store')::uuid, o('dev')::uuid, o('cashier')::uuid, now() - interval '3 hours', 100000, 'closed', o('cashier')::uuid, now(), 70000, 100000, -30000);
 select t_val(null, 'service_role', 'shift', $$select id::text from public.shifts where device_id = o('dev')::uuid$$);
 -- on the bar till the manager keys an off-menu dish (not in the counter shift)
 select t_bill('77777777-7777-7777-7777-777777777777', 'B001', o('dev2'), 1);
@@ -217,10 +219,15 @@ begin
 end $$;
 
 -- ── 4 · quality gates and the cut-off ──
--- last month: one day with 500.00 of sales and no food cost wins by food cost; two people worked it
+-- a finished month: one day with 500.00 of sales and no food cost wins by food cost; two people worked it.
+-- The day (d1) is the last day of the month before the month of "3 days ago", so at ANY date it is (a) at least 4 days
+-- back (frozen by the tick with a 2-day cut-off) and at most 34 days back (inside the tick's 40-day window), and (b) in a
+-- month that is over and is NOT the month of yesterday (section 3 reads yesterday's month, which must stay unrecorded).
+-- "The first day of last month" broke after the 10th (outside the tick's window) and on the 1st (yesterday's month).
 insert into public.store_pnl_settings (store_id, org_id, net_margin_target_bps, food_cost_target_bps, win_rule, incentive_per_day)
 values (o('store')::uuid, o('org')::uuid, -10000, 5000, 'food_cost', 50000);
-select t_val(null, 'service_role', 'd1', $$select (date_trunc('month', now() at time zone 'Asia/Bangkok') - interval '1 month')::date::text$$);
+select t_val(null, 'service_role', 'd1', $$select (date_trunc('month', (now() at time zone 'Asia/Bangkok')::date - 3) - interval '1 day')::date::text$$);
+select t_val(null, 'service_role', 'm1', $$select date_trunc('month', o('d1')::date)::date::text$$);
 select t_val(null, 'service_role', 'month', $$select to_char(o('d1')::date, 'YYYY-MM')$$);
 insert into public.time_entries (org_id, store_id, staff_id, clock_in, clock_out)
 select o('org')::uuid, o('store')::uuid, st.id, (o('d1')::date::timestamp + interval '10 hours') at time zone 'Asia/Bangkok', (o('d1')::date::timestamp + interval '18 hours') at time zone 'Asia/Bangkok'
@@ -228,7 +235,7 @@ select o('org')::uuid, o('store')::uuid, st.id, (o('d1')::date::timestamp + inte
 insert into public.orders (id, org_id, store_id, number, business_date, channel, status) values ('88888888-8888-8888-8888-888888888888', o('org')::uuid, o('store')::uuid, 'C001', (now() at time zone 'Asia/Bangkok')::date, 'takeaway', 'open');
 insert into public.receipts (org_id, store_id, order_id, number, seller_name, branch_code, vat_registered, vat_bps, service_bps, price_mode, subtotal, service_charge, vat, net_before_vat, total, payable, issued_at)
 values (o('org')::uuid, o('store')::uuid, '88888888-8888-8888-8888-888888888888', 'C-000001', 'Acme', '00000', false, 0, 0, 'inclusive', 50000, 0, 0, 50000, 50000, 50000, (o('d1')::date::timestamp + interval '12 hours') at time zone 'Asia/Bangkok');
-create or replace function t_inc() returns jsonb language sql as $$ select public.incentive_core(o('store')::uuid, o('d1')::date) $$;
+create or replace function t_inc() returns jsonb language sql as $$ select public.incentive_core(o('store')::uuid, o('m1')::date) $$;
 do $$ begin
   if (t_inc() ->> 'pool')::bigint <> 50000 or (t_inc() ->> 'released') <> 'true' then raise exception 'FAIL no gates %', t_inc(); end if;
   if (public.incentive_gates(o('store')::uuid) ->> 'freeze_days')::int <> 2 then raise exception 'FAIL default cut-off'; end if;
@@ -281,8 +288,8 @@ do $$ declare r jsonb := o('rec')::jsonb;
 begin
   if (r ->> 'rechecked')::int <> 1 or (r ->> 'pool')::bigint <> 50000 or (r ->> 'rows')::int <> 2 then raise exception 'FAIL record %', r; end if;
   if not exists (select 1 from public.pnl_day_snapshots where day = o('d1')::date and version = 2 and confirmed_by = (select id from public.staff where user_id = '00000000-0000-0000-0000-0000000000a1')) then raise exception 'FAIL new version'; end if;
-  if (select count(*) from public.pnl_day_snapshots where store_id = o('store')::uuid and day between o('d1')::date and (o('d1')::date + interval '1 month - 1 day')::date and version = 1)
-     <> extract(day from (o('d1')::date + interval '1 month - 1 day'))::int then raise exception 'FAIL the whole month frozen at recording'; end if;
+  if (select count(*) from public.pnl_day_snapshots where store_id = o('store')::uuid and day between o('m1')::date and (o('m1')::date + interval '1 month - 1 day')::date and version = 1)
+     <> extract(day from (o('m1')::date + interval '1 month - 1 day'))::int then raise exception 'FAIL the whole month frozen at recording'; end if;
   if (select sum(amount) from public.incentive_payouts where store_id = o('store')::uuid) <> 50000 then raise exception 'FAIL payouts'; end if;
   raise notice 'PASS a confirmed day is re-frozen as a new version, the whole month is frozen, and the pool is recorded';
 end $$;

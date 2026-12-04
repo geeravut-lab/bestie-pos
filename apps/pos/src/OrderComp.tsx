@@ -14,7 +14,8 @@ const reasonLabel = (t: Dict, r: CompReason): string =>
   (t as Record<string, string>)[`compReason_${r}`] ?? r;
 
 /**
- * Give the whole bill away (a comp) with a reason, approved by the PIN of a person who may give a discount (online only). The
+ * Give the whole bill away (a comp) with a reason, approved by the PIN of a person who may approve comps (`order.comp`; before
+ * migration 114, `order.discount`), online only. Anyone who can take payment may ASK; the approver's PIN decides. The
  * server sets every line to 0 and keeps its list price and who asked / approved; then this till closes the bill with nothing to
  * pay through its normal closing (`onComped`), so the receipt series, the stock deduction and the reports stay the same.
  */
@@ -44,7 +45,11 @@ export function OrderComp({
 
   const approvers = useRemote(async (): Promise<Approver[]> => {
     if (!open || !online) return [];
-    const { data, error: err } = await ctx.client.rpc('discount_approvers', { p_store: storeId });
+    // people with `order.comp` (migration 114); a database without it still approves comps by `order.discount`
+    let r = await ctx.client.rpc('comp_approvers', { p_store: storeId });
+    if (r.error && r.error.code !== '42501')
+      r = await ctx.client.rpc('discount_approvers', { p_store: storeId });
+    const { data, error: err } = r;
     if (err || !Array.isArray(data)) return [];
     return (data as Approver[]).filter(
       (a) => typeof a.id === 'string' && typeof a.name === 'string',

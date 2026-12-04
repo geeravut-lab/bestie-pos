@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@bestie/i18n';
 import type { PageContext } from '@bestie/auth';
 import { PnlPage } from './PnlPage';
@@ -212,6 +212,79 @@ describe('daily P&L (restaurant ops round 3)', () => {
         p: { store_id: 's1', month: expect.any(String), confirm_days: ['2026-11-03'] },
       }),
     );
+  });
+
+  it('shows the labour line with its hours once the shop counts hours (migration 114), and no column before', async () => {
+    const withLabour = {
+      ...pnl,
+      days: pnl.days.map((d, i) => ({
+        ...d,
+        labour: i === 0 ? 80_000 : 0,
+        labour_on: true,
+        labour_hours_cost: i === 0 ? 80_000 : 0,
+        labour_minutes: i === 0 ? 450 : 0,
+        labour_unpriced_minutes: i === 0 ? 90 : 0,
+      })),
+      totals: { ...pnl.totals, labour: 80_000, labour_minutes: 450 },
+    };
+    const db = fakeDb({}, { rpc: { daily_pnl: { data: withLabour } } });
+    mount(ctx(db.client));
+    expect((await screen.findAllByText('Labour (hours)')).length).toBe(2); // summary + column
+    expect(screen.getAllByText('7 h 30 min')).toHaveLength(2);
+    expect(screen.getByText('1 h 30 min without a cost per hour')).toBeTruthy();
+    cleanup();
+    mount(ctx(fakeDb({}, { rpc: { daily_pnl: { data: pnl } } }).client));
+    expect(await screen.findByText('Loss')).toBeTruthy();
+    expect(screen.queryByText('Labour (hours)')).toBeNull();
+  });
+
+  it('the owner switches labour from hours on through the audited function', async () => {
+    const db = fakeDb(
+      {},
+      {
+        rpc: {
+          labour_cost_setup: { data: { labour_from_hours: false, can_edit: true, staff: [] } },
+          set_pnl_labour_hours: { data: true },
+        },
+      },
+    );
+    const navigate = vi.fn();
+    mount({ ...ctx(db.client), navigate });
+    await userEvent.click(screen.getByRole('tab', { name: 'Targets and alerts' }));
+    const card = await screen.findByRole('region', { name: 'Labour from hours worked' });
+    const save = within(card).getByRole('button', { name: 'Save' });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(within(card).getByLabelText('Count labour from hours worked in the P&L'));
+    await userEvent.click(save);
+    await waitFor(() =>
+      expect(db.rpcs.find((r) => r.fn === 'set_pnl_labour_hours')?.args).toEqual({
+        p: { store_id: 's1', on: true },
+      }),
+    );
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Set the cost per hour of each person' }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/labour');
+  });
+
+  it('before migration 114 there is no labour card; report.view sees the switch but cannot change it', async () => {
+    const before = fakeDb({}, { rpc: { labour_cost_setup: { error: { code: 'PGRST202' } } } });
+    mount(ctx(before.client));
+    await userEvent.click(screen.getByRole('tab', { name: 'Targets and alerts' }));
+    expect(await screen.findByRole('form', { name: 'Targets and alerts' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Labour from hours worked' })).toBeNull();
+    cleanup();
+    const viewer = fakeDb(
+      {},
+      { rpc: { labour_cost_setup: { data: { labour_from_hours: true, can_edit: false } } } },
+    );
+    mount(ctx(viewer.client, ['report.view']));
+    await userEvent.click(screen.getByRole('tab', { name: 'Targets and alerts' }));
+    const card = await screen.findByRole('region', { name: 'Labour from hours worked' });
+    const box = within(card).getByLabelText('Count labour from hours worked in the P&L');
+    expect((box as HTMLInputElement).checked).toBe(true);
+    expect((box as HTMLInputElement).disabled).toBe(true);
+    expect(within(card).queryByRole('button')).toBeNull();
   });
 
   it('people without report rights see nothing', () => {

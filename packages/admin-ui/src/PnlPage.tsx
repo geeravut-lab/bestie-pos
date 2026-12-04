@@ -4,10 +4,12 @@ import {
   EXPENSE_DRIVERS,
   WIN_RULES,
   formatTHB,
+  hoursAndMinutes,
   incentiveCsv,
   parseExpenses,
   parseIncentive,
   parseIncentiveGates,
+  parseLabourCostSetup,
   parsePnl,
   parsePnlSettings,
   parsePriceInput,
@@ -110,6 +112,7 @@ export function PnlPage({ ctx }: { ctx: PageContext }) {
             done={done}
           />
           <GatesForm ctx={ctx} storeId={storeId} canEdit={canEdit} fail={fail} done={done} />
+          <LabourHoursCard ctx={ctx} storeId={storeId} fail={fail} done={done} />
         </>
       ) : null}
       {tab === 'incentive' ? (
@@ -146,6 +149,9 @@ function DaysTab({
     return parsePnl(r.data);
   }, `${storeId}:${from}:${to}`);
   const rep = data.data;
+  // the labour line (migration 114) shows once the shop counts hours on any day of the period
+  const labourOn = !!rep && rep.days.some((d) => d.labourOn);
+  const hm = (minutes: number) => fmt(t.pnlLabourHm, hoursAndMinutes(minutes));
   const days = (rep?.days ?? [])
     .filter((d) => !only || d.flags.length > 0)
     .slice()
@@ -220,6 +226,15 @@ function DaysTab({
             <dt>{t.pnlExpenses}</dt>
             <dd className="tabular">{money(rep.totals.expenses ?? 0)}</dd>
           </div>
+          {labourOn ? (
+            <div>
+              <dt>{t.pnlLabour}</dt>
+              <dd className="tabular">
+                {money(rep.totals.labour ?? 0)}{' '}
+                <span className="muted">{hm(rep.totals.labour_minutes ?? 0)}</span>
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt>{t.pnlNet}</dt>
             <dd className="tabular">{money(rep.totals.net ?? 0)}</dd>
@@ -245,6 +260,7 @@ function DaysTab({
                 <th>{t.pnlShrinkage}</th>
                 <th>{t.pnlComps}</th>
                 <th>{t.pnlExpenses}</th>
+                {labourOn ? <th>{t.pnlLabour}</th> : null}
                 <th>{t.pnlNet}</th>
                 <th>{t.pnlFlags}</th>
               </tr>
@@ -290,6 +306,17 @@ function DaysTab({
                     ) : null}
                   </td>
                   <td className="tabular">{money(d.expenses)}</td>
+                  {labourOn ? (
+                    <td className="tabular">
+                      {money(d.labour)} <span className="muted">{hm(d.labourMinutes)}</span>
+                      {d.labourUnpricedMinutes > 0 ? (
+                        <span className="muted">
+                          {' '}
+                          {fmt(t.pnlLabourUnpriced, hoursAndMinutes(d.labourUnpricedMinutes))}
+                        </span>
+                      ) : null}
+                    </td>
+                  ) : null}
                   <td className="tabular">
                     <strong>{money(d.net)}</strong> <span className="muted">{pct(d.netBps)}</span>
                   </td>
@@ -967,5 +994,59 @@ function IncentiveTab({ ctx, storeId, canEdit, money, fail, done }: Common) {
         </>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Labour from hours worked (migration 114): the shop's switch and a link to the rates per person. Before the migration (no
+ * `labour_cost_setup`) the card is not shown at all.
+ */
+function LabourHoursCard({ ctx, storeId, fail, done }: Omit<Common, 'money' | 'canEdit'>) {
+  const { t } = useI18n();
+  const [on, setOn] = useState<boolean | null>(null);
+  const data = useRemote(async () => {
+    const r = await ctx.client.rpc('labour_cost_setup', { p_store: storeId });
+    return r.error ? null : parseLabourCostSetup(r.data);
+  }, `labour:${storeId}`);
+  const setup = data.data;
+  if (!setup) return null;
+  const value = on ?? setup.labourFromHours;
+  const save = async () => {
+    const r = await ctx.client.rpc('set_pnl_labour_hours', { p: { store_id: storeId, on: value } });
+    if (r.error) return fail(r.error.code);
+    setOn(null);
+    data.reload();
+    done();
+  };
+  return (
+    <section className="card admin-card" aria-label={t.pnlLabourTitle}>
+      <h2>{t.pnlLabourTitle}</h2>
+      <p className="muted">{t.pnlLabourHint}</p>
+      <label className="check">
+        <input
+          type="checkbox"
+          disabled={!setup.canEdit}
+          checked={value}
+          onChange={(e) => setOn(e.target.checked)}
+        />{' '}
+        {t.pnlLabourSwitch}
+      </label>
+      <div className="actions">
+        {setup.canEdit ? (
+          <AsyncButton disabled={value === setup.labourFromHours} onClick={save}>
+            {t.pnlSave}
+          </AsyncButton>
+        ) : null}
+        {setup.canEdit ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/labour')}
+          >
+            {t.pnlLabourRates}
+          </button>
+        ) : null}
+      </div>
+    </section>
   );
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -130,6 +130,78 @@ describe('schedule by sales', () => {
         },
       }),
     );
+  });
+
+  it("sets a person's own cost per hour (migration 114); empty uses the role's", async () => {
+    const db = fakeDb(
+      {
+        store_labour_settings: [],
+        staffing_rules: [],
+        roles: [{ id: 'w', name: 'Waiter', built_in: 'waiter' }],
+        staff: [{ id: 'n1', display_name: 'Nok', role_id: 'w', store_id: null }],
+        staff_schedule: [],
+      },
+      {
+        rpc: {
+          labour_history: { data: history },
+          labour_cost_setup: {
+            data: {
+              labour_from_hours: true,
+              can_edit: true,
+              staff: [
+                {
+                  staff_id: 'n1',
+                  name: 'Nok',
+                  role_id: 'w',
+                  hourly_cost: null,
+                  role_hourly_cost: 5000,
+                },
+                {
+                  staff_id: 'm1',
+                  name: 'Mai',
+                  role_id: 'w',
+                  hourly_cost: 8000,
+                  role_hourly_cost: 5000,
+                },
+              ],
+            },
+          },
+          save_staff_hourly_cost: { data: {} },
+        },
+      },
+    );
+    mount(<LabourPage ctx={ctx(db.client, '/labour', ['report.view', 'staff.manage'])} />);
+    const card = await screen.findByRole('region', { name: 'Cost per hour of each person' });
+    const mai = within(card).getByLabelText('Cost per hour of Mai (baht)') as HTMLInputElement;
+    expect(mai.value).toBe('80');
+    await userEvent.type(within(card).getByLabelText('Cost per hour of Nok (baht)'), 'abc');
+    const [saveNok, saveMai] = within(card).getAllByRole('button', { name: 'Save' });
+    await userEvent.click(saveNok!);
+    expect(await within(card).findByText(/Type the cost in baht/)).toBeTruthy();
+    expect(db.rpcs.some((r) => r.fn === 'save_staff_hourly_cost')).toBe(false);
+    await userEvent.clear(within(card).getByLabelText('Cost per hour of Nok (baht)'));
+    await userEvent.type(within(card).getByLabelText('Cost per hour of Nok (baht)'), '62.5');
+    await userEvent.click(saveNok!);
+    await waitFor(() =>
+      expect(db.rpcs.find((r) => r.fn === 'save_staff_hourly_cost')?.args).toEqual({
+        p: { store_id: 's1', staff_id: 'n1', hourly_cost: 6250 },
+      }),
+    );
+    expect(await screen.findByText('Saved the cost per hour of Nok')).toBeTruthy();
+    await userEvent.clear(mai);
+    await userEvent.click(saveMai!);
+    await waitFor(() =>
+      expect(db.rpcs.filter((r) => r.fn === 'save_staff_hourly_cost').at(-1)?.args).toEqual({
+        p: { store_id: 's1', staff_id: 'm1', hourly_cost: null },
+      }),
+    );
+  });
+
+  it('no rates card before migration 114', async () => {
+    const db = labourDb();
+    mount(<LabourPage ctx={ctx(db.client, '/labour', ['report.view', 'staff.manage'])} />);
+    expect(await screen.findByText('84 h')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Cost per hour of each person' })).toBeNull();
   });
 
   it('report.view sees the plan but cannot change it', async () => {

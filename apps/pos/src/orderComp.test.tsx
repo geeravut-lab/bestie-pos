@@ -40,7 +40,7 @@ const mkCtx = (rpcs: Record<string, { data?: unknown; error?: { code: string } }
 const wrap = (ui: React.ReactElement) => render(<I18nProvider initialLang="en">{ui}</I18nProvider>);
 
 describe('<OrderComp> (restaurant ops round 3)', () => {
-  const rpcs = { discount_approvers: { data: [{ id: 'm1', name: 'Manager' }] } };
+  const rpcs = { comp_approvers: { data: [{ id: 'm1', name: 'Manager' }] } };
   const open = async (
     r: Record<string, { data?: unknown; error?: { code: string } }>,
     onComped = vi.fn(async () => null),
@@ -98,6 +98,22 @@ describe('<OrderComp> (restaurant ops round 3)', () => {
     await userEvent.type(screen.getByLabelText('The manager’s PIN'), '4321');
     await userEvent.click(screen.getByRole('button', { name: 'Approve and close at 0' }));
     expect(await screen.findByText(/This bill cannot be comped/)).toBeTruthy();
+  });
+
+  it('lists the approvers who hold order.comp (migration 114)', async () => {
+    const { calls } = await open({});
+    expect(calls.map((c) => c.fn)).toEqual(['comp_approvers']);
+  });
+
+  it('before migration 114 the approvers come from the discount list', async () => {
+    const k = mkCtx({
+      comp_approvers: { error: { code: 'PGRST202' } },
+      discount_approvers: { data: [{ id: 'd1', name: 'Discount boss' }] },
+    });
+    wrap(<OrderComp ctx={k.ctx} orderId="o" storeId="s1" online onComped={async () => null} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Comp this bill' }));
+    expect(await screen.findByRole('option', { name: 'Discount boss' })).toBeTruthy();
+    expect(k.calls.map((c) => c.fn)).toEqual(['comp_approvers', 'discount_approvers']);
   });
 
   it('says so when offline', async () => {

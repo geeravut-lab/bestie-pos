@@ -104,6 +104,32 @@ describe('menu lenses: add-ons and ratings', () => {
     click.mockRestore();
   });
 
+  it('shows the hidden-cost part of an option once the database gives it (migration 114), and nothing before', async () => {
+    const withHidden = {
+      ...addons,
+      options: addons.options.map((o) =>
+        o.option_id === 'oat' ? { ...o, cost: 3960, hidden_cost: 360 } : { ...o, hidden_cost: 0 },
+      ),
+    };
+    const db = fakeDb(
+      {},
+      { rpc: { menu_lenses: { data: null }, addon_report: { data: withHidden } } },
+    );
+    wrap(<MenuLensesPage ctx={ctx(db.client)} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Add-ons' }));
+    expect(await screen.findByText(/incl\. hidden cost/)).toBeTruthy();
+    expect(screen.getAllByText(/incl\. hidden cost/)).toHaveLength(1); // the cream has no hidden part
+    cleanup();
+    const old = fakeDb(
+      {},
+      { rpc: { menu_lenses: { data: null }, addon_report: { data: addons } } },
+    );
+    wrap(<MenuLensesPage ctx={ctx(old.client)} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Add-ons' }));
+    expect(await screen.findByText('Oat milk')).toBeTruthy();
+    expect(screen.queryByText(/incl\. hidden cost/)).toBeNull();
+  });
+
   it('lists dish ratings with the low-rated flag; the owner can change the rule', async () => {
     const db = fakeDb(
       {},

@@ -8,6 +8,7 @@ import {
   labourCost,
   labourCostBps,
   mondayOf,
+  parseLabourCostSetup,
   parseLabourHistory,
   parseLabourSettings,
   parsePriceInput,
@@ -387,6 +388,13 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
               setNote(t.lbSaved);
               data.reload();
             }}
+            fail={fail}
+          />
+          <StaffRatesCard
+            ctx={ctx}
+            storeId={storeId}
+            roleName={roleName}
+            onSaved={(name) => setNote(fmt(t.lbRatesSaved, { name }))}
             fail={fail}
           />
         </>
@@ -838,6 +846,103 @@ function RulesCard({
       </div>
       {bad ? <Notice kind="error">{t.lbRuleInvalid}</Notice> : null}
       <AsyncButton onClick={save}>{t.lbSaveRule}</AsyncButton>
+    </section>
+  );
+}
+
+/**
+ * The cost per hour of each person (migration 114), used for labour from hours in the daily P&L; empty = the role's rate.
+ * Only the owner / staff.manage see it; before the migration (no `labour_cost_setup`) the card is not shown.
+ */
+function StaffRatesCard({
+  ctx,
+  storeId,
+  roleName,
+  onSaved,
+  fail,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  roleName: (id: string) => string;
+  onSaved: (name: string) => void;
+  fail: (code?: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const locale = lang === 'th' ? ('th-TH' as const) : ('en-GB' as const);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [bad, setBad] = useState<string | null>(null);
+  const data = useRemote(async () => {
+    const r = await ctx.client.rpc('labour_cost_setup', { p_store: storeId });
+    return r.error ? null : parseLabourCostSetup(r.data);
+  }, `rates:${storeId}`);
+  const setup = data.data;
+  if (!setup || !setup.canEdit || setup.staff.length === 0) return null;
+  const save = async (staffId: string, name: string, current: number | null) => {
+    setBad(null);
+    const text = (typed[staffId] ?? (current === null ? '' : priceInputValue(current))).trim();
+    const cost = text === '' ? null : parsePriceInput(text);
+    if (text !== '' && cost === null) return setBad(staffId);
+    const r = await ctx.client.rpc('save_staff_hourly_cost', {
+      p: { store_id: storeId, staff_id: staffId, hourly_cost: cost },
+    });
+    if (r.error) return r.error.code === '22023' ? setBad(staffId) : fail(r.error.code);
+    const rest = { ...typed };
+    delete rest[staffId];
+    setTyped(rest);
+    data.reload();
+    onSaved(name);
+  };
+  return (
+    <section className="card admin-card" aria-label={t.lbRatesTitle}>
+      <h2>{t.lbRatesTitle}</h2>
+      <p className="muted">{t.lbRatesIntro}</p>
+      {bad ? <Notice kind="error">{t.lbRatesInvalid}</Notice> : null}
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t.lbRatesPerson}</th>
+              <th>{t.lbRole}</th>
+              <th>{t.lbRatesRole}</th>
+              <th>{t.lbRatesOwn}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {setup.staff.map((p) => (
+              <tr key={p.staffId}>
+                <td>{p.name}</td>
+                <td>{roleName(p.roleId)}</td>
+                <td className="tabular">
+                  {p.roleHourlyCost === null ? '—' : formatTHB(p.roleHourlyCost, locale)}
+                </td>
+                <td>
+                  <input
+                    className="field tabular"
+                    inputMode="decimal"
+                    aria-label={fmt(t.lbRatesOwnFor, { name: p.name })}
+                    aria-invalid={bad === p.staffId}
+                    value={
+                      typed[p.staffId] ??
+                      (p.hourlyCost === null ? '' : priceInputValue(p.hourlyCost))
+                    }
+                    onChange={(e) => setTyped({ ...typed, [p.staffId]: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <AsyncButton
+                    variant="secondary"
+                    disabled={typed[p.staffId] === undefined}
+                    onClick={() => save(p.staffId, p.name, p.hourlyCost)}
+                  >
+                    {t.lbRatesSave}
+                  </AsyncButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

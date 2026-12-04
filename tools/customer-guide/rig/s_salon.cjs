@@ -1,4 +1,4 @@
-const { T, BASE, open, shot, buttons } = require('./lib.cjs');
+const { T, BASE, open, shot, buttons, pick } = require('./lib.cjs');
 const which = process.argv[2] || 'Sunset Salon';
 const pre = which === 'Lotus Spa' ? 'p' : 's';
 (async () => {
@@ -7,7 +7,7 @@ const pre = which === 'Lotus Spa' ? 'p' : 's';
   await page.goto(`${BASE}/book/${tok}`);
   await page.waitForTimeout(2200);
   await shot(page, `${pre}01-services`);
-  await page.locator('main button').filter({ hasText: /นาที/ }).first().click();
+  await pick(page, '#bk-service', /นาที/);
   await page.waitForTimeout(500);
   await page
     .locator('input[type=date]')

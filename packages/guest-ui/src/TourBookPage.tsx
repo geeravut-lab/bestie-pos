@@ -427,7 +427,7 @@ function Form({
         </div>
       </fieldset>
       <fieldset className="card">
-        <legend>{t.bkStepYou}</legend>
+        <legend>{t.tbkStepYou}</legend>
         <div className="form-row">
           <label className="label" htmlFor="tbk-name">
             {t.bkName}

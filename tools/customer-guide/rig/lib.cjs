@@ -41,3 +41,12 @@ exports.buttons = async (page) =>
         ),
     )
   ).filter(Boolean);
+// Pick the option of a <select> whose visible text matches (drop-downs replaced the chip rows, 4 Dec).
+exports.pick = async (page, sel, re) => {
+  const loc = page.locator(sel);
+  const opts = await loc.locator('option').allInnerTexts();
+  const label = opts.find((o) => re.test(o));
+  if (!label) throw new Error(`no option ${re} in ${sel}: ${opts.join(' | ')}`);
+  await loc.selectOption({ label });
+  return label;
+};

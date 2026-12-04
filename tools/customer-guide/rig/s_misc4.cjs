@@ -1,4 +1,4 @@
-const { T, BASE, open, shot, buttons } = require('./lib.cjs');
+const { T, BASE, open, shot, buttons, pick } = require('./lib.cjs');
 const st = (n) => T.stores.find((s) => s.name === n);
 const step = async (name, fn) => {
   try {
@@ -29,7 +29,7 @@ const step = async (name, fn) => {
   await step('cancel', async () => {
     await page.goto(`${BASE}/book/${st('Sunset Salon').book}`);
     await page.waitForTimeout(2200);
-    await page.locator('main button').filter({ hasText: /นาที/ }).first().click();
+    await pick(page, '#bk-service', /นาที/);
     await page.waitForTimeout(400);
     await page
       .locator('input[type=date]')

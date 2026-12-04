@@ -89,3 +89,5 @@ export * from './menuImport';
 export * from './smartOps';
 export * from './growth';
 export * from './till';
+export * from './addonsRatings';
+export * from './fridgeKpi';

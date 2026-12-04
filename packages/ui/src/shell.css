@@ -1154,6 +1154,29 @@ a.nav-card[aria-busy='true'] {
   background: var(--bp-warning-bg);
   color: var(--bp-warning-fg);
 }
+/* fridge KPIs (migration 110): in range / out of range / no data as one bar; the figures are also in words */
+.kpi-bar {
+  display: inline-flex;
+  vertical-align: middle;
+  width: 6rem;
+  height: 0.6rem;
+  margin-left: 0.4rem;
+  border-radius: var(--bp-radius-pill);
+  overflow: hidden;
+  background: var(--bp-line);
+}
+.kpi-bar-in {
+  background: var(--bp-primary);
+}
+.kpi-bar-out {
+  background: var(--bp-danger-solid);
+}
+.kpi-bar-gap {
+  background: var(--bp-line);
+}
+.fridge-kpi + .fridge-kpi {
+  margin-top: 1rem;
+}
 .area {
   min-height: 7rem;
   padding: 0.6rem 0.85rem;

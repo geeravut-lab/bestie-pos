@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { bangkokDate, formatTHB, parseSalesReport } from '@bestie/core';
+import { addDays, bangkokDate, formatTHB, parseDishRatings, parseSalesReport } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import type { PageContext } from '@bestie/auth';
@@ -16,6 +16,8 @@ export type HomeTodayData = {
   review: number;
   lowStock: number;
   badFeedback: number;
+  /** dishes below the shop's rating rule over the last 30 days */
+  lowRated: number;
   setup: { menu: boolean; staff: boolean; device: boolean } | null;
 };
 
@@ -31,7 +33,7 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
   const on = (m: Parameters<NonNullable<PageContext['isModuleOn']>>[0]) =>
     ctx.isModuleOn ? ctx.isModuleOn(m) : false;
   const none = Promise.resolve(null);
-  const [rep, review, stock, feedback, menu, pins, devices] = await Promise.all([
+  const [rep, review, stock, feedback, menu, pins, devices, ratings] = await Promise.all([
     can('report.view') && store
       ? ctx.client.rpc('sales_report', {
           p: { org_id: ctx.orgId, store_id: store, from: today, to: today },
@@ -76,6 +78,11 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
           .eq('store_id', store)
           .eq('active', true)
       : none,
+    can('report.view') && store
+      ? ctx.client.rpc('dish_ratings_report', {
+          p: { store_id: store, from: addDays(today, -29), to: today },
+        })
+      : none,
   ]);
   const ok = <T,>(r: { data?: T; error: unknown } | null): T | null =>
     r && !r.error ? (r.data ?? null) : null;
@@ -95,6 +102,9 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
       (s) => Number(s.low_at) > 0 && Number(s.quantity) <= Number(s.low_at),
     ).length,
     badFeedback: count(feedback as Count | null),
+    lowRated: (
+      parseDishRatings(ok(ratings as { data?: unknown; error: unknown } | null))?.items ?? []
+    ).filter((i) => i.flagged).length,
     setup: ctx.isOwner
       ? {
           menu: count(menu as Count | null) > 0,
@@ -136,6 +146,7 @@ function HomeTodayInner({ ctx }: { ctx: PageContext }) {
     { key: 'homeTodoReview' as const, n: d.review, path: '/reconcile' },
     { key: 'homeTodoLowStock' as const, n: d.lowStock, path: '/stock' },
     { key: 'homeTodoFeedback' as const, n: d.badFeedback, path: '/feedback' },
+    { key: 'homeTodoLowRated' as const, n: d.lowRated, path: '/menu-lenses' },
   ].filter((x) => x.n > 0);
   const steps = d.setup
     ? [

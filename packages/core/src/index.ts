@@ -54,6 +54,7 @@ export * from './stockImport';
 export * from './stockOps';
 export * from './receiveScan';
 export * from './pnl';
+export * from './exceptions';
 export * from './events';
 export * from './offMenuBase';
 export * from './eventMenuDraft';

@@ -41,6 +41,7 @@ export const AUDIT_EVENTS = [
   ev('menu.price_change', 'menu'),
   ev('order.void', 'order', true),
   ev('order.discount', 'order'),
+  ev('order.comp', 'order', true),
   ev('order.price_override', 'order'),
   ev('order.reopen', 'order'),
   ev('payment.refund', 'payment', true),

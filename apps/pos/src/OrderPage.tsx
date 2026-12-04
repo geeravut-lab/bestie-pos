@@ -82,6 +82,7 @@ import { OrderCustomer } from './OrderCustomer';
 import { OrderDelivery, useDeliveryBill } from './OrderDelivery';
 import { OrderPromo, useOrderExtras } from './OrderPromo';
 import { OrderDiscount } from './OrderDiscount';
+import { OrderComp } from './OrderComp';
 import { OrderStamps } from './OrderStamps';
 import { DisplayFeed } from './customerDisplay';
 import { OffMenuForm } from './OffMenuForm';
@@ -933,6 +934,35 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             </AsyncButton>
           ) : null}
         </div>
+        {canEdit && canPay && binding ? (
+          <OrderComp
+            ctx={ctx}
+            orderId={order.id}
+            storeId={order.storeId}
+            online={netUp}
+            onComped={async () => {
+              // the bill is now worth 0: close it through the normal cash closing with nothing to pay
+              const err = await payCash({
+                orderId: order.id,
+                tendered: 0,
+                binding,
+                billConfig: billConfigFor(config, order.channel),
+                roundingRule: config.cashRounding,
+                seller: {
+                  sellerName: config.sellerName,
+                  sellerTaxId: config.sellerTaxId,
+                  branchCode: config.branchCode,
+                  vatRegistered: config.vatRegistered,
+                },
+                staffId: ctx.staffId,
+                staffName: ctx.staffName,
+                lang: config.defaultLang,
+              });
+              if (!err) ctx.navigate(`/receipt/${order.id}`);
+              return err;
+            }}
+          />
+        ) : null}
         {canEdit ? (
           // with price.override the dish goes on the bill here (works offline); otherwise a manager's PIN, checked by the server
           <OffMenuForm

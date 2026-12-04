@@ -18,9 +18,14 @@ import { csvCell, toCsv } from './csv';
 
 describe('audit catalogue ↔ database seed', () => {
   const dir = join(import.meta.dirname, '../../../supabase/migrations');
-  // the first migration seeds the catalogue; later ones may add event types (the cash drawer)
+  // the first migration seeds the catalogue; later ones may add event types (the cash drawer, comps)
   const sql = readdirSync(dir)
-    .filter((f) => f.endsWith('_audit_trail.sql') || f.endsWith('_drawer_open.sql'))
+    .filter(
+      (f) =>
+        f.endsWith('_audit_trail.sql') ||
+        f.endsWith('_drawer_open.sql') ||
+        f.endsWith('_comps_exceptions_gates.sql'),
+    )
     .map((f) => readFileSync(join(dir, f), 'utf8'))
     .join('\n')
     .replace(/values \('drawer\.open', 'shift', true\)/, "('drawer.open', 'shift', true)");

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageContext } from '@bestie/auth';
@@ -111,13 +111,16 @@ describe('<HomeToday>', () => {
     expect(c.rpc).not.toHaveBeenCalledWith('ops_safety_home', expect.anything());
   });
 
-  it('a till role without reports gets nothing (and asks nothing)', () => {
+  it('a till role without reports gets no figures (it only asks for its own incentive card)', async () => {
     const c = client({}, {});
     const { container } = wrap(
       <HomeToday ctx={ctx(c, { isOwner: false, permissions: ['order.create'] })} />,
     );
     expect(container.textContent).toBe('');
-    expect(c.rpc).not.toHaveBeenCalled();
+    // migration 107: every member may see the shop's incentive card (nothing here: the shop has no pool)
+    await waitFor(() => expect(c.rpc).toHaveBeenCalled());
+    expect(c.rpc.mock.calls.map((x: unknown[]) => x[0])).toEqual(['my_incentive']);
+    expect(container.textContent).toBe('');
   });
 });
 

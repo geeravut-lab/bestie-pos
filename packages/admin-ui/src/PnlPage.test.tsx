@@ -126,6 +126,94 @@ describe('daily P&L (restaurant ops round 3)', () => {
     await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'record_incentive')).toBe(true));
   });
 
+  it('shows the comps line by reason and why a day did not win', async () => {
+    const data = {
+      ...pnl,
+      days: [
+        {
+          ...pnl.days[1],
+          comps: 60_000,
+          comps_by_reason: { marketing: 60_000 },
+          win_misses: ['food_cost_high'],
+        },
+      ],
+      totals: { ...pnl.totals, comps: 60_000 },
+    };
+    const db = fakeDb({}, { rpc: { daily_pnl: { data } } });
+    mount(ctx(db.client));
+    expect(await screen.findByText(/Marketing \/ VIP \/ influencer/)).toBeTruthy();
+    expect(screen.getByText(/food cost over target/)).toBeTruthy();
+    expect(screen.getAllByText('Comps').length).toBeGreaterThan(0);
+  });
+
+  it('saves the quality gates through the audited function', async () => {
+    const db = fakeDb(
+      {},
+      {
+        rpc: {
+          incentive_gates: {
+            data: { food_cost_floor_bps: null, feedback_cap_bps: null, freeze_days: 2 },
+          },
+          save_incentive_gates: { data: {} },
+        },
+      },
+    );
+    mount(ctx(db.client));
+    await userEvent.click(screen.getByRole('tab', { name: 'Targets and alerts' }));
+    const form = await screen.findByRole('form', { name: 'Quality gates' });
+    await userEvent.type(within(form).getByLabelText('Food cost floor (% of sales)'), '25');
+    await userEvent.type(
+      within(form).getByLabelText("1–2 star reviews, at most (% of the month's reviews)"),
+      '15',
+    );
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(db.rpcs.find((r) => r.fn === 'save_incentive_gates')?.args).toEqual({
+        p: { store_id: 's1', food_cost_floor_bps: 2500, feedback_cap_bps: 1500, freeze_days: 2 },
+      }),
+    );
+  });
+
+  it('a held pool says why, and days changed after the cut-off must be ticked before recording', async () => {
+    const db = fakeDb(
+      {},
+      {
+        rpc: {
+          incentive_month: {
+            data: {
+              month: '2026-11',
+              wins: 2,
+              pool: 0,
+              pool_earned: 100_000,
+              released: false,
+              feedback: { total: 4, low: 2, share_bps: 5000, cap_bps: 2000 },
+              changed_days: [{ day: '2026-11-03', frozen_win: true, live_win: false }],
+              days_total: 2,
+              complete: true,
+              recorded: false,
+              shares: [{ staff_id: 'a', name: 'Noi', days: 2, amount: 0 }],
+            },
+          },
+        },
+      },
+    );
+    mount(ctx(db.client));
+    await userEvent.click(screen.getByRole('tab', { name: 'Incentive' }));
+    expect(await screen.findByText(/is held back: 2 of 4 reviews/)).toBeTruthy();
+    const record = screen.getByRole('button', { name: 'Record and lock this month' });
+    expect((record as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(
+      screen.getByLabelText(/2026-11-03: frozen as Winning day, now not a win/),
+    );
+    expect((record as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(record);
+    await waitFor(() =>
+      expect(db.rpcs.find((r) => r.fn === 'record_incentive')?.args).toEqual({
+        p: { store_id: 's1', month: expect.any(String), confirm_days: ['2026-11-03'] },
+      }),
+    );
+  });
+
   it('people without report rights see nothing', () => {
     mount(ctx(fakeDb({}).client, ['order.create']));
     expect(screen.queryByRole('tab', { name: 'By day' })).toBeNull();

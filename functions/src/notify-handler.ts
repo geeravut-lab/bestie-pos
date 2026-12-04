@@ -111,6 +111,10 @@ export async function notifyTickResponse(
     const pnlNotices = tidyHourNow(now)
       ? await callRpc(supabaseUrl, serviceRoleKey, 'pnl_daily_notices', {}, f).catch(() => 0)
       : 0;
+    // 06:00: each day's P&L result is frozen once its cut-off has passed (shops with an incentive pool; safe to repeat)
+    const pnlFrozen = tidyHourNow(now)
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'pnl_freeze_due', {}, f).catch(() => 0)
+      : 0;
     // 06:00: a fridge that got fewer readings than it should yesterday tells the managers (once per fridge and day)
     const fridgeMissed = tidyHourNow(now)
       ? await callRpc(supabaseUrl, serviceRoleKey, 'fridge_missed_check', {}, f).catch(() => 0)
@@ -232,6 +236,7 @@ export async function notifyTickResponse(
       insights: typeof insights === 'number' ? insights : 0,
       stockNotices: typeof stockNotices === 'number' ? stockNotices : 0,
       pnlNotices: typeof pnlNotices === 'number' ? pnlNotices : 0,
+      pnlFrozen: typeof pnlFrozen === 'number' ? pnlFrozen : 0,
       fridgeMissed: typeof fridgeMissed === 'number' ? fridgeMissed : 0,
       fridgeEscalated: typeof fridgeEscalated === 'number' ? fridgeEscalated : 0,
       foodSafetyLate: typeof fsLate === 'number' ? fsLate : 0,

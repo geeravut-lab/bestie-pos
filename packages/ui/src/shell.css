@@ -1739,6 +1739,19 @@ a.nav-card[aria-busy='true'] {
 .ticket-note {
   font-weight: 700;
 }
+/* the dishes of a set menu, indented under the set */
+.ticket-lines .ticket-parts {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.2rem 0 0;
+  padding: 0 0 0 1rem;
+  list-style: none;
+  font-size: 1rem;
+  border-left: 3px solid var(--bp-line);
+}
+.ticket-lines .ticket-parts li {
+  display: block;
+}
 .ticket-action {
   min-height: 3.25rem;
   font-size: 1.1rem;

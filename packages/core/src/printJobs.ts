@@ -5,6 +5,8 @@ export type PrintJobLine = {
   modifiers: string[];
   seat: number | null;
   note: string | null;
+  /** A set menu: the dishes of it this station makes (quantity already multiplied by the set's). */
+  parts: { quantity: number; nameTh: string }[];
 };
 export type PrintJob = {
   id: string;
@@ -35,6 +37,14 @@ export function parsePrintJobs(raw: unknown): PrintJob[] {
           : [],
         seat: typeof l.seat === 'number' ? l.seat : null,
         note: typeof l.note === 'string' && l.note !== '' ? l.note.slice(0, 200) : null,
+        parts: (Array.isArray(l.parts) ? l.parts : [])
+          .filter(isRec)
+          .filter((x) => typeof x.name_th === 'string' && x.name_th !== '')
+          .slice(0, 20)
+          .map((x) => ({
+            quantity: typeof x.quantity === 'number' && x.quantity > 0 ? Math.round(x.quantity) : 1,
+            nameTh: String(x.name_th).slice(0, 120),
+          })),
       }));
     if (lines.length === 0) continue;
     out.push({

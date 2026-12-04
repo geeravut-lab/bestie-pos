@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   addLine,
   addOffMenuLine,
+  fixedPartsFor,
+  optionDishFor,
   formatTHB,
   hasUnsent,
   isOrderOpen,
@@ -145,15 +147,21 @@ const groupInput = (menu: Menu, id: string): OrderGroupInput | null => {
         name: o.name,
         priceDelta: o.price_delta,
         channelDelta: o.channel_delta as Partial<Record<Channel, number>>,
+        dish: optionDishFor(o.id, menu.sets, menu.items),
       })),
   };
 };
-const itemInput = (i: Item): OrderItemInput => ({
-  id: i.id,
-  name: i.name,
-  prices: i.prices,
-  station: i.station,
-});
+const itemInput = (i: Item, menu?: Menu): OrderItemInput => {
+  // a set menu carries its dishes, so the kitchen / bar tickets this tablet prints already show them
+  const parts = fixedPartsFor(i.id, menu?.sets, menu?.items ?? []);
+  return {
+    id: i.id,
+    name: i.name,
+    prices: i.prices,
+    station: i.station,
+    ...(parts.length > 0 ? { parts } : {}),
+  };
+};
 
 /** The bill of one table / counter order: tap the menu to add, send to the kitchen, change before it is sent. */
 export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string }) {
@@ -372,7 +380,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
     return apply((o) =>
       addLine(o, {
         lineId: crypto.randomUUID(),
-        item: itemInput(item),
+        item: itemInput(item, menu),
         groups,
         selected: [],
         quantity: 1,
@@ -425,7 +433,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
           await apply((o) =>
             addLine(o, {
               lineId: crypto.randomUUID(),
-              item: itemInput(item),
+              item: itemInput(item, menu),
               groups,
               selected,
               quantity: 1,
@@ -1174,7 +1182,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       ) : null}
       {picking ? (
         <ModifierSheet
-          item={itemInput(picking.item)}
+          item={itemInput(picking.item, menu)}
           groups={picking.groups}
           channel={order.channel}
           onClose={() => setPicking(null)}
@@ -1182,7 +1190,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             await apply((o) =>
               addLine(o, {
                 lineId: crypto.randomUUID(),
-                item: itemInput(picking.item),
+                item: itemInput(picking.item, menu),
                 groups: picking.groups,
                 selected,
                 quantity,

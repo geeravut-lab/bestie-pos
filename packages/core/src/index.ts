@@ -82,6 +82,8 @@ export * from './folio';
 export * from './delivery';
 export * from './deliveryMoney';
 export * from './fridge';
+export * from './foodSafety';
+export * from './equipment';
 export * from './portalFeed';
 export * from './hq';
 export * from './menuEngineering';

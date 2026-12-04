@@ -268,6 +268,24 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
             {t.frLink}
           </button>
         ) : null}
+        {ctx.isModuleOn?.('food.safety') !== false ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/food-safety')}
+          >
+            {t.fsLink}
+          </button>
+        ) : null}
+        {ctx.isModuleOn?.('equipment.maint') !== false ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/equipment')}
+          >
+            {t.eqLink}
+          </button>
+        ) : null}
       </div>
       <Notice kind="info">{t.stockIntro}</Notice>
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}

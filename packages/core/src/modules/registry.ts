@@ -28,6 +28,8 @@ export const MODULE_IDS = [
   'timeclock',
   'delivery',
   'fridge.log',
+  'food.safety',
+  'equipment.maint',
   'service.charge',
   // services / bookings
   'appointments',
@@ -136,6 +138,8 @@ export const MODULES: readonly ModuleDef[] = [
   { id: 'timeclock', dependsOn: [], defaultProfiles: [], plan: 'basic', phase: 4 },
   { id: 'delivery', dependsOn: [], defaultProfiles: [], plan: 'pro', phase: 4 },
   { id: 'fridge.log', dependsOn: [], defaultProfiles: [], plan: 'basic', phase: 4 },
+  { id: 'food.safety', dependsOn: [], defaultProfiles: [], plan: 'basic', phase: 4 },
+  { id: 'equipment.maint', dependsOn: [], defaultProfiles: [], plan: 'basic', phase: 4 },
   {
     id: 'service.charge',
     dependsOn: [],

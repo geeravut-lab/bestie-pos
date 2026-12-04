@@ -81,6 +81,36 @@ describe('<HomeToday>', () => {
     expect(screen.queryByRole('region', { name: 'Get started in three steps' })).toBeNull();
   });
 
+  it('lists missed food-safety checks, failed items, maintenance due and open breakdowns (migration 112)', async () => {
+    const c = client(
+      { menu_items: { count: 1 }, devices: { count: 1 } },
+      {
+        sales_report: report,
+        staff_with_pin: [{}],
+        ops_safety_home: { fs: { overdue: 2, failed_today: 1 }, eq: { overdue: 3, open: 1 } },
+      },
+    );
+    const cx = ctx(c);
+    wrap(<HomeToday ctx={cx} />);
+    expect(await screen.findByText('2 food-safety checks past due')).toBeTruthy();
+    expect(screen.getByText('1 failed checklist items today')).toBeTruthy();
+    expect(screen.getByText('3 maintenance tasks due')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: '1 breakdowns not fixed yet' }));
+    expect(cx.navigate).toHaveBeenCalledWith('/equipment');
+    expect(c.rpc).toHaveBeenCalledWith('ops_safety_home', { p_store: 's1' });
+  });
+
+  it('does not ask about checklists or maintenance when both modules are off', async () => {
+    const c = client({}, { sales_report: report, staff_with_pin: [] });
+    wrap(
+      <HomeToday
+        ctx={ctx(c, { isModuleOn: (m) => m !== 'food.safety' && m !== 'equipment.maint' })}
+      />,
+    );
+    await screen.findByText('17 bills');
+    expect(c.rpc).not.toHaveBeenCalledWith('ops_safety_home', expect.anything());
+  });
+
   it('a till role without reports gets nothing (and asks nothing)', () => {
     const c = client({}, {});
     const { container } = wrap(

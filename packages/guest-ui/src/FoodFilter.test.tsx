@@ -71,6 +71,10 @@ function mount(ai: boolean, aiAnswer?: () => Response) {
 }
 const names = () => screen.queryAllByRole('button').map((b) => b.textContent ?? '');
 const dish = (n: string) => names().some((t) => t.includes(n));
+// the choices live in a sheet behind one button (owner report 4 Dec 2026)
+const openFilter = () =>
+  userEvent.click(screen.getByRole('button', { name: /Find food that suits you/ }));
+const confirm = () => userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
 describe('food filter on the guest page', () => {
   it('shows the shop’s facts on each dish and a recommended badge', async () => {
@@ -84,7 +88,13 @@ describe('food filter on the guest page', () => {
   it('“No pork” hides the pork dish, parks the unconfirmed dish under a warning, and says how many are hidden', async () => {
     mount(false);
     await screen.findByText('Garlic pork', { exact: false });
+    await openFilter();
     await userEvent.click(screen.getByRole('button', { name: 'No pork' }));
+    await confirm();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /Find food that suits you/ }).textContent).toContain(
+      '1 selected',
+    );
     expect(dish('Garlic pork')).toBe(false);
     expect(dish('Green curry')).toBe(true);
     expect(dish('Plain rice')).toBe(true);
@@ -103,7 +113,9 @@ describe('food filter on the guest page', () => {
   it('“Not spicy” keeps only spice 0; clearing brings everything back', async () => {
     mount(false);
     await screen.findByText('Garlic pork', { exact: false });
+    await openFilter();
     await userEvent.click(screen.getByRole('button', { name: 'Not spicy' }));
+    await confirm();
     expect(dish('Plain rice')).toBe(true);
     expect(dish('Green curry')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -114,7 +126,20 @@ describe('food filter on the guest page', () => {
   it('with no AI switched on there is no assistant box, and the buttons still work', async () => {
     mount(false);
     await screen.findByText('Garlic pork', { exact: false });
+    await openFilter();
     expect(screen.queryByLabelText('Message to the assistant')).toBeNull();
+    expect(screen.getByRole('button', { name: 'No pork' })).toBeTruthy();
+  });
+
+  it('closing the sheet without "Confirm" keeps the earlier choice', async () => {
+    mount(false);
+    await screen.findByText('Garlic pork', { exact: false });
+    await openFilter();
+    await userEvent.click(screen.getByRole('button', { name: 'No pork' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dish('Garlic pork')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
   it('with the assistant on, the guest’s words fill the same buttons (budget included)', async () => {
@@ -132,6 +157,7 @@ describe('food filter on the guest page', () => {
       }),
     );
     await screen.findByText('Garlic pork', { exact: false });
+    await openFilter();
     await userEvent.type(
       screen.getByLabelText('Message to the assistant'),
       'no pork, not spicy, under 300',
@@ -146,6 +172,7 @@ describe('food filter on the guest page', () => {
       'true',
     );
     expect(screen.getByRole('button', { name: /Up to/ })).toBeTruthy();
+    await confirm();
     expect(dish('Steak')).toBe(false); // over budget
     expect(dish('Plain rice')).toBe(true);
     const call = f.mock.calls.find((c) => String(c[0]) === '/api/guest/ai')!;
@@ -158,6 +185,7 @@ describe('food filter on the guest page', () => {
   it('when the assistant fails the guest is told to use the buttons — nothing breaks', async () => {
     mount(true, () => json({ error: 'ai_failed' }, 502));
     await screen.findByText('Garlic pork', { exact: false });
+    await openFilter();
     await userEvent.type(screen.getByLabelText('Message to the assistant'), 'vegetarian please');
     await userEvent.click(screen.getByRole('button', { name: 'Ask the assistant' }));
     expect(await screen.findByText(/not available right now/)).toBeTruthy();

@@ -135,7 +135,7 @@ describe('<GuestTablePage>', () => {
     mount();
     const padThai = (await screen.findByText('Pad Thai')).closest('button')!;
     expect(padThai.querySelector('img')?.getAttribute('src')).toBe('/api/menu-image?i=i1&v=2');
-    await userEvent.click(screen.getByRole('button', { name: 'Drinks' }));
+    await userEvent.selectOptions(screen.getByLabelText('Food category'), 'Drinks');
     expect(screen.getByText('Water').closest('button')!.querySelector('img')).toBeNull();
   });
 
@@ -143,7 +143,7 @@ describe('<GuestTablePage>', () => {
     stubFetch({});
     mount();
     await screen.findByText('Pad Thai');
-    await userEvent.click(screen.getByRole('button', { name: 'Drinks' }));
+    await userEvent.selectOptions(screen.getByLabelText('Food category'), 'Drinks');
     expect(screen.queryByText('Pad Thai')).toBeNull();
     expect(screen.getByText('Water')).toBeTruthy();
   });
@@ -469,8 +469,14 @@ describe('sections and display hours on the guest page', () => {
     } as (typeof menu.menu.items)[number]);
     stubFetch({ menu: () => json(menu) });
     mount();
-    const sections = await screen.findByRole('group', { name: 'Menu sections' });
-    await userEvent.click(within(sections).getByRole('button', { name: 'Drink' }));
+    // two labelled drop-downs (owner report 4 Dec 2026): main category, then sub-category
+    const main = await screen.findByLabelText('Main category');
+    expect([...(main as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+      'All',
+      'Food',
+      'Drink',
+    ]);
+    await userEvent.selectOptions(main, 'Drink');
     expect(await screen.findByText('Water')).toBeTruthy();
     expect(screen.queryByText('Pad Thai')).toBeNull();
     expect(screen.queryByText('Congee')).toBeNull();

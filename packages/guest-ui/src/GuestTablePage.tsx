@@ -377,58 +377,53 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
         </section>
       ) : null}
 
-      {infoOnly || !twoLevel ? null : (
-        <div className="chips guest-sections" role="group" aria-label={t.tillSections}>
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={section === ''}
-            onClick={() => {
-              setSection('');
-              setCat('');
-            }}
-          >
-            {t.gsAll}
-          </button>
-          {sections.map((x) => (
-            <button
-              key={x.key || '-'}
-              type="button"
-              className="chip"
-              aria-pressed={section === (x.key || '-')}
-              onClick={() => {
-                setSection(x.key || '-');
-                setCat('');
-              }}
-            >
-              {x.label ? guestName(x.label, lang) : t.tillOther}
-            </button>
-          ))}
+      {infoOnly || (!twoLevel && shownCats.length < 2) ? null : (
+        <div className="guest-cats">
+          {twoLevel ? (
+            <div className="form-row">
+              <label className="label" htmlFor="guest-section">
+                {t.gsSectionLabel}
+              </label>
+              <select
+                id="guest-section"
+                className="field"
+                value={section}
+                onChange={(e) => {
+                  setSection(e.target.value);
+                  setCat('');
+                }}
+              >
+                <option value="">{t.gsAll}</option>
+                {sections.map((x) => (
+                  <option key={x.key || '-'} value={x.key || '-'}>
+                    {x.label ? guestName(x.label, lang) : t.tillOther}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          {shownCats.length > 1 ? (
+            <div className="form-row">
+              <label className="label" htmlFor="guest-cat">
+                {twoLevel ? t.gsCategoryLabel : t.gsCategoryOnlyLabel}
+              </label>
+              <select
+                id="guest-cat"
+                className="field"
+                value={cat}
+                onChange={(e) => setCat(e.target.value)}
+              >
+                <option value="">{t.gsAll}</option>
+                {shownCats.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {guestName(c.name, lang)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </div>
       )}
-      {infoOnly ? null : shownCats.length > 1 ? (
-        <div className="chips" role="group" aria-label={t.menuItemCategory}>
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={cat === ''}
-            onClick={() => setCat('')}
-          >
-            {t.gsAll}
-          </button>
-          {shownCats.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="chip"
-              aria-pressed={cat === c.id}
-              onClick={() => setCat(c.id)}
-            >
-              {guestName(c.name, lang)}
-            </button>
-          ))}
-        </div>
-      ) : null}
 
       {infoOnly ? <p className="muted">{t.guestInfoIntro}</p> : null}
       {data.kiosk ? (

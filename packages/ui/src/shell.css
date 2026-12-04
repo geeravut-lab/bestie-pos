@@ -3574,3 +3574,25 @@ a.nav-card[aria-busy='true'] {
 .home-help {
   margin: 0.8rem 0 0;
 }
+
+/* guest pages: the two category drop-downs side by side, the food-filter button row (owner report 4 Dec 2026) */
+.guest-cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+.guest-cats .form-row {
+  margin: 0;
+}
+.guest-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.guest-filter-bar .badge {
+  margin-inline-start: 0.4rem;
+}
+.sheet.guest-filter .chips {
+  margin-block: 0.5rem;
+}

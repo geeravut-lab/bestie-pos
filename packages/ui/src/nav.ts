@@ -420,14 +420,22 @@ export function layoutFor(
   permissions: readonly string[] | null = null,
 ): RoleLayout {
   const own = ROLE_LAYOUT[role];
-  const base = permissions
-    ? {
-        ...own,
-        ...(own.center && !allowed(own.center, permissions) ? { center: undefined } : {}),
-        tabs: own.tabs.filter((id) => allowed(id, permissions)),
-        cards: customRoleCards(own.cards, permissions),
-      }
-    : own;
+  let base: RoleLayout = own;
+  if (permissions) {
+    const cards = customRoleCards(own.cards, permissions);
+    // a tab it may not open gives its place to one of its own cards (the bar keeps its three slots)
+    const spare = cards.filter((id) => !own.tabs.includes(id));
+    const [a, b, c] = own.tabs.map((id) =>
+      allowed(id, permissions) ? id : (spare.shift() ?? 'home'),
+    );
+    const { center, ...rest } = own;
+    base = {
+      ...rest,
+      ...(center && allowed(center, permissions) ? { center } : {}),
+      tabs: [a!, b!, c!],
+      cards,
+    };
+  }
   if (!platformAdmin) return base;
   return { ...base, cards: [...new Set<ArtId>([...base.cards, ...PLATFORM_CARDS])] };
 }

@@ -38,7 +38,7 @@ approval each time.
 | 1b | 4, 5, 17 | Prep items with their own recipes (simple = exploded at sale; batch = production log making a lot), hidden cost % (Q factor from the shop's own figures), frying oil per change, energy line per dish shown apart, set menus built from menu items, options that stand for a dish |
 | 1c | 4, 5 (data entry) | **AI recipe draft** from pasted text / a photo (a person confirms every line), import of stock items and recipes from a Wongnai POS export |
 | 2 ✅ | 1, 9, 12, 14 | Storage places and cost centres (staff food, Chef's Table, events) with requisitions / returns and their own stock and counts, receiving by pack barcode / scale barcode (layout per supplier) / GS1 / short codes / market-run template with photo, **AI reading of delivery notes** (draft, a person confirms), count plans daily / weekly / monthly, multi-unit counts, partial containers by weight (tare), actual-vs-theoretical variance, expiry alerts by shelf-life class, near-expiry actions (use first / promote / transform / freeze / waste), best-before extension only within the Thai storage-time ceilings, monthly inventory report (whiteboard), daily prep plan from the forecast |
-| 3 | 8, 19, 11 | Shop expenses with four drivers (per month ÷ days, per head per day, % of sales or purchases, one-off), staff meals easy mode, comps with a reason as marketing, waste estimate 0.3–0.5 % of purchases, daily P&L with targets and alerts, exception dashboard, incentive pool 500 THB per winning day split by days worked, payroll file |
+| 3 ✅ | 8, 19, 11 | Shop expenses with four drivers (per month ÷ days, per head per day, % of sales or purchases, one-off), staff meals easy mode, comps with a reason as marketing, waste estimate 0.3–0.5 % of purchases, daily P&L with targets and alerts, exception dashboard, incentive pool 500 THB per winning day split by days worked, payroll file |
 | 4 | 6, 7, 10 | Events (Chef's Table, buffets) as costing units with three levels of detail, seats sold through slots with deposits, event P&L, buffet consumption per head; off-menu button with swaps and a "no recipe yet" queue |
 | 5 | 20, 18, 21 | Party chips (adults / children, party type, local / visitor) and the switchable gender chips, zone / floor reports with RevPASH spread over seated time, menu lenses (profit per kitchen minute, pairs, lost sales from sold-out, price changes, voids) |
 | 6 | 22, 13, 15 | Delivery money per order + statement reconciliation + campaign results + handover stamp, Grab partner API adapter (needs partnership), fridge log → sensor webhooks with escalation, scheduled portal feed (push API / file drop / pull API) |
@@ -54,5 +54,6 @@ approval each time.
 ## Status
 
 - Round 1 (1a–1c) built and live (migrations 98–99, demo step `cost`).
-- Round 2 built (migrations 100–101; waiting for the owner's approval to apply them live). Still to ask the team: the second
+- Round 2 built and live (migrations 100–101, demo step `stockops`).
+- Round 3 built (migration 102: expenses, daily P&L, alerts, incentive pool). Still to ask the team: the second
   shelf-life class on the whiteboard (unreadable), and the storage-time ceilings the shop wants per class before freezing is allowed.

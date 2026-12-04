@@ -285,7 +285,7 @@ const searchKey = (s: string): string =>
 
 /**
  * Dishes whose name (any language the shop wrote) or category name contains what the guest typed (owner report 4 Dec 2026:
- * the table page's search box answered only about the shop's information cards — "เขียวหวาน" found nothing). Pure code, no AI:
+ * the table page's search box answered only about the shop's information cards — "green curry" in Thai found nothing). Pure code, no AI:
  * a name that starts with the words comes first, then a name that contains them, then a dish found through its category.
  * `visible` limits it to the categories the page may show now (display hours); at most `max` ids, in that order.
  */

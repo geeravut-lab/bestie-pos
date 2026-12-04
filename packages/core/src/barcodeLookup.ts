@@ -95,7 +95,7 @@ export function parseOffProduct(raw: unknown): BarcodeProduct | null {
       : null;
   const q = parseNetQuantity(str(p.quantity, 40)) ?? fromNumbers;
   const thName = th ?? any ?? en;
-  const enName = en ?? (any && !/[฀-๿]/.test(any) ? any : null);
+  const enName = en ?? (any && !/[\u0E00-\u0E7F]/.test(any) ? any : null);
   if (!thName && !enName && !brand) return null;
   return {
     source: 'off',

@@ -98,6 +98,7 @@ import { FeedbackPage } from './FeedbackPage';
 import { RolesPage } from './RolesPage';
 import { ShopInfoPage } from './ShopInfoPage';
 import { StockPage } from './StockPage';
+import { SystemFlowsPage } from './SystemFlowsPage';
 import { AuditPage } from './AuditPage';
 import { AiPromptsPage, AiSettingsPage } from './AiPages';
 import { BillingPage } from './BillingPage';
@@ -118,6 +119,7 @@ import { ThemePage } from './ThemePage';
 /** Back-office pages by path. Mounted by apps/pos and apps/admin through `AuthApp pages={adminPages}`. */
 export function adminPages(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/help') return <HelpPage ctx={ctx} />;
+  if (ctx.path === '/help/flows') return <SystemFlowsPage />;
   if (ctx.path === '/admin/audit' || ctx.path.startsWith('/admin/audit/'))
     return <AuditPage ctx={ctx} />;
   if (ctx.path === '/admin/branding' || ctx.path.startsWith('/admin/branding/'))

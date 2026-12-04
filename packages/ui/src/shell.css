@@ -3691,3 +3691,14 @@ fieldset.form-row > legend {
   gap: 0.75rem;
   text-align: start;
 }
+
+/* System flow book inside the app (owner order 4 Dec 2026) */
+.flows-frame {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 15rem);
+  min-height: 28rem;
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-card);
+  background: var(--bp-surface);
+}

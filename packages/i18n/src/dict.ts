@@ -133,6 +133,7 @@ const th = {
   navGroup_customers: 'ลูกค้า',
   navGroup_reports: 'รายงาน',
   navGroup_team: 'ทีมและตั้งค่า',
+  navGroup_help: 'คู่มือ',
   navGroup_platform: 'แพลตฟอร์ม',
   navSearch: 'ค้นหาเมนู',
   navSearchNone: 'ไม่พบเมนูที่ตรงกับคำนี้',
@@ -4321,6 +4322,12 @@ const th = {
   navMarketing: 'โปรโมชัน LINE',
   hintMarketing: 'ข้อความถึงสมาชิกที่ยินยอม',
   navHub: 'ศูนย์เชื่อมต่อ',
+  navFlows: 'ผังขั้นตอนการทำงาน',
+  flowsIntro:
+    'ผังขั้นตอนการทำงานของระบบทุกบทบาทและทุกประเภทธุรกิจ แต่ละขั้นบอกว่าใครทำ ทำอะไร ที่หน้าจอไหน และขั้นต่อไปคืออะไร',
+  flowsOpenNew: 'เปิดเต็มจอในแท็บใหม่',
+  flowsFrameTitle: 'ผังขั้นตอนการทำงานของระบบ Bestie POS',
+  hintFlows: 'ทุกขั้นตอนของระบบ แยกตามบทบาทและประเภทธุรกิจ',
   hintHub: 'คีย์ API เว็บฮุก ไฟล์นักบัญชี และสำรองข้อมูล',
   ghMenuTitle: 'สั่งอาหาร',
   ghMenuBody:
@@ -5932,6 +5939,7 @@ const en = {
   navGroup_customers: 'Customers',
   navGroup_reports: 'Reports',
   navGroup_team: 'Team and settings',
+  navGroup_help: 'Guides',
   navGroup_platform: 'Platform',
   navSearch: 'Search the menu',
   navSearchNone: 'Nothing matches that',
@@ -10248,6 +10256,12 @@ const en = {
   navMarketing: 'LINE promotions',
   hintMarketing: 'Messages to members who agreed',
   navHub: 'Integrations',
+  navFlows: 'System flows',
+  flowsIntro:
+    'How the system works for every role and business type: each step says who does it, what, on which screen and what comes next.',
+  flowsOpenNew: 'Open full screen in a new tab',
+  flowsFrameTitle: 'Bestie POS system flows',
+  hintFlows: 'Every flow of the system by role and business type',
   hintHub: 'API keys, webhooks, accountant file and backup',
   ghMenuTitle: 'Order food',
   ghMenuBody:

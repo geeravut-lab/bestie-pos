@@ -62,9 +62,12 @@ describe('nav list', () => {
 
 describe('module gating', () => {
   it('greys out items whose module is off, keeps always-on items', () => {
-    const grey = disabledNavIds({ store: store() }); // cafe: no floor plan, no stock, no AI
+    const grey = disabledNavIds({ store: store() }); // cafe: no floor plan, no AI; stock is on (owner decision 4 Dec)
     expect(grey.has('tables')).toBe(true);
-    expect(grey.has('stock')).toBe(true);
+    expect(grey.has('stock')).toBe(false);
+    expect(
+      disabledNavIds({ store: store({ moduleOverrides: { stock: false } }) }).has('stock'),
+    ).toBe(true); // a shop that switched stock off keeps its choice
     expect(grey.has('credit')).toBe(true); // Credit is opt-in
     expect(grey.has('sell')).toBe(false);
     expect(grey.has('queue')).toBe(false); // cafe has queue

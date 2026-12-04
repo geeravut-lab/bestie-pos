@@ -260,6 +260,7 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
                 <span className="badge">{scheduleText(t, tpl)}</span>
                 <span className="muted">{tx(t, `fsRole_${tpl.role}`)}</span>
                 {!tpl.active ? <span className="muted">{t.fsTplOff}</span> : null}
+                {tpl.restricted ? <span className="badge">{t.fsRestrictedBadge}</span> : null}
               </div>
               <p className="muted">
                 {fmt(t.fsItemsN, {
@@ -285,6 +286,27 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
                 {canManage ? (
                   <AsyncButton variant="secondary" onClick={async () => setEditing(tpl)}>
                     {t.fsTplEdit}
+                  </AsyncButton>
+                ) : null}
+                {canManage ? (
+                  // owner decision 4 Dec: hygiene answers are for managers; any checklist can be switched
+                  <AsyncButton
+                    variant="secondary"
+                    onClick={async () => {
+                      const r = await ctx.client.rpc('set_food_safety_restricted', {
+                        p_template: tpl.id,
+                        p_restricted: !tpl.restricted,
+                      });
+                      if (r.error)
+                        return setMsg({
+                          kind: 'error',
+                          text: r.error.code === '42501' ? t.err_forbidden : t.err_save_failed,
+                        });
+                      setMsg({ kind: 'success', text: t.fsTplSaved });
+                      reload();
+                    }}
+                  >
+                    {tpl.restricted ? t.fsRestrictOff : t.fsRestrictOn}
                   </AsyncButton>
                 ) : null}
               </div>

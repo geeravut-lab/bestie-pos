@@ -16,6 +16,10 @@ describe('flow guide', () => {
     expect(flows.length).toBeGreaterThan(0);
     const { errors } = validate(flows, planned);
     expect(errors).toEqual([]);
+    // reading order: restaurant / café first, then the other business types (vocab.mjs SECTIONS)
+    const firstOther = flows.findIndex((f) => !/^R\d/.test(f.code));
+    if (firstOther >= 0)
+      expect(flows.slice(firstOther).some((f) => /^R\d/.test(f.code))).toBe(false);
   });
 
   it('knows the routes of the apps', () => {
@@ -62,5 +66,6 @@ describe('flow guide', () => {
     expect(text).toMatch(/node 5: no exit/);
     expect(text).toMatch(/route \/nowhere/);
     expect(text).toMatch(/related Z99/);
+    expect(text).toMatch(/code letters must be one of/);
   });
 });

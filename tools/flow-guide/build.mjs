@@ -9,10 +9,18 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ROOT, loadFlows, validate } from './validate.mjs';
 import { readTokens, mix, contrast } from './theme.mjs';
-import { LANES, LANE_BY_ID, KINDS, TYPES, laneColors } from './vocab.mjs';
+import { LANES, LANE_BY_ID, KINDS, TYPES, SECTIONS, sectionOf, laneColors } from './vocab.mjs';
 import { plan, layout, svg } from './layout.mjs';
 import { measure, paginate } from './paginate.mjs';
-import { DOC, HOW_TO, LEGEND, LANE_NOTES, APPX_A_NOTE, APPX_B_NOTE } from './content.mjs';
+import {
+  DOC,
+  HOW_TO,
+  LEGEND,
+  LANE_NOTES,
+  APPX_A_NOTE,
+  APPX_B_NOTE,
+  BASE_FLOWS,
+} from './content.mjs';
 
 // ── data ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const { flows, planned } = await loadFlows();
@@ -114,6 +122,8 @@ h2.sec{font-size:12.5px;color:${tk.primary};margin:12px 0 6px}
 .cover .meta{position:absolute;left:16mm;right:16mm;bottom:14mm;border-top:1px solid ${mix(tk.surface, tk.primary, 0.4)};padding-top:4mm;font-size:9.5px;line-height:1.7}
 .cover .gold{color:${tk.sun}}
 .cover .stats{margin-top:8mm;font-size:10.5px}
+.cover .types{margin-top:5mm;display:flex;flex-wrap:wrap;gap:4px;max-width:160mm}.cover .types span{border:1px solid ${mix(tk.surface, tk.primary, 0.4)};border-radius:10px;padding:1px 9px;font-size:10px}
+.bases{font-size:8.4px;color:${tk.muted}}.bases a{color:${tk.muted}}
 .how ul{margin:0 0 6px;padding-left:16px}.how li{margin:0 0 3px}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:7px 18px;margin:6px 0 4px}
 .legend .it{display:flex;gap:8px;align-items:center}.legend svg{flex:0 0 auto}.legend .sl{font-family:'Inter','Plex Thai',sans-serif;font-size:9.4px;font-weight:600;fill:${tk.ink}}
@@ -122,6 +132,7 @@ h2.sec{font-size:12.5px;color:${tk.primary};margin:12px 0 6px}
 .toc table{width:100%;border-collapse:collapse}
 .toc td{padding:2.5px 0;border-bottom:1px dotted ${tk.line};vertical-align:top}
 .toc tr.g td{border:0;padding:9px 0 3px;font-weight:700;font-size:11px;color:${tk.primary}}
+.toc tr.s td{border:0;padding:12px 0 2px}.toc tr.s span{display:block;background:${tk.navy};color:${tk.surface};border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700}
 .toc td.c{width:44px}.toc td.p{width:48px;text-align:right;color:${tk.primary};white-space:nowrap}
 .code{display:inline-block;background:${tk.primary};color:${tk.surface};font-weight:700;border-radius:999px;padding:0 8px;font-size:8.6px;line-height:1.7}
 .fh{background:linear-gradient(120deg,${tk.navy},${tk.primary});color:${tk.surface};border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -240,6 +251,7 @@ const lanesUsed = LANES.filter((l) =>
 add(`<div class="cover" data-break="page"><div class="band">
 ${existsSync(icon) ? `<img src="data:image/png;base64,${b64(icon)}" alt="">` : ''}
 <h1>${DOC.title.split(' — ').map(esc).join('<br>')}</h1><div class="sub">${esc(DOC.subtitle)}</div>
+<div class="types">${TYPES.map((t) => `<span>${esc(t.label)}</span>`).join('')}</div>
 <div class="stats">${flows.length} flow · ${flows.reduce((s, f) => s + f.parts.length, 0)} แผนภาพ · ${flows.reduce((s, f) => s + f.parts.reduce((t, p) => t + p.nodes.length, 0), 0)} ขั้นตอน · ${lanesUsed.length} บทบาท/ระบบ</div>
 <div class="meta">${esc(DOC.forWhom)}<br>${esc(DOC.basis)}<br><span class="gold">จัดทำ ${new Date().toISOString().slice(0, 10)}</span></div></div></div>`);
 
@@ -268,23 +280,30 @@ add(`<div class="how" data-break="page"><h1 class="pt">วิธีอ่าน�
 <div class="lanes">${LANES.map((l) => chip(l.id)).join('')}</div>
 <p>lane "ระบบ (อัตโนมัติ)" คือสิ่งที่ระบบทำเอง (ฟังก์ชันในฐานข้อมูล งานตามเวลา ตัวส่งแจ้งเตือน) ไม่มีคนกด · lane "ภายนอก" คือคนหรือบริการนอกระบบ: ${esc(LANE_BY_ID.external.hint)}</p>
 <p>แต่ละแผนภาพแสดงเฉพาะ lane ที่ใช้ในแผนภาพนั้น เรียงซ้ายไปขวาตามลำดับด้านบนเสมอ</p>
-<table class="ap lanes-t"><thead><tr><th>lane</th><th>ในร้านอาหาร / คาเฟ่ คือใคร ใช้เครื่องอะไร มีสิทธิ์อะไร</th></tr></thead><tbody>${LANES.map((l) => `<tr><td class="r">${chip(l.id)}</td><td>${rich(LANE_NOTES[l.id] ?? '')}</td></tr>`).join('')}</tbody></table></div>`);
+<table class="ap lanes-t"><thead><tr><th>lane</th><th>คือใคร ใช้เครื่องอะไร มีสิทธิ์อะไร</th></tr></thead><tbody>${LANES.map((l) => `<tr><td class="r">${chip(l.id)}</td><td>${rich(LANE_NOTES[l.id] ?? '')}</td></tr>`).join('')}</tbody></table></div>`);
 
-// table of contents
-const groups = [...new Set(flows.map((f) => f.group))];
-const tocRows = groups
-  .map(
-    (g) =>
-      `<tr class="g" data-keepnext="1"><td colspan="3">${esc(g)}</td></tr>` +
-      flows
-        .filter((f) => f.group === g)
-        .map(
-          (f) =>
-            `<tr><td class="c"><span class="code">${f.code}</span></td><td><a href="#flow-${f.code}">${esc(f.title)}</a></td><td class="p">หน้า <span data-pageof="flow-${f.code}">00</span></td></tr>`,
-        )
-        .join(''),
-  )
-  .join('');
+// table of contents: one band per business-type section, then the topic groups of that section
+const tocRows = SECTIONS.map((sec, si) => {
+  const inSec = flows.filter((f) => sectionOf(f.code) === si);
+  if (!inSec.length) return '';
+  const groups = [...new Set(inSec.map((f) => f.group))];
+  return (
+    `<tr class="s" data-keepnext="1"><td colspan="3"><span>${esc(sec.label)}</span></td></tr>` +
+    groups
+      .map(
+        (g) =>
+          `<tr class="g" data-keepnext="1"><td colspan="3">${esc(g)}</td></tr>` +
+          inSec
+            .filter((f) => f.group === g)
+            .map(
+              (f) =>
+                `<tr><td class="c"><span class="code">${f.code}</span></td><td><a href="#flow-${f.code}">${esc(f.title)}</a></td><td class="p">หน้า <span data-pageof="flow-${f.code}">00</span></td></tr>`,
+            )
+            .join(''),
+      )
+      .join('')
+  );
+}).join('');
 add(`<div class="toc" data-break="page" data-split="rows"><h1 class="pt" data-head="1">สารบัญ flow</h1><table><thead></thead><tbody>${tocRows}
 <tr class="g" data-keepnext="1"><td colspan="3">ภาคผนวก</td></tr>
 <tr><td class="c"><span class="code">ก</span></td><td><a href="#appx-a">บทบาท → flow ที่เกี่ยวข้อง</a></td><td class="p">หน้า <span data-pageof="appx-a">00</span></td></tr>
@@ -296,7 +315,7 @@ for (const f of flows) {
   const lanes = LANES.filter((l) => f.parts.some((p) => p.nodes.some((n) => n.lane === l.id))).map(
     (l) => l.id,
   );
-  const head = `<div class="fh" id="flow-${f.code}"><span class="code">${f.code}</span><div><div class="g">${esc(f.group)}</div><div class="t">${esc(f.title)}</div></div><div class="ch">${lanes.map(chip).join('')}</div></div>
+  const head = `<div class="fh" id="flow-${f.code}"><span class="code">${f.code}</span><div><div class="g">${esc(SECTIONS[sectionOf(f.code)].label)} · ${esc(f.group)}</div><div class="t">${esc(f.title)}</div></div><div class="ch">${lanes.map(chip).join('')}</div></div>
 <p class="summary">${rich(f.summary)}</p>`;
   f.parts.forEach((p, i) => {
     const x = parts.find((q) => q.f === f && q.i === i);
@@ -346,18 +365,21 @@ const roleRows = LANES.map((l) => {
 add(`<div data-break="page" data-split="rows"><h1 class="pt" id="appx-a" data-head="1">ภาคผนวก ก · บทบาท → flow ที่เกี่ยวข้อง</h1><p class="note" data-head="1">${esc(APPX_A_NOTE)}</p>
 <table class="ap"><thead><tr><th>บทบาท</th><th>flow ที่บทบาทนี้ลงมือทำ (มีขั้นตอนใน lane ของบทบาทนี้)</th></tr></thead><tbody>${roleRows}</tbody></table></div>`);
 
-// appendix B: business type → flows
+// appendix B: business type → its own flows, plus the generic flows every other type uses as they are
+const fl = (f) =>
+  `<span class="fl"><a href="#flow-${f.code}"><b>${f.code}</b> ${esc(f.title)}</a></span>`;
+const bases = BASE_FLOWS.filter((c) => byCode.has(c));
 const typeRows = TYPES.map((t) => {
-  const list = flows.filter((f) => f.types.includes(t.id));
-  const body = list.length
-    ? list
-        .map(
-          (f) =>
-            `<span class="fl"><a href="#flow-${f.code}"><b>${f.code}</b> ${esc(f.title)}</a></span>`,
-        )
-        .join('')
-    : '<span class="planned">เอกสารรอบถัดไป — flow เฉพาะของประเภทนี้ยังไม่ได้เขียนในเอกสารนี้</span>';
-  return `<tr><td class="r"><b>${esc(t.label)}</b></td><td class="${list.length ? 'fls' : ''}">${body}</td></tr>`;
+  const own = flows.filter((f) => f.types.includes(t.id));
+  const generic = sectionOf(own[0]?.code ?? 'R00') === 0 && own.length > 0;
+  const body = own.length
+    ? own.map(fl).join('')
+    : '<span class="planned">ยังไม่มี flow เฉพาะของประเภทนี้ในเอกสารนี้</span>';
+  const baseRow =
+    !generic && bases.length
+      ? `<tr><td class="r"></td><td class="bases">flow พื้นฐานที่ใช้ร่วมกัน: ${bases.map((c) => `<a href="#flow-${c}">${c}</a>`).join(' · ')}</td></tr>`
+      : '';
+  return `<tr><td class="r"><b>${esc(t.label)}</b><br><span class="kw">${own.length} flow</span></td><td class="${own.length ? 'fls' : ''}">${body}</td></tr>${baseRow}`;
 }).join('');
 add(`<div data-break="page" data-split="rows"><h1 class="pt" id="appx-b" data-head="1">ภาคผนวก ข · ประเภทร้าน → flow</h1><p class="note" data-head="1">${esc(APPX_B_NOTE)}</p>
 <table class="ap"><thead><tr><th>ประเภทร้าน</th><th>flow</th></tr></thead><tbody>${typeRows}</tbody></table></div>`);

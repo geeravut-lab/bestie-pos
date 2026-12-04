@@ -83,7 +83,7 @@ const mount = (c: PageContext) =>
 describe('<CommissionPage>', () => {
   it('says so when the module is off, and refuses people without report.view', async () => {
     mount(ctx(db().client, { isModuleOn: () => false }));
-    expect(await screen.findByText(/commission module is off/)).toBeTruthy();
+    expect(await screen.findByText(/Commission is off in this shop/)).toBeTruthy();
     cleanup();
     mount(ctx(db().client, { permissions: [] }));
     expect(await screen.findByText(/permission/i)).toBeTruthy();

@@ -189,7 +189,13 @@ export const MODULES: readonly ModuleDef[] = [
   { id: 'folio', dependsOn: [], defaultProfiles: ['resort'], plan: 'resort', phase: 4 },
   { id: 'pms', dependsOn: ['folio'], defaultProfiles: [], plan: 'resort', phase: 4 },
 
-  { id: 'stock', dependsOn: [], defaultProfiles: ['salon', 'retail'], plan: 'basic', phase: 1 },
+  {
+    id: 'stock',
+    dependsOn: [],
+    defaultProfiles: ['restaurant', 'cafe', 'salon', 'retail'],
+    plan: 'basic',
+    phase: 1,
+  },
   {
     id: 'recipe.cost',
     dependsOn: ['stock'],

@@ -32,18 +32,34 @@ export const KINDS = {
   end: { word: 'จบ', sym: '■' },
 };
 
-/** Business types. `ready` = covered by this round of the document; the rest are listed as the next round. */
+/** Business types (the profile a shop picks when it is created). */
 export const TYPES = [
-  { id: 'restaurant', label: 'ร้านอาหาร', ready: true },
-  { id: 'cafe', label: 'คาเฟ่', ready: true },
-  { id: 'salon', label: 'ร้านทำผม / เล็บ', ready: false },
-  { id: 'spa', label: 'นวด / สปา', ready: false },
-  { id: 'retail', label: 'ร้านค้าปลีก / มินิมาร์ท', ready: false },
-  { id: 'karaoke', label: 'คาราโอเกะ', ready: false },
-  { id: 'resort', label: 'รีสอร์ท / ที่พัก', ready: false },
-  { id: 'tours', label: 'ทัวร์ / เช่า / คลาส', ready: false },
+  { id: 'restaurant', label: 'ร้านอาหาร' },
+  { id: 'cafe', label: 'คาเฟ่' },
+  { id: 'salon', label: 'ร้านทำผม / เล็บ' },
+  { id: 'spa', label: 'นวด / สปา' },
+  { id: 'retail', label: 'ร้านค้าปลีก / มินิมาร์ท' },
+  { id: 'karaoke', label: 'คาราโอเกะ' },
+  { id: 'resort', label: 'รีสอร์ท / ที่พัก' },
+  { id: 'tours', label: 'ทัวร์ / เช่า / คลาส' },
 ];
 export const TYPE_IDS = TYPES.map((t) => t.id);
+
+/**
+ * Sections of the document, in reading order. A flow belongs to the section of its code's letters (R12 → restaurant /
+ * café, SP03 → salon & spa …); the table of contents, the flow order and appendix B follow this list.
+ */
+export const SECTIONS = [
+  { prefix: 'R', label: 'ร้านอาหาร / คาเฟ่', types: ['restaurant', 'cafe'] },
+  { prefix: 'SP', label: 'ร้านทำผม / เล็บ และนวด / สปา', types: ['salon', 'spa'] },
+  { prefix: 'RT', label: 'ร้านค้าปลีก / มินิมาร์ท', types: ['retail'] },
+  { prefix: 'KR', label: 'คาราโอเกะ', types: ['karaoke'] },
+  { prefix: 'RS', label: 'รีสอร์ท / ที่พัก', types: ['resort'] },
+  { prefix: 'TR', label: 'ทัวร์ / เช่า / คลาส', types: ['tours'] },
+];
+/** The section index of a flow code (-1 when its letters are not a section). */
+export const sectionOf = (code) =>
+  SECTIONS.findIndex((s) => s.prefix === String(code).replace(/\d+$/, ''));
 
 /** Resolve every lane's colours from the theme tokens. */
 export function laneColors(tokens, mix, contrast) {

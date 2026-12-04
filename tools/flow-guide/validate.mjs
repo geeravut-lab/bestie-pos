@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { LANE_IDS, KINDS, TYPE_IDS } from './vocab.mjs';
+import { LANE_IDS, KINDS, TYPE_IDS, SECTIONS, sectionOf } from './vocab.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(here, '../..');
@@ -24,11 +24,18 @@ export async function loadFlows() {
     const mod = await import(pathToFileURL(join(dir, f)).href);
     for (const fl of mod.FLOWS ?? []) flows.push({ ...fl, _file: f });
   }
-  flows.sort((a, b) => codeKey(a.code).localeCompare(codeKey(b.code)));
-  const planned = (await import(pathToFileURL(join(here, 'planned.mjs')).href)).PLANNED;
+  flows.sort(byCode);
+  const written = new Set(flows.map((f) => f.code));
+  // a planned flow that has been written meanwhile (another file of this round) is simply the flow now
+  const planned = (await import(pathToFileURL(join(here, 'planned.mjs')).href)).PLANNED.filter(
+    (p) => !written.has(p.code),
+  );
   return { flows, planned };
 }
-const codeKey = (c) => String(c).replace(/\d+/, (d) => d.padStart(4, '0'));
+/** Reading order: by section (vocab.mjs SECTIONS), then by number. */
+export const byCode = (a, b) =>
+  sectionOf(a.code) - sectionOf(b.code) ||
+  Number(String(a.code).replace(/\D/g, '')) - Number(String(b.code).replace(/\D/g, ''));
 
 // ── routes known to the apps ────────────────────────────────────────────────────────────────────────────────────
 function* walk(dir) {
@@ -119,6 +126,11 @@ export function validate(flows, planned, known = knownRoutes()) {
   const plannedCodes = new Set(planned.map((p) => p.code));
   for (const f of flows) {
     if (!/^[A-Z]{1,3}\d{2}$/.test(f.code ?? '')) err(f, `bad code "${f.code}"`);
+    else if (sectionOf(f.code) < 0)
+      err(
+        f,
+        `code letters must be one of ${SECTIONS.map((s) => s.prefix).join(' ')} (vocab.mjs SECTIONS)`,
+      );
     if (codes.has(f.code)) err(f, 'duplicate code');
     if (plannedCodes.has(f.code)) err(f, 'code is also listed in planned.mjs');
     codes.add(f.code);

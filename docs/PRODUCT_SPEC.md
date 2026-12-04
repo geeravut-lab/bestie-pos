@@ -83,7 +83,7 @@ need appointments); enabling one auto-enables its dependencies. Disabling hides 
 | Packages / courses / memberships | – | ○ | ● | ● | ○ | – | Pro |
 | Charge to room / folio | ○ | ○ | – | ○ | ● | ○ | Resort |
 | PMS integration | – | – | – | – | ○ | – | Resort |
-| Stock + barcode | ○ | ○ | ● | ○ | ○ | ● | Basic |
+| Stock + barcode | ● | ● | ● | ○ | ○ | ● | Basic |
 | Recipe cost (BOM) | ● | ● | – | ○ | ○ | – | Pro |
 | Delivery (LINE MAN/Grab) + channel pricing | ○ | ○ | – | – | – | ○ | Pro |
 | Service charge | ● | – | – | ○ | ● | – | Basic |

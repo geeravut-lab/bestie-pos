@@ -268,7 +268,21 @@ function GroupRows({
         <td className="tabular">{fmt(t.omvTimesN, { lines: g.lines, units: g.units })}</td>
         <td className="tabular">{money(g.sales)}</td>
         <td className="tabular">{money(g.cost)}</td>
-        <td>{g.reviewedAll ? t.omvReviewed : fmt(t.omvOpenN, { n: g.open.length })}</td>
+        <td>
+          {g.reviewedAll ? t.omvReviewed : fmt(t.omvOpenN, { n: g.open.length })}
+          {g.based > 0 ? (
+            <>
+              <br />
+              <span className="badge">{fmt(t.omvBasedN, { n: g.based })}</span>
+            </>
+          ) : null}
+          {g.approved > 0 ? (
+            <>
+              <br />
+              <span className="muted">{fmt(t.omvApprovedN, { n: g.approved })}</span>
+            </>
+          ) : null}
+        </td>
         <td>
           {canEdit && open ? (
             <div className="actions">

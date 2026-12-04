@@ -56,6 +56,7 @@ export const TASK_IDS = [
   'staff_translate',
   'recipe_draft',
   'delivery_note',
+  'event_menu_draft',
   'safety',
   'prompt_review',
 ] as const;
@@ -167,6 +168,16 @@ export const TASKS: Readonly<Record<TaskId, TaskDef>> = {
   },
   delivery_note: {
     id: 'delivery_note',
+    needs: ['text', 'images'],
+    primary: 'anthropic',
+    fallback: 'google',
+    models: { anthropic: CLAUDE_SMALL, google: GEMINI },
+    roles: ['owner', 'manager'],
+    editablePrompt: true,
+    tier: 'small',
+  },
+  event_menu_draft: {
+    id: 'event_menu_draft',
     needs: ['text', 'images'],
     primary: 'anthropic',
     fallback: 'google',

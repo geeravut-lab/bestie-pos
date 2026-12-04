@@ -38,6 +38,7 @@ const PRINT_ONLY = new Set([
   'apps/pos/src/ReturnSlip.tsx',
   'packages/admin-ui/src/CountSheet.tsx',
   'packages/admin-ui/src/DepositSlip.tsx',
+  'packages/admin-ui/src/FridgeLogSheet.tsx',
 ]);
 
 const problems = [];
@@ -77,13 +78,15 @@ for (const file of walk(ROOT)) {
 
   // 2. Thai literals in source: only the dictionary and tests may contain them.
   // aiPrompts.ts holds the prompt screener (Thai matching patterns); line-messages.ts is the LINE bot's own reply catalogue;
-  // stockImport.ts matches Thai spreadsheet headers and unit words (input patterns, never shown on a screen).
+  // stockImport.ts matches Thai spreadsheet headers and unit words (input patterns, never shown on a screen); deliveryMoney.ts matches
+  // the Thai column headers of a delivery platform's statement (input patterns too).
   if (
     isSource &&
     r !== 'packages/i18n/src/dict.ts' &&
     r !== 'packages/core/src/aiPrompts.ts' &&
     r !== 'functions/src/line-messages.ts' &&
     r !== 'packages/core/src/stockImport.ts' &&
+    r !== 'packages/core/src/deliveryMoney.ts' &&
     !isTest(r)
   ) {
     lines.forEach((l, i) => {

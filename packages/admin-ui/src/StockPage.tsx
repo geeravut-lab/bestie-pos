@@ -233,6 +233,15 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
         >
           {t.siTitle}
         </button>
+        {ctx.isModuleOn?.('fridge.log') !== false ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/fridges')}
+          >
+            {t.frLink}
+          </button>
+        ) : null}
       </div>
       <Notice kind="info">{t.stockIntro}</Notice>
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
@@ -932,6 +941,20 @@ function ItemsTab({
         <div className="actions">
           <button type="button" className="btn" onClick={() => setBatch(true)}>
             {t.rbOpen}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/events')}
+          >
+            {t.evLink}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/offmenu')}
+          >
+            {t.omvLink}
           </button>
         </div>
       ) : null}

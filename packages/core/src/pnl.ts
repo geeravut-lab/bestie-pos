@@ -70,6 +70,10 @@ export type PnlDay = {
   waste: number;
   staffFood: number;
   places: number;
+  /** Main-store stock the day's events took (already inside `places`). */
+  events: number;
+  /** Off-menu dishes not costed with ingredients yet (already inside `foodCost`). */
+  offmenuEstimate: number;
   shrinkage: number;
   purchases: number;
   heads: number;
@@ -155,6 +159,8 @@ export function parsePnl(raw: unknown): PnlReport | null {
     waste: num(d.waste),
     staffFood: num(d.staff_food),
     places: num(d.places),
+    events: num(d.events),
+    offmenuEstimate: num(d.offmenu_estimate),
     shrinkage: num(d.shrinkage),
     purchases: num(d.purchases),
     heads: num(d.heads),

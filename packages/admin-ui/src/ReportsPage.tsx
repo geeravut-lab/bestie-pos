@@ -138,6 +138,16 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
         <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/pnl')}>
           {t.pnlLink}
         </button>
+        <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/events')}>
+          {t.evLink}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/offmenu')}
+        >
+          {t.omvLink}
+        </button>
         {(shops.data?.length ?? 0) > 1 ? (
           <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/hq')}>
             {t.hqLink}
@@ -149,6 +159,20 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
           onClick={() => ctx.navigate('/menu-profit')}
         >
           {t.mpLink}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/menu-lenses')}
+        >
+          {t.mlLink}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/guests-zones')}
+        >
+          {t.pzLink}
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/kpi')}>
           {t.kpLink}

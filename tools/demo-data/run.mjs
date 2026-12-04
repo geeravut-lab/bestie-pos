@@ -61,7 +61,13 @@ const STEP_FILES = {
   // restaurant ops round 2: places + requisitions, count plans + a count, shelf-life classes + expiring lots, a goods-in batch with a photo (needs migrations 100 + 101 and the `cost` step); safe to run again
   stockops: () => ['00_helpers.sql', 'r3_stock_ops.sql'],
   // restaurant ops round 3: shop expenses, targets, time-clock days for the incentive pool (needs migration 102); safe to run again
-  pnl: () => ['00_helpers.sql', 'r4_pnl.sql'],
+  pnl: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r4_pnl.sql', 'r5_pnl_history.sql'],
+  // restaurant ops round 4: a Chef's Table with stock issued and bills counted, a buffet with production sheets, off-menu dishes (needs migration 104 and the `pnl` step); safe to run again
+  events: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r8_events.sql'],
+  // restaurant ops round 5: party chips on Island Kitchen's table bills, kitchen "ready" times, a few sold-out evenings and a price change (needs migration 105); safe to run again
+  party: () => ['00_helpers.sql', 'r6_party_zones.sql'],
+  // restaurant ops round 6: the fridge log (two fridges, a week of readings, one alert acknowledged), two more LINE MAN orders with a promotion, handover stamps and an imported statement, the holding-company feed (switched off) (needs migration 106); safe to run again
+  ops6: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r7_fridge_delivery.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

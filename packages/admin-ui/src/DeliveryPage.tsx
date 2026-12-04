@@ -7,6 +7,7 @@ import {
   bangkokDate,
   deliveryTotals,
   formatTHB,
+  parseDeliveryCampaigns,
   parseDeliveryPlatforms,
   parseDeliveryReport,
 } from '@bestie/core';
@@ -15,6 +16,7 @@ import { fmt, useI18n } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { DeliveryStatements } from './DeliveryStatements';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
 
@@ -40,7 +42,7 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
 
   const data = useRemote(async () => {
     if (!storeId) throw new Error('shop');
-    const [pl, rep] = await Promise.all([
+    const [pl, rep, camp] = await Promise.all([
       ctx.client
         .from('delivery_platforms')
         .select('id, code, name, commission_bps, active, token_hint')
@@ -49,11 +51,15 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
       canReport
         ? ctx.client.rpc('delivery_report', { p: { store_id: storeId, from, to } })
         : Promise.resolve({ data: [], error: null }),
+      canReport
+        ? ctx.client.rpc('delivery_campaign_report', { p: { store_id: storeId, from, to } })
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (pl.error) throw new Error('load');
     return {
       platforms: parseDeliveryPlatforms(pl.data),
       report: rep.error ? [] : parseDeliveryReport(rep.data),
+      campaigns: camp.error ? [] : parseDeliveryCampaigns(camp.data),
     };
   }, `${storeId}:${from}:${to}:${canReport}`);
   const { reload } = data;
@@ -303,7 +309,11 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
                   <th>{t.dlBills}</th>
                   <th>{t.dlGross}</th>
                   <th>{t.dlCommissionCol}</th>
+                  <th>{t.dlPromo}</th>
+                  <th>{t.dlFees}</th>
                   <th>{t.dlNet}</th>
+                  <th>{t.dlHanded}</th>
+                  <th>{t.dlWait}</th>
                   <th>{t.dlPaidOut}</th>
                   <th>{t.dlOwed}</th>
                 </tr>
@@ -315,7 +325,11 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
                     <td className="tabular">{r.bills}</td>
                     <td className="tabular">{money(r.gross)}</td>
                     <td className="tabular">{money(r.commission)}</td>
+                    <td className="tabular">{money(r.promo)}</td>
+                    <td className="tabular">{money(r.fees)}</td>
                     <td className="tabular">{money(r.net)}</td>
+                    <td className="tabular">{r.handed}</td>
+                    <td className="tabular">{r.waitMin ?? '—'}</td>
                     <td className="tabular">{money(r.paidOut)}</td>
                     <td className="tabular">{money(r.owed)}</td>
                   </tr>
@@ -327,13 +341,18 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
                   <th className="tabular">{totals.bills}</th>
                   <th className="tabular">{money(totals.gross)}</th>
                   <th className="tabular">{money(totals.commission)}</th>
+                  <th className="tabular">{money(totals.promo)}</th>
+                  <th className="tabular">{money(totals.fees)}</th>
                   <th className="tabular">{money(totals.net)}</th>
+                  <th className="tabular">{totals.handed}</th>
+                  <th />
                   <th className="tabular">{money(totals.paidOut)}</th>
                   <th className="tabular">{money(totals.owed)}</th>
                 </tr>
               </tfoot>
             </table>
           </div>
+          <p className="muted">{t.dlNetNote}</p>
           {canPay ? (
             payout ? (
               <form
@@ -409,6 +428,53 @@ export function DeliveryPage({ ctx }: { ctx: PageContext }) {
             ) : null
           ) : null}
         </section>
+      ) : null}
+
+      {canReport ? (
+        <section className="card admin-card" aria-label={t.dlCampaigns}>
+          <h2>{t.dlCampaigns}</h2>
+          {(d?.campaigns.length ?? 0) === 0 ? (
+            <p className="muted">{t.dlNoCampaigns}</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t.dlCampaign}</th>
+                    <th>{t.dlvPlatform}</th>
+                    <th>{t.dlBills}</th>
+                    <th>{t.dlGross}</th>
+                    <th>{t.dlPromo}</th>
+                    <th>{t.dlNet}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(d?.campaigns ?? []).map((c) => (
+                    <tr key={`${c.platformId}:${c.campaign}`}>
+                      <td>{c.campaign}</td>
+                      <td>{c.name}</td>
+                      <td className="tabular">{c.bills}</td>
+                      <td className="tabular">{money(c.gross)}</td>
+                      <td className="tabular">{money(c.promo)}</td>
+                      <td className="tabular">{money(c.net)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {canPay && (d?.platforms.length ?? 0) > 0 ? (
+        <DeliveryStatements
+          ctx={ctx}
+          storeId={storeId}
+          platforms={d?.platforms ?? []}
+          from={from}
+          to={to}
+          onChanged={reload}
+        />
       ) : null}
     </div>
   );

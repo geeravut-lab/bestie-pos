@@ -273,9 +273,10 @@ alter table public.fridge_readings enable trigger fridge_readings_guard_trg;
 select t_rows(null, 'service_role', $$select 1 where public.fridge_escalate() = 1$$, 1, 'an alert nobody acknowledged in 30 minutes goes to the owners');
 select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 from public.app_notifications where kind = 'fridge.escalate'$$, 1, 'the owner is told');
 select t_rows(null, 'service_role', $$select 1 where public.fridge_escalate() = 0$$, 1, 'and only once');
--- missed readings of yesterday
+-- missed readings of a past day (two days back, not "yesterday": just after midnight in Bangkok the readings moved back
+-- 31 minutes above fall on yesterday and the test failed by the clock)
 update public.fridges set created_at = now() - interval '3 days';
-select t_rows(null, 'service_role', $$select 1 where public.fridge_missed_check() = 2$$, 1, 'yesterday both fridges had fewer readings than they should');
+select t_rows(null, 'service_role', $$select 1 where public.fridge_missed_check((now() at time zone 'Asia/Bangkok')::date - 2) = 2$$, 1, 'a past day on which both fridges had fewer readings than they should');
 select t_rows('00000000-0000-0000-0000-0000000000a1', 'authenticated', $$select 1 from public.app_notifications where kind = 'fridge.missed'$$, 2, 'the managers are told once per fridge');
 -- the log
 select t_val('00000000-0000-0000-0000-0000000000d4', 'authenticated', 'log', $$select public.fridge_log(jsonb_build_object('store_id', (select v from t_out where k='store'), 'from', (current_date - 1)::text, 'to', (current_date + 1)::text))::text$$);

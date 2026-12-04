@@ -454,6 +454,41 @@ export const guestOverlays: Record<'ru' | 'he' | 'de' | 'zh', Readonly<Record<st
     niOrder: 'Заказать еду',
     npPrintCard: 'Распечатать карту (размер кредитной карты)',
     npWallet: 'Добавить в Google Wallet',
+    // remaining guest strings (tools/i18n/guest-coverage.mjs): table status, reorder, ETA, point sharing, guest hub,
+    // tour reminders. Machine drafts like the rest of this file: a native speaker reads them before go-live.
+    etaLine: 'Примерно {m} мин (по тому, сколько кухня готовила в последнее время)',
+    reorderAgain: 'Заказать то же, что в прошлый раз',
+    reorderAdded: 'В корзину добавлено позиций: {n}. Проверьте перед заказом.',
+    gsStep_received: 'Принято',
+    gsStep_cooking: 'Готовится',
+    gsStep_ready: 'Готово к подаче',
+    gsStep_served: 'Подано',
+    tillOther: 'Другое',
+    langGroup: 'Язык',
+    pcnTitle: 'Компании, с которыми я делюсь баллами',
+    pcnIntro:
+      'Отключите любую компанию: она не будет видеть и использовать мои баллы из других магазинов, а баллы, начисленные там, не будут объединяться для других магазинов. Включить снова можно в любой момент.',
+    pcnOn: 'Делюсь',
+    pcnOff: 'Не делюсь',
+    pcnFailed: 'Не удалось изменить. Попробуйте ещё раз.',
+    ghMenuTitle: 'Заказать еду',
+    ghMenuBody:
+      'Отсканируйте QR-код на столе в заведении, чтобы посмотреть меню и заказать без регистрации. Или откройте страницу острова и найдите заведения, которые принимают онлайн-заказы навынос.',
+    ghOpenIsland: 'Открыть список заведений острова',
+    ghPassTitle: 'Туристическая карта',
+    ghPassBody:
+      'Одна карта: копите баллы в одном магазине и тратьте их как скидку в другом. Если карта у вас уже есть, откройте ссылку, которую дал магазин. Если нет — оформление бесплатное и занимает несколько секунд.',
+    ghGetPass: 'Оформить туристическую карту',
+    ghBookTitle: 'Забронировать столик, тур или комнату',
+    ghBookBody:
+      'Посмотрите заведения с онлайн-бронированием (спа, салон, туры, караоке) и выберите, где забронировать время.',
+    ghPayTitle: 'Оплата за столом',
+    ghPayBody:
+      'Отсканируйте QR-код на вашем столе, откройте счёт стола и нажмите «Оплатить через PromptPay». Заведение само закроет счёт, как только поступят деньги.',
+    tbkRemindTitle: 'Получить напоминание перед поездкой',
+    tbkRemindEmailSaved: 'Сохранено. Мы напомним вам по e-mail перед поездкой.',
+    tbkRemindNote:
+      'Используется только для этого напоминания и удаляется после начала тура или при отмене.',
   },
   he: {
     npTitle: 'כרטיס תייר',
@@ -893,6 +928,40 @@ export const guestOverlays: Record<'ru' | 'he' | 'de' | 'zh', Readonly<Record<st
     niOrder: 'הזמנת אוכל',
     npPrintCard: 'הדפסת הכרטיס (בגודל כרטיס אשראי)',
     npWallet: 'הוספה ל-Google Wallet',
+    // remaining guest strings (tools/i18n/guest-coverage.mjs): table status, reorder, ETA, point sharing, guest hub,
+    // tour reminders. Machine drafts like the rest of this file: a native speaker reads them before go-live.
+    etaLine: 'בערך {m} דקות (לפי זמני ההכנה של המטבח לאחרונה)',
+    reorderAgain: 'להזמין שוב כמו בפעם הקודמת',
+    reorderAdded: '{n} פריטים נוספו לסל. בדקו לפני ההזמנה.',
+    gsStep_received: 'התקבל',
+    gsStep_cooking: 'בהכנה',
+    gsStep_ready: 'מוכן להגשה',
+    gsStep_served: 'הוגש',
+    tillOther: 'אחר',
+    langGroup: 'שפה',
+    pcnTitle: 'עסקים שהנקודות שלי משותפות איתם',
+    pcnIntro:
+      'אפשר לכבות כל עסק: הוא לא יראה ולא ישתמש בנקודות שלי מחנויות אחרות, והנקודות שנצברו בו לא יאוחדו עבור חנויות אחרות. אפשר להפעיל אותו שוב בכל עת.',
+    pcnOn: 'משותף',
+    pcnOff: 'לא משותף',
+    pcnFailed: 'לא ניתן היה לשנות. נסו שוב.',
+    ghMenuTitle: 'הזמנת אוכל',
+    ghMenuBody:
+      'סרקו את קוד ה-QR שעל השולחן בעסק כדי לראות את התפריט ולהזמין, בלי הרשמה. או פתחו את דף האי כדי למצוא עסקים שמקבלים הזמנות אונליין לאיסוף.',
+    ghOpenIsland: 'פתיחת רשימת העסקים באי',
+    ghPassTitle: 'כרטיס תייר',
+    ghPassBody:
+      'כרטיס אחד: צוברים נקודות בחנות אחת ומממשים אותן כהנחה בחנות אחרת. אם כבר יש לכם כרטיס, פתחו את הקישור שקיבלתם מהחנות. אם אין, ההרשמה חינם ולוקחת שניות.',
+    ghGetPass: 'קבלו כרטיס תייר',
+    ghBookTitle: 'הזמנת שולחן, סיור או חדר',
+    ghBookBody:
+      'צפו בעסקים שמקבלים הזמנות אונליין (ספא, סלון, סיורים, קריוקי) ובחרו אחד כדי לקבוע זמן.',
+    ghPayTitle: 'תשלום בשולחן',
+    ghPayBody:
+      'סרקו את קוד ה-QR שעל השולחן, פתחו את חשבון השולחן ולחצו «תשלום ב-PromptPay». העסק סוגר את החשבון אוטומטית כשהכסף מתקבל.',
+    tbkRemindTitle: 'קבלו תזכורת לפני הסיור',
+    tbkRemindEmailSaved: 'נשמר. נשלח לכם תזכורת באימייל לפני הסיור.',
+    tbkRemindNote: 'משמש לתזכורת זו בלבד ונמחק לאחר תחילת הסיור או בעת ביטול.',
   },
   de: {
     npTitle: 'Touristen-Pass',
@@ -1362,6 +1431,41 @@ export const guestOverlays: Record<'ru' | 'he' | 'de' | 'zh', Readonly<Record<st
     niOrder: 'Essen bestellen',
     npPrintCard: 'Karte drucken (Kreditkartenformat)',
     npWallet: 'Zu Google Wallet hinzufügen',
+    // remaining guest strings (tools/i18n/guest-coverage.mjs): table status, reorder, ETA, point sharing, guest hub,
+    // tour reminders. Machine drafts like the rest of this file: a native speaker reads them before go-live.
+    etaLine: 'Etwa {m} Minuten (nach der tatsächlichen Zubereitungszeit der Küche in letzter Zeit)',
+    reorderAgain: 'Dasselbe wie letztes Mal bestellen',
+    reorderAdded: '{n} Artikel in den Warenkorb gelegt; bitte vor dem Bestellen prüfen.',
+    gsStep_received: 'Eingegangen',
+    gsStep_cooking: 'In Zubereitung',
+    gsStep_ready: 'Servierbereit',
+    gsStep_served: 'Serviert',
+    tillOther: 'Sonstiges',
+    langGroup: 'Sprache',
+    pcnTitle: 'Unternehmen, mit denen ich meine Punkte teile',
+    pcnIntro:
+      'Schalten Sie ein beliebiges Unternehmen aus: Es sieht und nutzt meine Punkte aus anderen Shops dann nicht, und dort gesammelte Punkte werden nicht für andere Shops zusammengelegt. Sie können es jederzeit wieder einschalten.',
+    pcnOn: 'Geteilt',
+    pcnOff: 'Nicht geteilt',
+    pcnFailed: 'Das ließ sich nicht ändern. Bitte erneut versuchen.',
+    ghMenuTitle: 'Essen bestellen',
+    ghMenuBody:
+      'Scannen Sie den QR-Code am Tisch des Lokals, um die Speisekarte zu sehen und ohne Anmeldung zu bestellen. Oder öffnen Sie die Inselseite, um Lokale zu finden, die Online-Bestellungen zum Abholen annehmen.',
+    ghOpenIsland: 'Liste der Shops auf der Insel öffnen',
+    ghPassTitle: 'Touristen-Pass',
+    ghPassBody:
+      'Ein Pass: In einem Shop Punkte sammeln und in einem anderen als Rabatt einlösen. Wenn Sie schon einen haben, öffnen Sie den Link, den Ihnen der Shop gegeben hat. Wenn nicht, ist die Anmeldung kostenlos und dauert nur Sekunden.',
+    ghGetPass: 'Touristen-Pass holen',
+    ghBookTitle: 'Tisch, Tour oder Raum buchen',
+    ghBookBody:
+      'Sehen Sie die Shops, die Online-Buchungen annehmen (Spa, Salon, Touren, Karaoke), und wählen Sie einen aus, um eine Zeit zu buchen.',
+    ghPayTitle: 'Am Tisch bezahlen',
+    ghPayBody:
+      'Scannen Sie den QR-Code auf Ihrem Tisch, öffnen Sie die Tischrechnung und tippen Sie auf „Mit PromptPay bezahlen“. Der Shop schließt die Rechnung automatisch, sobald das Geld eingeht.',
+    tbkRemindTitle: 'Erinnerung vor der Tour erhalten',
+    tbkRemindEmailSaved: 'Gespeichert. Wir erinnern Sie vor der Tour per E-Mail.',
+    tbkRemindNote:
+      'Nur für diese Erinnerung verwendet und nach Tourbeginn oder bei Stornierung gelöscht.',
   },
   zh: {
     npTitle: '游客通行卡',
@@ -1797,5 +1901,38 @@ export const guestOverlays: Record<'ru' | 'he' | 'de' | 'zh', Readonly<Record<st
     niOrder: '在线点餐',
     npPrintCard: '打印卡片（信用卡大小）',
     npWallet: '添加到 Google Wallet',
+    // remaining guest strings (tools/i18n/guest-coverage.mjs): table status, reorder, ETA, point sharing, guest hub,
+    // tour reminders. Machine drafts like the rest of this file: a native speaker reads them before go-live.
+    etaLine: '约 {m} 分钟（根据厨房近期的实际出餐时间）',
+    reorderAgain: '按上次的点单再点一次',
+    reorderAdded: '已将 {n} 项加入购物车，下单前请核对。',
+    gsStep_received: '已接单',
+    gsStep_cooking: '制作中',
+    gsStep_ready: '待上菜',
+    gsStep_served: '已上菜',
+    tillOther: '其他',
+    langGroup: '语言',
+    pcnTitle: '与我共享积分的商家',
+    pcnIntro:
+      '可关闭任意商家：该商家将不会看到或使用我在其他店铺的积分，在该商家获得的积分也不会合并供其他店铺使用。可随时重新开启。',
+    pcnOn: '共享中',
+    pcnOff: '未共享',
+    pcnFailed: '更改失败，请重试。',
+    ghMenuTitle: '点餐',
+    ghMenuBody:
+      '扫描店内餐桌上的二维码即可查看菜单并点餐，无需注册。也可以打开岛上店铺页面，查找接受网上下单、到店自取的店铺。',
+    ghOpenIsland: '打开岛上店铺列表',
+    ghPassTitle: '游客通行卡',
+    ghPassBody:
+      '一张卡：在一家店积分，到另一家店作为折扣使用。如果您已有卡，请打开店家给您的链接；如果还没有，可免费办理，几秒即可完成。',
+    ghGetPass: '办理游客通行卡',
+    ghBookTitle: '预订餐桌、行程或房间',
+    ghBookBody: '查看接受在线预订的店铺（水疗、美发沙龙、旅游团、卡拉OK），选择一家预约时间。',
+    ghPayTitle: '在餐桌付款',
+    ghPayBody:
+      '扫描您餐桌上的二维码，打开本桌账单，点击“使用 PromptPay 付款”。款项到账后，店家会自动结账。',
+    tbkRemindTitle: '出行前接收提醒',
+    tbkRemindEmailSaved: '已保存。出行前我们会通过电子邮件提醒您。',
+    tbkRemindNote: '仅用于此次提醒，行程开始或取消后即删除。',
   },
 };

@@ -64,6 +64,7 @@ import {
   useOutboxCounts,
   usePractice,
 } from '@bestie/offline';
+import { DishRateStaff } from './DishRateStaff';
 import { NoteTranslate } from './NoteTranslate';
 import { PartyChips } from './PartyChips';
 import { useOpenStays } from './useOpenStays';
@@ -1374,6 +1375,9 @@ function LineRow({
             </p>
             {line.note ? (
               <NoteTranslate ctx={translate.ctx} storeId={translate.storeId} text={line.note} />
+            ) : null}
+            {line.itemId && (line.status === 'ready' || line.status === 'served') ? (
+              <DishRateStaff ctx={translate.ctx} lineId={line.id} name={name} />
             ) : null}
             {canVoid && !isNew ? (
               voiding ? (

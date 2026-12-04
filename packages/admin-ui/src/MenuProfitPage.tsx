@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { bangkokDate, classifyMenu, formatTHB, guestName, parseProfitReport } from '@bestie/core';
+import {
+  bangkokDate,
+  classifyMenu,
+  formatStars,
+  formatTHB,
+  guestName,
+  parseDishRatings,
+  parseProfitReport,
+} from '@bestie/core';
 import type { Quadrant } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import { Spinner } from '@bestie/ui';
@@ -39,11 +47,21 @@ export function MenuProfitPage({ ctx }: { ctx: PageContext }) {
   const data = useRemote(async () => {
     if (!canView || !storeId) throw new Error('forbidden');
     const to = bangkokDate(Date.now());
-    const r = await ctx.client.rpc('menu_profit_report', {
-      p: { store_id: storeId, from: addDays(to, -(days - 1)), to },
-    });
+    const [r, rt] = await Promise.all([
+      ctx.client.rpc('menu_profit_report', {
+        p: { store_id: storeId, from: addDays(to, -(days - 1)), to },
+      }),
+      // guest ratings of the same period (the ratings report reads at most 62 days)
+      ctx.client.rpc('dish_ratings_report', {
+        p: { store_id: storeId, from: addDays(to, -(Math.min(days, 62) - 1)), to },
+      }),
+    ]);
     if (r.error) throw new Error('load');
-    return classifyMenu(parseProfitReport(r.data));
+    const ratings = rt.error ? null : parseDishRatings(rt.data);
+    return {
+      ...classifyMenu(parseProfitReport(r.data)),
+      ratings: new Map((ratings?.items ?? []).map((i) => [i.itemId, i])),
+    };
   }, `${storeId}|${days}`);
 
   if (!canView)
@@ -103,6 +121,7 @@ export function MenuProfitPage({ ctx }: { ctx: PageContext }) {
                       t.mpMargin,
                       t.mpProfit,
                       t.mpGroup,
+                      t.mpRating,
                     ].map((h) => (
                       <th key={h} scope="col">
                         {h}
@@ -125,6 +144,20 @@ export function MenuProfitPage({ ctx }: { ctx: PageContext }) {
                       <td className="tabular">{r.profit === null ? '—' : money(r.profit)}</td>
                       <td>
                         <span className={`badge quad-${r.quadrant}`}>{names[r.quadrant]}</span>
+                      </td>
+                      <td className="tabular">
+                        {(() => {
+                          const g = e.ratings.get(r.itemId);
+                          if (!g || g.avgX100 === null) return '—';
+                          return (
+                            <>
+                              {`${formatStars(g.avgX100)} (${g.count})`}{' '}
+                              {g.flagged ? (
+                                <span className="badge badge-warn">{t.drFlagged}</span>
+                              ) : null}
+                            </>
+                          );
+                        })()}
                       </td>
                     </tr>
                   ))}

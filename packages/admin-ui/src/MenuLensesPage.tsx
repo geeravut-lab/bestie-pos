@@ -12,12 +12,16 @@ import { errorText, useI18n } from '@bestie/i18n';
 import { Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { AddonsLens } from './AddonsLens';
+import { DishRatingsLens } from './DishRatingsLens';
 import { bpsToPct } from './StockLots';
 import { tx } from './stockInput';
 import { useRemote } from './useRemote';
 
-type Tab = 'kitchen' | 'pairs' | 'lost' | 'prices' | 'voids';
-const TABS: readonly Tab[] = ['kitchen', 'pairs', 'lost', 'prices', 'voids'];
+type Tab = 'kitchen' | 'pairs' | 'lost' | 'prices' | 'voids' | 'addons' | 'ratings';
+const TABS: readonly Tab[] = ['kitchen', 'pairs', 'lost', 'prices', 'voids', 'addons', 'ratings'];
+/** tabs with their own report (migration 110); the others read `menu_lenses` */
+const OWN: readonly Tab[] = ['addons', 'ratings'];
 const today = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
 const shift = (iso: string, days: number) => {
@@ -41,12 +45,16 @@ export function MenuLensesPage({ ctx }: { ctx: PageContext }) {
   const day = today();
   const [from, setFrom] = useState(shift(day, -29));
   const [to, setTo] = useState(day);
-  const data = useRemote(async () => {
-    if (!storeId) return null;
-    const r = await ctx.client.rpc('menu_lenses', { p: { store_id: storeId, from, to } });
-    if (r.error) throw new Error('load');
-    return parseMenuLenses(r.data);
-  }, `${storeId}:${from}:${to}`);
+  const own = OWN.includes(tab);
+  const data = useRemote(
+    async () => {
+      if (!storeId || own) return null;
+      const r = await ctx.client.rpc('menu_lenses', { p: { store_id: storeId, from, to } });
+      if (r.error) throw new Error('load');
+      return parseMenuLenses(r.data);
+    },
+    `${storeId}:${from}:${to}:${own ? 'own' : 'lenses'}`,
+  );
   if (!canSee || !storeId)
     return (
       <div className="admin-page">
@@ -72,6 +80,8 @@ export function MenuLensesPage({ ctx }: { ctx: PageContext }) {
     lost: t.mlLostHelp,
     prices: t.mlPricesHelp,
     voids: t.mlVoidsHelp,
+    addons: t.mlAddonsHelp,
+    ratings: t.mlRatingsHelp,
   };
 
   const kitchen = (rep?.items ?? [])
@@ -130,7 +140,16 @@ export function MenuLensesPage({ ctx }: { ctx: PageContext }) {
         </div>
       </div>
       <p className="muted">{help[tab]}</p>
-      {data.status === 'loading' ? (
+      {own ? (
+        <section className="card admin-card">
+          {tab === 'addons' ? (
+            <AddonsLens ctx={ctx} storeId={storeId} from={from} to={to} />
+          ) : (
+            <DishRatingsLens ctx={ctx} storeId={storeId} from={from} to={to} />
+          )}
+        </section>
+      ) : null}
+      {!own && data.status === 'loading' ? (
         <p className="sso-working" role="status">
           <Spinner /> {t.loading}
         </p>

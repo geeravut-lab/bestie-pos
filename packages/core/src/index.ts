@@ -93,3 +93,5 @@ export * from './labour';
 export * from './vendorPrices';
 export * from './growth';
 export * from './till';
+export * from './addonsRatings';
+export * from './fridgeKpi';

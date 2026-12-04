@@ -27,7 +27,35 @@ describe('<ShopInfo>', () => {
     mount(<ShopInfo token="t" ai={false} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Wifi' }));
     expect(screen.getByText('Password 1234')).toBeTruthy();
-    expect(screen.queryByLabelText(/Ask about the shop/)).toBeNull(); // no AI box without the module
+  });
+  it('without the assistant the box still searches the cards by their own words (no AI call)', async () => {
+    const f = route({ available: true, cards: [] });
+    vi.stubGlobal('fetch', f);
+    mount(<ShopInfo token="t" ai={false} />);
+    await screen.findByRole('button', { name: 'Wifi' });
+    fireEvent.change(screen.getByLabelText(/ask about the shop/i), { target: { value: 'wifi' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText('Password 1234')).toBeTruthy();
+    expect(f.mock.calls.some(([u]) => String(u) === '/api/guest/info-ask')).toBe(false);
+  });
+  it('finds dishes first and opens the one the guest taps', async () => {
+    vi.stubGlobal('fetch', route({ available: false }));
+    const open = vi.fn();
+    mount(
+      <ShopInfo
+        token="t"
+        ai={false}
+        findDishes={(q) =>
+          q === 'curry' ? [{ id: 'd1', name: 'Green curry', price: '฿120.00' }] : []
+        }
+        onOpenDish={open}
+      />,
+    );
+    await screen.findByRole('button', { name: 'Wifi' });
+    fireEvent.change(screen.getByLabelText(/ask about the shop/i), { target: { value: 'curry' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Green curry/ }));
+    expect(open).toHaveBeenCalledWith('d1');
   });
   it('shows nothing when the shop wrote no cards', async () => {
     vi.stubGlobal(
@@ -42,7 +70,7 @@ describe('<ShopInfo>', () => {
     vi.stubGlobal('fetch', route({ available: true, cards: [CARDS[1]] }));
     mount(<ShopInfo token="t" ai />);
     await screen.findByRole('button', { name: 'Wifi' });
-    fireEvent.change(screen.getByLabelText(/Ask about the shop/), {
+    fireEvent.change(screen.getByLabelText(/ask about the shop/i), {
       target: { value: 'when do you open' },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Find' }));
@@ -53,7 +81,7 @@ describe('<ShopInfo>', () => {
     vi.stubGlobal('fetch', route({ available: true, cards: [] }));
     mount(<ShopInfo token="t" ai />);
     await screen.findByRole('button', { name: 'Wifi' });
-    fireEvent.change(screen.getByLabelText(/Ask about the shop/), {
+    fireEvent.change(screen.getByLabelText(/ask about the shop/i), {
       target: { value: 'parking?' },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Find' }));

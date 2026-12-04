@@ -1,6 +1,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router';
+import { ScrollToTop } from './ScrollToTop';
 import { brandImageUrl } from '@bestie/core';
 import type { Brand } from '@bestie/core';
 import { I18nProvider, useI18n } from '@bestie/i18n';
@@ -236,6 +237,7 @@ export function AppRoot(props: AppRootProps) {
       <BrandProvider logoSrc={brandImageUrl('logo', props.brand?.logo)}>
         <DocumentBrand brand={props.brand} />
         <BrowserRouter>
+          <ScrollToTop />
           <Frame {...props} />
         </BrowserRouter>
       </BrandProvider>

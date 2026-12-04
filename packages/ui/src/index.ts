@@ -43,3 +43,4 @@ export {
 export type { ScanFormat, ScanDetector } from './scanEngine';
 export { PickOrType } from './PickOrType';
 export type { PickOrTypeProps } from './PickOrType';
+export { ScrollToTop } from './ScrollToTop';

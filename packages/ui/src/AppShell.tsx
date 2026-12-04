@@ -48,8 +48,12 @@ export type ShellProps = {
 };
 
 /** Every id the role can reach, in a stable order: home first, then bar items, then the rest. */
-export function roleNavIds(role: AppRole, platformAdmin = false): ArtId[] {
-  const l = layoutFor(role, platformAdmin);
+export function roleNavIds(
+  role: AppRole,
+  platformAdmin = false,
+  permissions: readonly string[] | null = null,
+): ArtId[] {
+  const l = layoutFor(role, platformAdmin, permissions);
   return [...new Set<ArtId>(['home', ...l.tabs, ...(l.center ? [l.center] : []), ...l.cards])];
 }
 
@@ -125,12 +129,12 @@ export function AppShell({
   const [moreOpen, setMoreOpen] = useState(false);
   const sheet = useBackClosableSheet(moreOpen, () => setMoreOpen(false));
 
-  const layout = layoutFor(role, platformAdmin);
+  const layout = layoutFor(role, platformAdmin, ctx.permissions ?? null);
   const disabled = ungatePlatform(disabledNavIds(ctx), platformAdmin);
   const active = activeNavId(path);
   const pendingId = pendingPath ? activeNavId(pendingPath) : undefined;
   // switched-off modules are left out of the lists (the bottom-bar tabs keep their place and turn grey)
-  const more = idsForMode(moreItems(role, platformAdmin), workMode).filter(
+  const more = idsForMode(moreItems(role, platformAdmin, ctx.permissions ?? null), workMode).filter(
     (id) => !disabled.has(id),
   );
   const moreActive = active !== undefined && more.includes(active);
@@ -164,9 +168,10 @@ export function AppShell({
   };
 
   // sidebar: home first, then the role's pages in their groups (switched-off modules left out)
-  const sideIds = idsForMode(roleNavIds(role, platformAdmin), workMode).filter(
-    (id) => !disabled.has(id),
-  );
+  const sideIds = idsForMode(
+    roleNavIds(role, platformAdmin, ctx.permissions ?? null),
+    workMode,
+  ).filter((id) => !disabled.has(id));
   const sideGroups: { group: NavGroup | null; ids: ArtId[] }[] = [
     { group: null, ids: sideIds.filter((id) => id === 'home') },
     ...groupNavIds(

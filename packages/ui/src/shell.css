@@ -1054,6 +1054,25 @@ a.nav-card[aria-busy='true'] {
   border-radius: var(--bp-radius-control);
   background: var(--bp-surface);
 }
+/* the stock item someone is working on, and the one box opened under it (owner report 4 Dec 2026) */
+.member-row.stock-active {
+  border: 2px solid var(--bp-gold);
+  box-shadow: 0 0 0 3px var(--bp-sun);
+}
+.stock-panel {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding: 0.5rem;
+  border: 2px solid var(--bp-gold);
+  border-radius: var(--bp-radius-control);
+  background: var(--bp-bg);
+}
+.stock-panel > .card,
+.stock-panel > section,
+.stock-panel > form {
+  margin: 0;
+}
 .member-row .btn,
 .module-row .btn {
   min-height: 2.15rem;

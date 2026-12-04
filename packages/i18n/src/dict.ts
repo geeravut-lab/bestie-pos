@@ -2127,6 +2127,8 @@ const th = {
   soTolerance: 'ส่วนต่างที่ยอมรับได้เมื่อนับ (%) ว่าง = ไม่ตรวจ',
   soTare: 'น้ำหนักภาชนะเปล่า (กรัม) ใช้ชั่งของที่เปิดใช้แล้ว',
   soShelfClass: 'กลุ่มอายุของ',
+  stockUnsaved:
+    'กล่องนี้มีการแก้ไขที่ยังไม่ได้บันทึก — กด บันทึก หรือถ้าจะไม่เอาการแก้ไขนี้ กด ยกเลิก / ปิด ในกล่องนี้ก่อน แล้วจึงเปิดอย่างอื่น',
   rbOpen: 'รับของหลายรายการ (ใบส่งของ / ตลาด)',
   rbTitle: 'รับของหลายรายการ',
   rbIntro:
@@ -6597,6 +6599,8 @@ const en = {
   soTolerance: 'Acceptable count difference (%), empty = not checked',
   soTare: 'Empty container weight (g), to weigh an opened one',
   soShelfClass: 'Shelf-life class',
+  stockUnsaved:
+    'This box has changes that are not saved yet. Save them, or press Cancel / Close in this box to drop them, before opening something else.',
   rbOpen: 'Receive several items (delivery note / market)',
   rbTitle: 'Receive several items',
   rbIntro:

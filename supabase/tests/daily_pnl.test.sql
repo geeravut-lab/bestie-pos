@@ -174,4 +174,15 @@ do $$ begin
   if not exists (select 1 from public.app_notifications where kind = 'pnl.alert') then raise exception 'FAIL a loss yesterday tells the managers'; end if;
   raise notice 'PASS a loss yesterday tells the managers';
 end $$;
+-- migration 103: a bill closed on an offline till 3 days ago and synced now belongs to the day it was ISSUED, cost and all
+select t_sell('77777777-7777-7777-7777-777777777777', 'A004', (select v from t_out where k='dish'), 1);
+insert into public.receipts (org_id, store_id, order_id, number, seller_name, branch_code, vat_registered, vat_bps, service_bps, price_mode, subtotal, service_charge, vat, net_before_vat, total, payable, issued_at)
+select (select v::uuid from t_out where k='org'), (select v::uuid from t_out where k='store'), '77777777-7777-7777-7777-777777777777', 'A-000004', 'Acme', '00000', false, 0, 0, 'inclusive', 100000, 0, 0, 100000, 100000, 100000, now() - interval '3 days';
+select t_val(:'O', 'authenticated', 'pnl3', $$select public.daily_pnl(jsonb_build_object('store_id', (select v from t_out where k='store'), 'from', (now() at time zone 'Asia/Bangkok')::date - 3, 'to', (now() at time zone 'Asia/Bangkok')::date))::text$$);
+do $$ declare r jsonb := (select v::jsonb from t_out where k='pnl3');
+begin
+  if (r -> 'days' -> 0 ->> 'sales')::bigint <> 100000 or (r -> 'days' -> 0 ->> 'food_cost')::bigint <> 30000 then raise exception 'FAIL offline bill day %', r -> 'days' -> 0; end if;
+  if (r -> 'days' -> 3 ->> 'sales')::bigint <> 100000 or (r -> 'days' -> 3 ->> 'food_cost')::bigint <> 30000 then raise exception 'FAIL today changed %', r -> 'days' -> 3; end if;
+  raise notice 'PASS an offline bill counts on the day it was issued, with its food cost';
+end $$;
 select 'ALL DAILY PNL TESTS PASSED';

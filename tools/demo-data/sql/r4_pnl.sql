@@ -16,12 +16,13 @@ begin
   if demo.store(ik) is null then raise notice 'pnl step skipped: run setup first'; return; end if;
 
   for r in select * from (values
-    ('ค่าเช่าร้าน', 'rent', 'monthly', 4500000, null::int, null::int),
-    ('เงินเดือนพนักงาน', 'salary', 'monthly', 12000000, null, null),
-    ('ค่าแก๊สและไฟฟ้า', 'utilities', 'monthly', 1200000, null, null),
+    ('ค่าเช่าร้าน', 'rent', 'monthly', 1200000, null::int, null::int),
+    ('เงินเดือนพนักงาน', 'salary', 'monthly', 4500000, null, null),
+    ('ค่าแก๊สและไฟฟ้า', 'utilities', 'monthly', 600000, null, null),
     ('อาหารพนักงาน (ต่อคนต่อวัน)', 'staff_meal', 'per_head', 6000, null, null),
     ('ค่าธรรมเนียมบัตร / QR', 'card_fees', 'pct_sales', null, 220, null),
-    ('ซ่อมตู้เย็น', 'repairs', 'one_off', 350000, null, -1)
+    ('ซ่อมตู้เย็น', 'repairs', 'one_off', 350000, null, -1),
+    ('เผื่อของเสีย (% ของยอดซื้อ)', 'waste', 'pct_purchases', null, 40, null)
   ) as t(name, category, driver, amount, bps, day_offset) loop
     if not exists (select 1 from public.shop_expenses where store_id = demo.store(ik) and name = r.name) then
       perform demo.run(oa, format($q$insert into public.shop_expenses (org_id, store_id, name, category, driver, amount, bps, on_date, from_date)
@@ -35,12 +36,12 @@ begin
 
   if not exists (select 1 from public.store_pnl_settings where store_id = demo.store(ik)) then
     perform demo.run(oa, format($q$insert into public.store_pnl_settings (store_id, org_id, food_cost_target_bps, net_margin_target_bps, waste_low_bps, waste_high_bps, win_rule, incentive_per_day, alerts)
-      values (%L, %L, 3500, 1000, 30, 50, 'food_cost', 50000, true)$q$, demo.store(ik), demo.org()));
+      values (%L, %L, 3500, 1000, 30, 50, 'both', 50000, true)$q$, demo.store(ik), demo.org()));
   end if;
 
-  -- the team's time clock over the last 14 days (a day off each now and then), only where the person has none that day
+  -- the team's time clock over the last 31 days (a day off each now and then), only where the person has none that day
   for v_staff in select s.id from public.staff s where s.org_id = demo.org() and s.active and s.store_id = demo.store(ik) loop
-    for d in 1..14 loop
+    for d in 1..31 loop
       continue when (abs(hashtext(v_staff::text || d::text)) % 7) = 0;
       if not exists (select 1 from public.time_entries t where t.staff_id = v_staff
                        and (t.clock_in at time zone 'Asia/Bangkok')::date = (now() at time zone 'Asia/Bangkok')::date - d) then

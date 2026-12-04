@@ -1,6 +1,8 @@
 /**
  * Realistic photos for the big home cards (owner order 3 Dec 2026): the roles whose home shows big cards (cashier,
- * waiter, kitchen, guest) see these instead of the drawn illustrations. Made with Canva's image generator in the
+ * waiter, kitchen, guest) see these instead of the drawn illustrations. Since 4 Dec also the platform administrator's
+ * cards (a platform administrator working as a till role sees them as big cards) and the back-office cards a role the
+ * shop made itself may get (stock, menu, reports). Made with Canva's image generator in the
  * theme's colours (navy, emerald, ivory, gold), no people's faces and no text. A picture the platform administrator
  * uploads for a card (/admin/cards) still wins; a card without a photo keeps its drawing.
  */
@@ -26,6 +28,16 @@ import guestMenuPhoto from './cards/guestMenu.webp';
 import passPhoto from './cards/pass.webp';
 import bookPhoto from './cards/book.webp';
 import payPhoto from './cards/pay.webp';
+import brandingPhoto from './cards/branding.webp';
+import flagsPhoto from './cards/flags.webp';
+import aiPhoto from './cards/ai.webp';
+import linePhoto from './cards/line.webp';
+import analyticsPhoto from './cards/analytics.webp';
+import platformAdminsPhoto from './cards/platformAdmins.webp';
+import orgMembersPhoto from './cards/orgMembers.webp';
+import stockPhoto from './cards/stock.webp';
+import menuPhoto from './cards/menu.webp';
+import reportsPhoto from './cards/reports.webp';
 
 export const CARD_PHOTOS: Partial<Record<ArtId, string>> = {
   sell: sellPhoto,
@@ -49,4 +61,14 @@ export const CARD_PHOTOS: Partial<Record<ArtId, string>> = {
   pass: passPhoto,
   book: bookPhoto,
   pay: payPhoto,
+  branding: brandingPhoto,
+  flags: flagsPhoto,
+  ai: aiPhoto,
+  line: linePhoto,
+  analytics: analyticsPhoto,
+  platformAdmins: platformAdminsPhoto,
+  orgMembers: orgMembersPhoto,
+  stock: stockPhoto,
+  menu: menuPhoto,
+  reports: reportsPhoto,
 };

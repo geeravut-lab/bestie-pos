@@ -283,6 +283,8 @@ function Inner({
           legalSignOff: { cryptoTopup: false },
         },
         role: { hiddenModules: membership?.hiddenModules ?? [] },
+        // a role the shop made itself: its own rights decide its cards (a stock keeper gets Stock, not the kitchen screen)
+        permissions: membership && !membership.roleBuiltIn ? membership.permissions : null,
       },
     };
   }, [env, public_, app, auth.status, my.data, membership, store]);

@@ -102,6 +102,14 @@ export async function notifyTickResponse(
     const insights = tidyHourNow(now)
       ? await callRpc(supabaseUrl, serviceRoleKey, 'generate_insights_all', {}, f).catch(() => 0)
       : 0;
+    // 06:00: lots about to expire, and on the 5th the monthly stock report is ready (one notice per shop per day)
+    const stockNotices = tidyHourNow(now)
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'stock_daily_notices', {}, f).catch(() => 0)
+      : 0;
+    // 06:00: yesterday's P&L against the shop's targets (food cost, a loss, waste above the band) — one notice per shop
+    const pnlNotices = tidyHourNow(now)
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'pnl_daily_notices', {}, f).catch(() => 0)
+      : 0;
     const cfg = lineConfig(env);
     // guests who booked online and left a LINE / e-mail contact get one reminder shortly before the appointment
     const guests = await sendGuestReminders({
@@ -164,6 +172,12 @@ export async function notifyTickResponse(
     const clockClosed = tidyNow
       ? await callRpc(supabaseUrl, serviceRoleKey, 'timeclock_autoclose', {}, f).catch(() => 0)
       : 0;
+    // delivery-note photos of goods in are kept 13 months as the purchase proof, then erased (the goods-in lines stay)
+    const receiptPhotosErased = tidyNow
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'stock_receipt_photos_cleanup', {}, f).catch(
+          () => 0,
+        )
+      : 0;
     const webhooksErased = tidyNow
       ? await callRpc(supabaseUrl, serviceRoleKey, 'webhook_cleanup', {}, f).catch(() => 0)
       : 0;
@@ -180,6 +194,8 @@ export async function notifyTickResponse(
       pmsPosted,
       casesEscalated: typeof casesEscalated === 'number' ? casesEscalated : 0,
       insights: typeof insights === 'number' ? insights : 0,
+      stockNotices: typeof stockNotices === 'number' ? stockNotices : 0,
+      pnlNotices: typeof pnlNotices === 'number' ? pnlNotices : 0,
       guestReminders: guests,
       tourReminders: tourGuests,
       marketing,
@@ -187,6 +203,7 @@ export async function notifyTickResponse(
       clockClosed: typeof clockClosed === 'number' ? clockClosed : 0,
       webhooksErased: typeof webhooksErased === 'number' ? webhooksErased : 0,
       clientPhotosErased: typeof clientPhotosErased === 'number' ? clientPhotosErased : 0,
+      receiptPhotosErased: typeof receiptPhotosErased === 'number' ? receiptPhotosErased : 0,
       hairPhotosErased: typeof photosErased === 'number' ? photosErased : 0,
       guestContactsErased: typeof contactsErased === 'number' ? contactsErased : 0,
       healthFormsErased: typeof healthErased === 'number' ? healthErased : 0,

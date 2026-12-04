@@ -312,6 +312,8 @@ export type NavContext = {
   store: StoreModuleConfig;
   device?: DeviceModuleConfig;
   role?: RoleModuleConfig;
+  /** Only for a role the shop made itself: its permissions decide which cards it gets (built-in roles have fixed layouts). */
+  permissions?: readonly string[] | null;
 };
 
 /** Is this nav item usable right now? Items without module requirements always are. */
@@ -354,16 +356,97 @@ export const PLATFORM_CARDS: readonly ArtId[] = [
   'orgMembers',
 ];
 
+/**
+ * What a page checks before it shows its content ([] = any signed-in member of the shop; 'owner' = the owner only).
+ * A page not listed here needs nothing beyond membership or is a platform page. roleAudit.test.ts holds every built-in
+ * role to it; a role the shop made itself gets its cards from it (customRoleCards).
+ */
+export const NAV_NEEDS: Partial<Record<ArtId, readonly string[] | 'owner'>> = {
+  sell: ['order.create'],
+  takeOrder: ['order.create'],
+  tables: ['order.create'],
+  queue: ['order.create'],
+  orders: ['order.create'],
+  customers: ['customer.view'],
+  shift: ['shift.open_close'],
+  receipts: [],
+  ready: [],
+  kitchen: ['kds.use'],
+  calendar: ['order.create'],
+  waitlist: ['order.create'],
+  tours: ['order.create'],
+  karaoke: ['order.create'],
+  folio: ['order.create'],
+  translate: ['order.create'],
+  timeclock: [],
+  menu: ['menu.edit'],
+  stock: ['stock.view'],
+  stamps: ['menu.edit'],
+  marketing: ['menu.edit'],
+  staff: ['staff.manage'],
+  reports: ['report.view'],
+  credit: ['report.view'],
+  points: ['customer.view'],
+  dashboard: ['report.view'],
+  ai: ['report.view'],
+  audit: ['audit.view'],
+  modules: 'owner',
+  devices: 'owner',
+  billing: 'owner',
+  hub: 'owner',
+};
+/** Back-office pages a role the shop made itself is given when it holds their rights (a stock keeper gets Stock). */
+const CUSTOM_EXTRA_CARDS: readonly ArtId[] = ['stock', 'menu', 'reports', 'customers'];
+
+const allowed = (id: ArtId, permissions: readonly string[]): boolean => {
+  const need = NAV_NEEDS[id];
+  if (need === undefined) return true;
+  if (need === 'owner') return false;
+  return need.every((p) => permissions.includes(p));
+};
+
+/** The cards of a role the shop made itself: its closest built-in layout without what it may not open, plus what its rights open. */
+export function customRoleCards(base: readonly ArtId[], permissions: readonly string[]): ArtId[] {
+  const kept = base.filter((id) => allowed(id, permissions));
+  const extra = CUSTOM_EXTRA_CARDS.filter((id) => !kept.includes(id) && allowed(id, permissions));
+  // the work this role exists for comes first (a stock keeper's Stock before the time clock)
+  return [...extra.filter((id) => !base.includes(id)), ...kept];
+}
+
 /** The cards of a role; a platform administrator also gets the platform pages next to the ones of their shop role. */
-export function layoutFor(role: AppRole, platformAdmin = false): RoleLayout {
-  const base = ROLE_LAYOUT[role];
+export function layoutFor(
+  role: AppRole,
+  platformAdmin = false,
+  permissions: readonly string[] | null = null,
+): RoleLayout {
+  const own = ROLE_LAYOUT[role];
+  let base: RoleLayout = own;
+  if (permissions) {
+    const cards = customRoleCards(own.cards, permissions);
+    // a tab it may not open gives its place to one of its own cards (the bar keeps its three slots)
+    const spare = cards.filter((id) => !own.tabs.includes(id));
+    const [a, b, c] = own.tabs.map((id) =>
+      allowed(id, permissions) ? id : (spare.shift() ?? 'home'),
+    );
+    const { center, ...rest } = own;
+    base = {
+      ...rest,
+      ...(center && allowed(center, permissions) ? { center } : {}),
+      tabs: [a!, b!, c!],
+      cards,
+    };
+  }
   if (!platformAdmin) return base;
   return { ...base, cards: [...new Set<ArtId>([...base.cards, ...PLATFORM_CARDS])] };
 }
 
 /** Items shown in the "More" sheet = everything the role can reach that is not already a tab / the centre action. */
-export function moreItems(role: AppRole, platformAdmin = false): ArtId[] {
-  const layout = layoutFor(role, platformAdmin);
+export function moreItems(
+  role: AppRole,
+  platformAdmin = false,
+  permissions: readonly string[] | null = null,
+): ArtId[] {
+  const layout = layoutFor(role, platformAdmin, permissions);
   const shown = new Set<ArtId>([...layout.tabs, ...(layout.center ? [layout.center] : [])]);
   return layout.cards.filter((id) => !shown.has(id));
 }

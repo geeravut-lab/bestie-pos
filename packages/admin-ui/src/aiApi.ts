@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { parseFood, parseRecipeDraft } from '@bestie/core';
-import type { AskPreset, DietTag, RecipeDraft } from '@bestie/core';
+import { parseDeliveryNote, parseFood, parseRecipeDraft } from '@bestie/core';
+import type { AskPreset, DeliveryNote, DietTag, RecipeDraft } from '@bestie/core';
 import { AppError } from '@bestie/i18n';
 
 /** Call /api/ai with the signed-in admin's JWT. Only a code ever reaches the screen, never a provider message. */
@@ -212,4 +212,40 @@ export async function draftRecipe(
   if (!b || b.available !== true) return { available: false };
   const draft = parseRecipeDraft(JSON.stringify({ portions: b.portions, lines: b.lines }));
   return draft ? { available: true, draft } : { available: false };
+}
+
+export type DeliveryNoteAnswer = { available: true; note: DeliveryNote } | { available: false };
+
+/** Ask for a DRAFT of goods-in lines from a delivery-note photo (stock.manage). Nothing is received: a person ticks every line. */
+export async function readDeliveryNote(
+  client: SupabaseClient,
+  storeId: string,
+  photo: { mime: string; base64: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<DeliveryNoteAnswer> {
+  const { data } = await client.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AppError('err_forbidden');
+  const res = await fetchImpl('/api/stock/delivery-note', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ store_id: storeId, mime: photo.mime, data: photo.base64 }),
+  });
+  if (res.status === 403) throw new AppError('err_forbidden');
+  if (res.status === 429) throw new AppError('err_rate_limited');
+  if (!res.ok) throw new AppError('err_unknown');
+  const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!b || b.available !== true) return { available: false };
+  const note = parseDeliveryNote(
+    JSON.stringify({
+      supplier: b.supplier,
+      date: b.date,
+      lines: (b.lines as unknown[] | undefined)?.map((l) => {
+        const x = l as { total?: unknown };
+        // the server sends totals in satang; parseDeliveryNote reads baht
+        return { ...(l as object), total: typeof x.total === 'number' ? x.total / 100 : null };
+      }),
+    }),
+  );
+  return note ? { available: true, note } : { available: false };
 }

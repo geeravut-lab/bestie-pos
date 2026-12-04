@@ -135,6 +135,9 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
     <div className="admin-page">
       <h1>{t.repTitle}</h1>
       <div className="actions">
+        <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/pnl')}>
+          {t.pnlLink}
+        </button>
         {(shops.data?.length ?? 0) > 1 ? (
           <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/hq')}>
             {t.hqLink}

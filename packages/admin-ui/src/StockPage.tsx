@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   costedItems,
   dishCost,
@@ -52,12 +52,25 @@ import {
   ShopCostSettings,
 } from './StockRecipeExtras';
 import { OptionsTab } from './StockOptions';
+import { ReceiveBatch } from './ReceiveBatch';
+import { CountsTab, ExpiryTab, ItemOpsSettings, PlacesTab, ReportsTab } from './StockOps';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
 import { fromCost1000, toCost1000, tx } from './stockInput';
 import { useRemote } from './useRemote';
 
-type Tab = 'items' | 'recipes' | 'suppliers' | 'orders' | 'transfers' | 'options' | 'history';
+type Tab =
+  | 'items'
+  | 'recipes'
+  | 'places'
+  | 'counts'
+  | 'expiry'
+  | 'reports'
+  | 'suppliers'
+  | 'orders'
+  | 'transfers'
+  | 'options'
+  | 'history';
 type MenuRow = { id: string; name: { th: string; en?: string }; prices: { base?: number } };
 type Move = {
   id: string;
@@ -137,6 +150,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
             .from('stock_lots')
             .select('*')
             .eq('store_id', storeId)
+            .is('place_id', null)
             .gt('qty_left', 0)
             .order('received_at'),
           ctx.client.from('prep_lines').select('*').eq('store_id', storeId),
@@ -225,7 +239,19 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       {note ? <Notice kind="success">{note}</Notice> : null}
       <div className="tabs" role="tablist">
         {(
-          ['items', 'recipes', 'suppliers', 'orders', 'transfers', 'options', 'history'] as const
+          [
+            'items',
+            'recipes',
+            'places',
+            'counts',
+            'expiry',
+            'reports',
+            'suppliers',
+            'orders',
+            'transfers',
+            'options',
+            'history',
+          ] as const
         ).map((k) => (
           <button
             key={k}
@@ -273,6 +299,28 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           done={done}
         />
       ) : null}
+      {d && (tab === 'places' || tab === 'counts' || tab === 'expiry' || tab === 'reports')
+        ? (() => {
+            const common = {
+              ctx,
+              storeId: storeId!,
+              items: d.items,
+              canEdit,
+              money,
+              fail,
+              done,
+            };
+            return tab === 'places' ? (
+              <PlacesTab {...common} />
+            ) : tab === 'counts' ? (
+              <CountsTab {...common} />
+            ) : tab === 'expiry' ? (
+              <ExpiryTab {...common} />
+            ) : (
+              <ReportsTab {...common} />
+            );
+          })()
+        : null}
       {d && tab === 'suppliers' ? (
         <SuppliersTab ctx={ctx} storeId={storeId!} canEdit={canEdit} fail={fail} done={done} />
       ) : null}
@@ -366,6 +414,7 @@ function ItemsTab({
   const { t, lang } = useI18n();
   const [receive, setReceive] = useState<{ item: StockItem; pack?: string } | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+  const [batch, setBatch] = useState(false);
   const detailItem = d.items.find((i) => i.id === detail);
   const [form, setForm] = useState<{
     id: string | null;
@@ -391,6 +440,45 @@ function ItemsTab({
     reason?: string;
   } | null>(null);
   const [problem, setProblem] = useState(false);
+  const [panel, setPanel] = useState<{
+    id: string;
+    kind: 'detail' | 'receive' | 'edit' | 'add' | (typeof KINDS)[number];
+  } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [warn, setWarn] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (panel) panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [panel]);
+  const closePanel = () => {
+    setDetail(null);
+    setReceive(null);
+    setMv(null);
+    setForm(null);
+    setProblem(false);
+    setPanel(null);
+    setDirty(false);
+    setWarn(false);
+  };
+  /** Open one panel (and close any other). Changes not saved yet keep the open panel and say so instead. */
+  const openPanel = (next: NonNullable<typeof panel>, apply: () => void) => {
+    if (panel && dirty) {
+      setWarn(true);
+      panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    const same = panel?.id === next.id && panel.kind === next.kind;
+    closePanel();
+    if (same) return; // the same button again closes it
+    apply();
+    setPanel(next);
+  };
+  /** Something inside the open panel was saved: it stays open and has no unsaved change any more. */
+  const saved = () => {
+    setDirty(false);
+    setWarn(false);
+    done();
+  };
 
   const saveItem = async () => {
     if (!form) return;
@@ -432,7 +520,7 @@ function ItemsTab({
           .from('stock_items')
           .insert({ org_id: ctx.orgId, store_id: storeId, ...values });
     if (r.error) return fail(r.error.code);
-    setForm(null);
+    closePanel();
     done();
   };
   const saveMove = async () => {
@@ -452,7 +540,7 @@ function ItemsTab({
       },
     });
     if (error) return fail(error.code);
-    setMv(null);
+    closePanel();
     done();
   };
 
@@ -465,156 +553,53 @@ function ItemsTab({
     if (!it) return setScanMsg(t.stockScanNone);
     setScanMsg(null);
     setScan('');
-    if (canEdit) setReceive({ item: it, ...(pack ? { pack: pack.id } : {}) });
+    if (canEdit)
+      openPanel({ id: it.id, kind: 'receive' }, () =>
+        setReceive({ item: it, ...(pack ? { pack: pack.id } : {}) }),
+      );
     else setScanMsg(localizedName(it.name, lang));
   };
 
-  return (
-    <>
-      <p className="tabular">
-        <strong>
-          {fmt(t.stockValue, {
-            amount: money(d.lots.length > 0 ? lotsOnHand(d.lots).value : stockValue(d.items)),
-          })}
-        </strong>
-      </p>
-      <form className="filters" onSubmit={(e) => e.preventDefault()}>
-        <div className="form-row">
-          <label className="label" htmlFor="st-scan">
-            {t.stockScan}
-          </label>
-          <input
-            id="st-scan"
-            className="field tabular"
-            autoComplete="off"
-            value={scan}
-            onChange={(e) => setScan(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                findByCode();
-              }
-            }}
+  // ONE panel at a time, opened right under the item it belongs to (owner report 4 Dec 2026); a panel with
+  // changes that are not saved yet keeps its place until the person saves or presses Cancel / Close in it
+  const panelContent = (): React.ReactNode => {
+    if (!panel) return null;
+    if (panel.kind === 'detail' && detailItem)
+      return (
+        <>
+          <StockItemDetail
+            key={detailItem.id}
+            ctx={ctx}
+            storeId={storeId}
+            item={detailItem}
+            packs={d.packs}
+            recipes={d.recipes}
+            menu={d.menu}
+            items={d.items}
+            costed={d.costed}
+            prepLines={d.prepLines}
+            canEdit={canEdit}
+            money={money}
+            onClose={closePanel}
+            onDone={saved}
+            onOpenDish={onOpenDish}
+            fail={fail}
           />
-        </div>
-        <button type="button" className="btn btn-secondary" onClick={findByCode}>
-          {t.stockScanGo}
-        </button>
-      </form>
-      {scanMsg ? <Notice kind="info">{scanMsg}</Notice> : null}
-      {d.items.length === 0 ? <p className="muted">{t.stockEmpty}</p> : null}
-      <CountSheet items={d.items} shop={d.shop} />
-      {canEdit ? (
-        <StockImport ctx={ctx} storeId={storeId} money={money} fail={fail} done={done} />
-      ) : null}
-      <ul className="member-list">
-        {d.items.map((i) => {
-          const q = splitQty(i.quantity, i.unit);
-          return (
-            <li key={i.id} className="member-row">
-              <div className="member-head">
-                <strong>{localizedName(i.name, lang)}</strong>
-                <span className="tabular">
-                  {q.value} {tx(t, `stockU_${q.unit}`)}
-                </span>
-                {i.kind === 'prep' ? <span className="badge">{t.ppPrepTag}</span> : null}
-                {i.quantity < 0 && !isSimplePrep(i) ? (
-                  <span className="badge">{t.stockNegative}</span>
-                ) : isLow(i) ? (
-                  <span className="badge">{t.stockLow}</span>
-                ) : null}
-              </div>
-              <p className="muted">
-                {fmt(t.stockCostPer, {
-                  amount: money(fromCost1000(i.costPer1000, i.unit)),
-                  unit: tx(t, `stockPer_${i.unit}`),
-                })}
-                {i.yieldBps < 10_000
-                  ? ` · ${fmt(t.slYieldTag, { pct: bpsToPct(i.yieldBps) })}`
-                  : ''}
-              </p>
-              <div className="actions">
-                <button type="button" className="btn btn-secondary" onClick={() => setDetail(i.id)}>
-                  {fmt(t.slUsedIn, {
-                    n: String(
-                      new Set(d.recipes.filter((r) => r.itemId === i.id).map((r) => r.menuItemId))
-                        .size,
-                    ),
-                  })}{' '}
-                  · {t.slDetails}
-                </button>
-              </div>
-              {canEdit ? (
-                <div className="actions">
-                  {KINDS.map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() =>
-                        k === 'receive'
-                          ? setReceive({ item: i })
-                          : setMv({
-                              item: i,
-                              kind: k,
-                              qty: '',
-                              unit: inputUnitsFor(i.unit)[inputUnitsFor(i.unit).length - 1]!,
-                              cost: '',
-                              note: '',
-                            })
-                      }
-                    >
-                      {tx(t, `stockKind_${k}`)}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      const low = splitQty(i.lowAt, i.unit);
-                      setForm({
-                        id: i.id,
-                        th: i.name.th,
-                        en: i.name.en ?? '',
-                        unit: i.unit,
-                        cost: priceInputValue(fromCost1000(i.costPer1000, i.unit)),
-                        low: low.value,
-                        barcode: i.barcode ?? '',
-                        kind: i.kind === 'prep' ? (i.prepMode ?? 'simple') : 'raw',
-                        batch: i.batchQty ? splitQty(i.batchQty, i.unit).value : '',
-                        hidden: i.hidden === true,
-                      });
-                    }}
-                  >
-                    {t.stockEdit}
-                  </button>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {detailItem ? (
-        <StockItemDetail
-          key={detailItem.id}
-          ctx={ctx}
-          storeId={storeId}
-          item={detailItem}
-          packs={d.packs}
-          recipes={d.recipes}
-          menu={d.menu}
-          items={d.items}
-          costed={d.costed}
-          prepLines={d.prepLines}
-          canEdit={canEdit}
-          money={money}
-          onClose={() => setDetail(null)}
-          onDone={done}
-          onOpenDish={onOpenDish}
-          fail={fail}
-        />
-      ) : null}
-      {receive ? (
+          {!isSimplePrep(detailItem) ? (
+            <ItemOpsSettings
+              key={`ops-${detailItem.id}`}
+              ctx={ctx}
+              storeId={storeId}
+              item={detailItem}
+              canEdit={canEdit}
+              fail={fail}
+              done={saved}
+            />
+          ) : null}
+        </>
+      );
+    if (panel.kind === 'receive' && receive)
+      return (
         <ReceiveForm
           key={`${receive.item.id}:${receive.pack ?? ''}`}
           ctx={ctx}
@@ -622,15 +607,16 @@ function ItemsTab({
           packs={d.packs}
           {...(receive.pack ? { initialPack: receive.pack } : {})}
           money={money}
-          onClose={() => setReceive(null)}
+          onClose={closePanel}
           onDone={() => {
-            setReceive(null);
+            closePanel();
             done();
           }}
           fail={fail}
         />
-      ) : null}
-      {mv ? (
+      );
+    if ((panel.kind === 'waste' || panel.kind === 'adjust' || panel.kind === 'count') && mv)
+      return (
         <form
           className="card admin-card auth-form"
           onSubmit={(e) => e.preventDefault()}
@@ -719,13 +705,14 @@ function ItemsTab({
             <AsyncButton type="submit" onClick={saveMove}>
               {t.stockSaveMove}
             </AsyncButton>
-            <button type="button" className="btn btn-secondary" onClick={() => setMv(null)}>
+            <button type="button" className="btn btn-secondary" onClick={closePanel}>
               {t.menuCancel}
             </button>
           </div>
         </form>
-      ) : null}
-      {form ? (
+      );
+    if ((panel.kind === 'edit' || panel.kind === 'add') && form)
+      return (
         <form
           className="card admin-card auth-form"
           onSubmit={(e) => e.preventDefault()}
@@ -855,35 +842,210 @@ function ItemsTab({
             <AsyncButton type="submit" onClick={saveItem}>
               {t.stockSaveItem}
             </AsyncButton>
-            <button type="button" className="btn btn-secondary" onClick={() => setForm(null)}>
+            <button type="button" className="btn btn-secondary" onClick={closePanel}>
               {t.menuCancel}
             </button>
           </div>
         </form>
-      ) : canEdit ? (
+      );
+    return null;
+  };
+  const panelBox = () => (
+    <div
+      ref={panelRef}
+      className="stock-panel"
+      onChangeCapture={() => setDirty(true)}
+      onInputCapture={() => setDirty(true)}
+    >
+      {warn ? <Notice kind="error">{t.stockUnsaved}</Notice> : null}
+      {panelContent()}
+    </div>
+  );
+
+  return (
+    <>
+      <p className="tabular">
+        <strong>
+          {fmt(t.stockValue, {
+            amount: money(d.lots.length > 0 ? lotsOnHand(d.lots).value : stockValue(d.items)),
+          })}
+        </strong>
+      </p>
+      {canEdit ? (
         <div className="actions">
           <button
             type="button"
             className="btn btn-primary"
+            aria-pressed={panel?.kind === 'add'}
             onClick={() =>
-              setForm({
-                id: null,
-                th: '',
-                en: '',
-                unit: 'g',
-                cost: '',
-                low: '',
-                barcode: '',
-                kind: 'raw',
-                batch: '',
-                hidden: false,
-              })
+              openPanel({ id: 'new', kind: 'add' }, () =>
+                setForm({
+                  id: null,
+                  th: '',
+                  en: '',
+                  unit: 'g',
+                  cost: '',
+                  low: '',
+                  barcode: '',
+                  kind: 'raw',
+                  batch: '',
+                  hidden: false,
+                }),
+              )
             }
           >
             {t.stockAddItem}
           </button>
         </div>
       ) : null}
+      {panel?.kind === 'add' ? panelBox() : null}
+      <form className="filters" onSubmit={(e) => e.preventDefault()}>
+        <div className="form-row">
+          <label className="label" htmlFor="st-scan">
+            {t.stockScan}
+          </label>
+          <input
+            id="st-scan"
+            className="field tabular"
+            autoComplete="off"
+            value={scan}
+            onChange={(e) => setScan(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                findByCode();
+              }
+            }}
+          />
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={findByCode}>
+          {t.stockScanGo}
+        </button>
+      </form>
+      {scanMsg ? <Notice kind="info">{scanMsg}</Notice> : null}
+      {d.items.length === 0 ? <p className="muted">{t.stockEmpty}</p> : null}
+      <CountSheet items={d.items} shop={d.shop} />
+      {canEdit ? (
+        <StockImport ctx={ctx} storeId={storeId} money={money} fail={fail} done={done} />
+      ) : null}
+      {canEdit && !batch ? (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setBatch(true)}>
+            {t.rbOpen}
+          </button>
+        </div>
+      ) : null}
+      {batch ? (
+        <ReceiveBatch
+          ctx={ctx}
+          storeId={storeId}
+          items={d.items}
+          onClose={() => setBatch(false)}
+          onDone={done}
+        />
+      ) : null}
+      <ul className="member-list">
+        {d.items.map((i) => {
+          const q = splitQty(i.quantity, i.unit);
+          return (
+            <li
+              key={i.id}
+              className={panel?.id === i.id ? 'member-row stock-active' : 'member-row'}
+              aria-current={panel?.id === i.id ? 'true' : undefined}
+            >
+              <div className="member-head">
+                <strong>{localizedName(i.name, lang)}</strong>
+                <span className="tabular">
+                  {q.value} {tx(t, `stockU_${q.unit}`)}
+                </span>
+                {i.kind === 'prep' ? <span className="badge">{t.ppPrepTag}</span> : null}
+                {i.quantity < 0 && !isSimplePrep(i) ? (
+                  <span className="badge">{t.stockNegative}</span>
+                ) : isLow(i) ? (
+                  <span className="badge">{t.stockLow}</span>
+                ) : null}
+              </div>
+              <p className="muted">
+                {fmt(t.stockCostPer, {
+                  amount: money(fromCost1000(i.costPer1000, i.unit)),
+                  unit: tx(t, `stockPer_${i.unit}`),
+                })}
+                {i.yieldBps < 10_000
+                  ? ` · ${fmt(t.slYieldTag, { pct: bpsToPct(i.yieldBps) })}`
+                  : ''}
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => openPanel({ id: i.id, kind: 'detail' }, () => setDetail(i.id))}
+                >
+                  {fmt(t.slUsedIn, {
+                    n: String(
+                      new Set(d.recipes.filter((r) => r.itemId === i.id).map((r) => r.menuItemId))
+                        .size,
+                    ),
+                  })}{' '}
+                  · {t.slDetails}
+                </button>
+              </div>
+              {canEdit ? (
+                <div className="actions">
+                  {KINDS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="btn btn-secondary"
+                      aria-pressed={panel?.id === i.id && panel.kind === k}
+                      onClick={() =>
+                        openPanel({ id: i.id, kind: k }, () =>
+                          k === 'receive'
+                            ? setReceive({ item: i })
+                            : setMv({
+                                item: i,
+                                kind: k,
+                                qty: '',
+                                unit: inputUnitsFor(i.unit)[inputUnitsFor(i.unit).length - 1]!,
+                                cost: '',
+                                note: '',
+                              }),
+                        )
+                      }
+                    >
+                      {tx(t, `stockKind_${k}`)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    aria-pressed={panel?.id === i.id && panel.kind === 'edit'}
+                    onClick={() => {
+                      const low = splitQty(i.lowAt, i.unit);
+                      openPanel({ id: i.id, kind: 'edit' }, () =>
+                        setForm({
+                          id: i.id,
+                          th: i.name.th,
+                          en: i.name.en ?? '',
+                          unit: i.unit,
+                          cost: priceInputValue(fromCost1000(i.costPer1000, i.unit)),
+                          low: low.value,
+                          barcode: i.barcode ?? '',
+                          kind: i.kind === 'prep' ? (i.prepMode ?? 'simple') : 'raw',
+                          batch: i.batchQty ? splitQty(i.batchQty, i.unit).value : '',
+                          hidden: i.hidden === true,
+                        }),
+                      );
+                    }}
+                  >
+                    {t.stockEdit}
+                  </button>
+                </div>
+              ) : null}
+              {panel?.id === i.id ? panelBox() : null}
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

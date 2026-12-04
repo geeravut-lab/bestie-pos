@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@bestie/i18n';
 import type { StoreModuleConfig } from '@bestie/core';
 import { AppShell } from './AppShell';
-import { ROLE_LAYOUT, navSide, roleHasModes } from './nav';
+import { APP_ROLES, ROLE_LAYOUT, layoutFor, navSide, roleHasModes } from './nav';
 import { CARD_PHOTOS } from './cardPhotos';
 import { RoleHome } from './RoleHome';
 
@@ -58,6 +58,36 @@ describe('<RoleHome>', () => {
     for (const role of ['cashier', 'waiter', 'kitchen', 'guest'] as const)
       for (const id of ROLE_LAYOUT[role].cards)
         expect(CARD_PHOTOS[id], `${role}: ${id}`).toBeTruthy();
+  });
+
+  it('has a photo for every card of a big-card home, platform administrators and custom roles included (owner report 4 Dec)', () => {
+    const everything = [
+      'order.create',
+      'payment.take',
+      'customer.view',
+      'menu.edit',
+      'report.view',
+      'stock.view',
+      'kds.use',
+    ];
+    for (const role of APP_ROLES)
+      for (const pa of [false, true]) {
+        if (roleHasModes(role, pa)) continue; // owner / manager / platform: small tiles with icons
+        for (const perms of [null, everything])
+          for (const id of layoutFor(role, pa, perms).cards)
+            expect(
+              CARD_PHOTOS[id],
+              `${role}${pa ? ' + platform' : ''}${perms ? ' (custom)' : ''}: ${id}`,
+            ).toBeTruthy();
+      }
+  });
+
+  it('a role the shop made itself gets the cards its rights open (a stock keeper gets Stock first)', () => {
+    const cards = layoutFor('kitchen', false, ['stock.view', 'stock.manage']).cards;
+    expect(cards[0]).toBe('stock');
+    expect(cards).not.toContain('kitchen'); // no kds.use: the kitchen screen would refuse it
+    expect(cards).toContain('timeclock');
+    expect(layoutFor('kitchen', false, ['stock.view']).tabs).not.toContain('kitchen');
   });
 
   it('navigates on tap and shows a spinner on the pending card', async () => {

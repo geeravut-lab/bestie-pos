@@ -59,7 +59,7 @@ export function RoleHome({
   extra,
 }: RoleHomeProps) {
   const { t } = useI18n();
-  const layout = layoutFor(role, platformAdmin);
+  const layout = layoutFor(role, platformAdmin, ctx.permissions ?? null);
   const disabled = ungatePlatform(disabledNavIds(ctx), platformAdmin);
   // only what this shop uses (owner order 3 Dec 2026, round 1); the owner is told how many are hidden and where to switch them on
   const main = PROFILE_MAIN[ctx.store.profile] ?? null;

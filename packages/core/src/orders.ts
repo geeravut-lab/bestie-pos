@@ -35,6 +35,8 @@ export type LineDoc = {
   /** The price before a promotion lowered it (null = no promotion), and which promotion. Only lines that are not sent yet can carry a promotion. */
   listPrice?: Satang | null;
   promoId?: string | null;
+  /** A dish that is not on the menu, typed at the till (needs `price.override`); costed by an estimate until reviewed. */
+  offMenu?: boolean;
 };
 
 export type OrderDoc = {
@@ -68,7 +70,8 @@ export const MAX_QTY = 99;
 
 export class OrderError extends Error {
   constructor(
-    readonly code: 'closed' | 'selection' | 'quantity' | 'not_found' | 'sent_locked' | 'split',
+    readonly code:
+      'closed' | 'selection' | 'quantity' | 'not_found' | 'sent_locked' | 'split' | 'name',
     message?: string,
   ) {
     super(message ?? code);
@@ -211,6 +214,54 @@ export function addLine(
     voidReason: null,
     sentAt: null,
     createdBy: p.staffId ?? null,
+  };
+  return { ...o, lines: [...o.lines, line] };
+}
+
+/** The longest name of an off-menu dish (the database allows the same as any menu name). */
+export const OFF_MENU_NAME_MAX = 80;
+/** The highest price the till lets staff type for one off-menu dish (100,000.00). */
+export const OFF_MENU_PRICE_MAX = 10_000_000;
+
+/**
+ * A dish that is not on the menu: the person types its name and price (it needs `price.override`, checked again by the
+ * database). It never merges with another line, carries no options and goes to the station the person picks.
+ */
+export function addOffMenuLine(
+  o: OrderDoc,
+  p: {
+    lineId: string;
+    name: string;
+    unitPrice: Satang;
+    quantity: number;
+    station: 'kitchen' | 'bar' | null;
+    note?: string | null;
+    seat?: number | null;
+    staffId?: string | null;
+  },
+): OrderDoc {
+  assertOpen(o);
+  const name = p.name.trim().replace(/\s+/g, ' ');
+  if (!name || name.length > OFF_MENU_NAME_MAX) throw new OrderError('name');
+  if (!Number.isInteger(p.unitPrice) || p.unitPrice < 0 || p.unitPrice > OFF_MENU_PRICE_MAX)
+    throw new MoneyError('an off-menu price is a whole number of satang');
+  if (!Number.isInteger(p.quantity) || p.quantity < 1 || p.quantity > MAX_QTY)
+    throw new OrderError('quantity');
+  const line: LineDoc = {
+    id: p.lineId,
+    itemId: null,
+    name: { th: name },
+    unitPrice: p.unitPrice,
+    quantity: p.quantity,
+    modifiers: [],
+    note: p.note?.trim() ? p.note.trim().slice(0, 200) : null,
+    station: p.station,
+    status: 'new',
+    seat: p.seat ?? null,
+    voidReason: null,
+    sentAt: null,
+    createdBy: p.staffId ?? null,
+    offMenu: true,
   };
   return { ...o, lines: [...o.lines, line] };
 }
@@ -363,6 +414,8 @@ export function lineToRow(o: OrderDoc, l: LineDoc): Record<string, unknown> {
     created_by: l.createdBy,
     list_price: l.listPrice ?? null,
     promo_id: l.promoId ?? null,
+    // only sent when true, so a till keeps working against a database that has not got the column yet
+    ...(l.offMenu ? { off_menu: true } : {}),
   };
 }
 
@@ -409,6 +462,7 @@ export function rowsToOrder(
       createdBy: str(l.created_by),
       listPrice: int(l.list_price),
       promoId: str(l.promo_id),
+      ...(l.off_menu === true ? { offMenu: true } : {}),
     });
   }
   lines.sort((a, b) => (a.sentAt ?? '9').localeCompare(b.sentAt ?? '9'));

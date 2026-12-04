@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   addLine,
+  addOffMenuLine,
   formatTHB,
   hasUnsent,
   isOrderOpen,
@@ -77,6 +78,7 @@ import { OrderPromo, useOrderExtras } from './OrderPromo';
 import { OrderDiscount } from './OrderDiscount';
 import { OrderStamps } from './OrderStamps';
 import { DisplayFeed } from './customerDisplay';
+import { OffMenuForm } from './OffMenuForm';
 import type { DisplayMsg } from './customerDisplay';
 import { PaySheet } from './PaySheet';
 import { useSplitInfo } from './useSplitInfo';
@@ -277,6 +279,8 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   const open = isOrderOpen(order);
   const canEdit = open && (ctx.isOwner || ctx.permissions.includes('order.create'));
   const canVoid = open && (ctx.isOwner || ctx.permissions.includes('order.void'));
+  // a dish that is not on the menu needs the right to set a price (the database checks it again)
+  const canOffMenu = canEdit && (ctx.isOwner || ctx.permissions.includes('price.override'));
   const canPay =
     open && (ctx.isOwner || ctx.permissions.includes('payment.take')) && binding !== null;
   const bill = orderBill(order, billConfigFor(config, order.channel));
@@ -912,6 +916,16 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             </AsyncButton>
           ) : null}
         </div>
+        {canOffMenu ? (
+          <OffMenuForm
+            onAdd={async (p) => {
+              await apply((o) =>
+                addOffMenuLine(o, { lineId: crypto.randomUUID(), ...p, staffId: ctx.staffId }),
+              );
+              close();
+            }}
+          />
+        ) : null}
         {canEdit ? (
           <>
             {latestTicketLines(order).length > 0 ? (
@@ -1223,6 +1237,7 @@ function LineRow({
           {line.quantity}×
         </span>
         <strong>{name}</strong>
+        {line.offMenu ? <span className="badge">{t.offMenuTag}</span> : null}
         <span className="till-line-tag" data-status={line.status}>
           {tag}
         </span>

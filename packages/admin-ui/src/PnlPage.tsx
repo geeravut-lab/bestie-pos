@@ -241,10 +241,24 @@ function DaysTab({
                   <td className="tabular">{money(d.sales)}</td>
                   <td className="tabular">
                     {money(d.foodCost)} <span className="muted">{pct(d.foodCostBps)}</span>
+                    {d.offmenuEstimate > 0 ? (
+                      <span className="muted">
+                        {' '}
+                        {fmt(t.pnlOffMenuEst, { amount: money(d.offmenuEstimate) })}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="tabular">{money(d.waste)}</td>
                   <td className="tabular">{money(d.staffFood)}</td>
-                  <td className="tabular">{money(d.places)}</td>
+                  <td className="tabular">
+                    {money(d.places)}
+                    {d.events > 0 ? (
+                      <span className="muted">
+                        {' '}
+                        {fmt(t.pnlEventsPart, { amount: money(d.events) })}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="tabular">{money(d.shrinkage)}</td>
                   <td className="tabular">{money(d.expenses)}</td>
                   <td className="tabular">

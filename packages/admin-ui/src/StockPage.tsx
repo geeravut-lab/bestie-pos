@@ -933,6 +933,20 @@ function ItemsTab({
           <button type="button" className="btn" onClick={() => setBatch(true)}>
             {t.rbOpen}
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/events')}
+          >
+            {t.evLink}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/offmenu')}
+          >
+            {t.omvLink}
+          </button>
         </div>
       ) : null}
       {batch ? (

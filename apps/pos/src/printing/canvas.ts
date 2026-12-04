@@ -1,3 +1,4 @@
+import qrcode from 'qrcode-generator';
 import type { ReceiptRow } from './rows';
 
 const FAMILY = '"Noto Sans Thai Variable", "Inter Variable", system-ui, sans-serif';
@@ -34,6 +35,15 @@ export function wrapText(text: string, max: number, measure: (s: string) => numb
   return lines;
 }
 
+/** The dark modules of a QR code (medium error correction), as a square boolean grid. */
+export function qrModules(value: string): boolean[][] {
+  const qr = qrcode(0, 'M');
+  qr.addData(value);
+  qr.make();
+  const n = qr.getModuleCount();
+  return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => qr.isDark(r, c)));
+}
+
 /**
  * Draw the rows on a white canvas `widthDots` wide (one canvas pixel = one printer dot). Needs a browser: the fonts must be loaded
  * first (`ensureReceiptFonts`). The same canvas feeds the PDF and the ESC/POS raster, so what is printed equals what is saved.
@@ -58,7 +68,8 @@ export function renderReceiptCanvas(
         px: number;
         bold: boolean;
       }
-    | { y: number; kind: 'rule' };
+    | { y: number; kind: 'rule' }
+    | { y: number; kind: 'qr'; x: number; cell: number; modules: boolean[][] };
   const out: Drawn[] = [];
   let y = PAD;
   const textLines = (
@@ -86,7 +97,7 @@ export function renderReceiptCanvas(
       textLines(r.text, px, !!r.strong, 'center', widthDots / 2, inner);
     } else if (r.kind === 'note') {
       textLines(r.text, 20, false, 'center', widthDots / 2, inner);
-    } else {
+    } else if (r.kind === 'row') {
       const px = r.strong ? 28 : 24;
       probe.font = font(px, !!r.strong);
       const rightW = Math.ceil(probe.measureText(r.right).width);
@@ -102,6 +113,22 @@ export function renderReceiptCanvas(
         bold: !!r.strong,
       });
       if (r.sub) textLines(r.sub, 20, false, 'left', PAD + 16, inner - 16);
+      for (const p of r.parts ?? []) textLines(p, 20, false, 'left', PAD + 24, inner - 24);
+    } else if (r.kind === 'qr') {
+      // whole printer dots per module, about half the paper wide, centred, with a quiet zone of 4 modules
+      const modules = qrModules(r.value);
+      const n = modules.length;
+      const cell = Math.max(2, Math.floor(Math.min(inner, Math.round(widthDots * 0.55)) / (n + 8)));
+      const size = cell * (n + 8);
+      y += 6;
+      out.push({
+        y: y + cell * 4,
+        kind: 'qr',
+        x: Math.round((widthDots - size) / 2) + cell * 4,
+        cell,
+        modules,
+      });
+      y += size + 6;
     }
   }
   const height = y + PAD;
@@ -115,6 +142,12 @@ export function renderReceiptCanvas(
   for (const d of out) {
     if (d.kind === 'rule') {
       ctx.fillRect(PAD, d.y, inner, 2);
+    } else if (d.kind === 'qr') {
+      d.modules.forEach((row, r) =>
+        row.forEach((dark, c) => {
+          if (dark) ctx.fillRect(d.x + c * d.cell, d.y + r * d.cell, d.cell, d.cell);
+        }),
+      );
     } else {
       ctx.font = font(d.px, d.bold);
       ctx.textAlign = d.align;

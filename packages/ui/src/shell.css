@@ -1960,6 +1960,26 @@ a.nav-card[aria-busy='true'] {
 .guest-sent {
   border-color: var(--bp-brand);
 }
+/* a set's dishes under the set line (guest bill, rating page, receipt; migration 115): indented, smaller, no prices */
+.guest-parts,
+.receipt-parts {
+  display: block;
+  padding-inline-start: 1rem;
+  font-size: 0.875em;
+  color: var(--bp-muted);
+}
+.guest-parts > span,
+.receipt-parts > span {
+  display: block;
+}
+.rate-qr {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+.rate-qr .qr-svg {
+  max-width: 220px;
+}
 
 /* ── table QR (staff) ─────────────────────────────────────────────────────── */
 .table-qr {

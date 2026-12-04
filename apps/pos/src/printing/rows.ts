@@ -5,12 +5,30 @@ import { dict, fmt, formatDateTime } from '@bestie/i18n';
 /** What a printed receipt is made of; the same facts as `ReceiptView`, as plain rows a canvas or a text printer can draw. */
 export type ReceiptRow =
   | { kind: 'center'; text: string; strong?: boolean; big?: boolean }
-  | { kind: 'row'; left: string; right: string; strong?: boolean; sub?: string }
+  | {
+      kind: 'row';
+      left: string;
+      right: string;
+      strong?: boolean;
+      sub?: string;
+      /** a set's dishes, one indented line each, no prices (migration 115) */
+      parts?: string[];
+    }
   | { kind: 'note'; text: string }
-  | { kind: 'rule' };
+  | { kind: 'rule' }
+  /** a QR code (the bill's rating link when the shop prints one, migration 115) */
+  | { kind: 'qr'; value: string };
 
-/** Rows of one receipt in the language the GUEST wants. Pure: nothing here touches the DOM or a device. */
-export function buildReceiptRows(order: OrderDoc, receipt: ReceiptDoc, lang: Lang): ReceiptRow[] {
+/**
+ * Rows of one receipt in the language the GUEST wants. Pure: nothing here touches the DOM or a device. `rateUrl` = the bill's
+ * rating link, printed as a QR at the bottom when the shop asked for it (migration 115; null = no QR).
+ */
+export function buildReceiptRows(
+  order: OrderDoc,
+  receipt: ReceiptDoc,
+  lang: Lang,
+  rateUrl: string | null = null,
+): ReceiptRow[] {
   const d = dict[lang];
   const locale = lang === 'th' ? ('th-TH' as const) : ('en-GB' as const);
   const money = (n: number) => formatTHB(n, locale);
@@ -50,6 +68,9 @@ export function buildReceiptRows(order: OrderDoc, receipt: ReceiptDoc, lang: Lan
       right: money(l.lineTotal),
       ...(l.options.length > 0
         ? { sub: `(${l.options.map((o) => localizedName(o, lang)).join(', ')})` }
+        : {}),
+      ...(l.parts
+        ? { parts: l.parts.map((p) => `${p.quantity} × ${localizedName(p.name, lang)}`) }
         : {}),
     });
   }
@@ -101,6 +122,10 @@ export function buildReceiptRows(order: OrderDoc, receipt: ReceiptDoc, lang: Lan
   if (receipt.vatRegistered && receipt.priceMode === 'inclusive')
     rows.push({ kind: 'note', text: d.receiptVatIncluded });
   rows.push({ kind: 'note', text: d.receiptThanks });
+  if (rateUrl) {
+    rows.push({ kind: 'note', text: d.rlReceiptLine });
+    rows.push({ kind: 'qr', value: rateUrl });
+  }
   return rows;
 }
 

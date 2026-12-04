@@ -1,4 +1,6 @@
 import { localizedName, parseLocalizedText } from './menuAdmin';
+import { parseGuestParts } from './rateLink';
+import type { GuestLinePart } from './rateLink';
 import type { LocalizedText } from './types';
 import type { Satang } from './money';
 import { parseFood } from './dietary';
@@ -37,7 +39,14 @@ export type GuestMenu = {
 
 export type GuestBill = {
   orderId: string | null;
-  lines: { name: LocalizedText; quantity: number; status: string; amount: Satang }[];
+  lines: {
+    name: LocalizedText;
+    quantity: number;
+    status: string;
+    amount: Satang;
+    /** a set's dishes ([] for an ordinary dish, or before migration 115) */
+    parts: GuestLinePart[];
+  }[];
 };
 
 type Obj = Record<string, unknown>;
@@ -94,6 +103,7 @@ export function parseGuestBill(raw: unknown): GuestBill {
       quantity: int(l.quantity),
       status: str(l.status),
       amount: int(l.amount),
+      parts: parseGuestParts(l.parts),
     })),
   };
 }

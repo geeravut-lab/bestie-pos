@@ -23,6 +23,8 @@ import { GUEST_LANGS, fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import { AsyncButton, LangSwitch, Spinner, useBackLayer } from '@bestie/ui';
 import { DishRatings } from './DishRatings';
+import { GuestParts } from './GuestParts';
+import { KioskOrder } from './KioskOrder';
 import { FeedbackForm, ShopInfo } from './ShopInfo';
 import {
   callStaff,
@@ -39,6 +41,25 @@ import type { GuestCharge, GuestFailure, GuestLoad, GuestTable, PlacedOrder } fr
 const POLL_MS = 4_000; // everybody at a table sees the same bill within a few seconds (a guest has no account, so no push channel)
 const PAY_POLL_MS = 3_000;
 const newId = (): string => globalThis.crypto.randomUUID();
+const PLACED_KEEP_MS = 24 * 3600_000; // an online order is remembered on the phone for a day (its rating link lives 24 h after payment)
+
+/** The online order this phone placed last (web pages only: a kiosk is a shared screen and remembers nothing). */
+function restorePlaced(key: string): PlacedOrder | null {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null') as
+      (PlacedOrder & { at?: number }) | null;
+    if (!v || typeof v.orderId !== 'string' || typeof v.number !== 'string') return null;
+    if (typeof v.at !== 'number' || Date.now() - v.at > PLACED_KEEP_MS) return null;
+    return {
+      orderId: v.orderId,
+      number: v.number,
+      lines: v.lines ?? 0,
+      status: v.status ?? 'waiting',
+    };
+  } catch {
+    return null;
+  }
+}
 
 const failureText = (t: Dict, reason: GuestFailure): string =>
   (t as Record<string, string>)[`gsErr_${reason === 'not_found' ? 'failed' : reason}`] ??
@@ -132,8 +153,11 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
   const [cat, setCat] = useState('');
   const [diet, setDiet] = useState<DietFilter>(EMPTY_FILTER);
   const [error, setError] = useState<GuestFailure | null>(null);
-  const [placed, setPlaced] = useState<PlacedOrder | null>(null);
-  const web = data.kind === 'web';
+  const web = initial.kind === 'web';
+  const placedKey = `bestie-guest-placed:${token}`;
+  const [placed, setPlaced] = useState<PlacedOrder | null>(() =>
+    web ? restorePlaced(placedKey) : null,
+  );
   const infoOnly = data.kind === 'info';
   const contactKey = `bestie-guest-contact:${token}`;
   const [contact, setContact] = useState<{ name: string; phone: string }>(() => {
@@ -301,6 +325,13 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
       /* private mode: no "same again" */
     }
     setPlaced(r.order);
+    if (web && r.order.orderId) {
+      try {
+        globalThis.localStorage?.setItem(placedKey, JSON.stringify({ ...r.order, at: Date.now() }));
+      } catch {
+        /* private mode: the order is just not remembered */
+      }
+    }
     setCart([]);
     clientId.current = newId();
     const fresh = await loadGuestTable(token);
@@ -316,12 +347,20 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
           <h2>{t.kioskNumberTitle}</h2>
           <p className="kiosk-big tabular">{placed.number}</p>
           <p>{web ? t.webPickupNote : t.kioskPayAtCounter}</p>
+          {placed.orderId ? (
+            <KioskOrder key={placed.orderId} token={token} orderId={placed.orderId} />
+          ) : null}
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
               setPlaced(null);
               clientId.current = newId();
+              try {
+                globalThis.localStorage?.removeItem(placedKey);
+              } catch {
+                /* private mode */
+              }
             }}
           >
             {t.kioskNew}
@@ -574,6 +613,7 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
               <li key={i}>
                 <span>
                   {l.quantity} × {guestName(l.name, lang)}
+                  <GuestParts parts={l.parts} times={l.quantity} />
                 </span>
                 <span className="muted">
                   {(t as Record<string, string>)[`gsStep_${statusStep(l.status)}`]}

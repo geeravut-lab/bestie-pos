@@ -9,6 +9,7 @@ import { browserDeps } from './browser';
 import { PrintError } from './drivers';
 import { printPicture } from './print';
 import type { PrintDeps } from './print';
+import { receiptRateUrl } from '../ReceiptRateQr';
 import { buildReceiptRows } from './rows';
 import { usePrinters } from './usePrinters';
 
@@ -54,7 +55,9 @@ export function PrintButton({
     const p = pr.current;
     if (p.kind === 'browser') return void globalThis.print();
     try {
-      const rows = buildReceiptRows(order, receipt, lang);
+      // the bill's rating QR at the bottom, only when the shop asked for it (and only when it can be made now: online)
+      const rateUrl = await receiptRateUrl(ctx, order);
+      const rows = buildReceiptRows(order, receipt, lang, rateUrl);
       await printPicture(p, receipt.number, (deps ?? browserDeps)(rows));
       setDone(p.kind === 'pdf' ? 'pdf' : 'sent');
     } catch (e) {

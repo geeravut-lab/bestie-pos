@@ -217,6 +217,88 @@ describe('schedule by sales', () => {
     mount(<LabourPage ctx={ctx(db.client, '/labour', ['order.create'])} />);
     expect(screen.queryByText('Schedule by sales')).toBeNull();
   });
+
+  it('a shop open 17:00–02:00: the hours after midnight belong to the day that opened them (migration 115)', async () => {
+    // every weekday: 8 bills at 18:00 and 8 at 01:00 the next morning (slot 25, already bucketed by the database)
+    const night = {
+      weeks: 4,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      shift: 2,
+      days: [1, 2, 3, 4, 5, 6, 7].map((dow) => ({
+        d: `2026-11-0${dow}`,
+        dow,
+        sales: 400_000,
+        bills: 16,
+      })),
+      hours: [1, 2, 3, 4, 5, 6, 7].flatMap((dow) => [
+        { d: `2026-11-0${dow}`, h: 18, sales: 200_000, bills: 8 },
+        { d: `2026-11-0${dow}`, h: 25, sales: 200_000, bills: 8 },
+      ]),
+    };
+    const db = fakeDb(
+      {
+        store_labour_settings: [
+          {
+            weeks: 4,
+            open_hour: 17,
+            close_hour: 26,
+            closed_days: [],
+            min_shift_hours: 4,
+            max_shift_hours: 9,
+          },
+        ],
+        staffing_rules: [
+          {
+            id: 'r1',
+            role_id: 'w',
+            bills_per_person: 10,
+            sales_per_person: null,
+            min_people: 1,
+            max_people: null,
+            hourly_cost: null,
+          },
+        ],
+        roles: [{ id: 'w', name: 'Waiter', built_in: 'waiter' }],
+        staff: [{ id: 'n1', display_name: 'Nok', role_id: 'w', store_id: null }],
+        staff_schedule: [],
+      },
+      { rpc: { labour_history: { data: night } } },
+    );
+    mount(<LabourPage ctx={ctx(db.client, '/labour', ['report.view', 'staff.manage'])} />);
+    // the hour table runs 17:00 … 01:00 of the next morning
+    expect(await screen.findByRole('cell', { name: '01:00 +1' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '17:00' })).toBeTruthy();
+    expect(screen.queryByRole('cell', { name: '02:00 +1' })).toBeNull();
+    // one shift covers the whole night and ends at 02:00 the next morning
+    const ends = screen.getAllByLabelText('End') as HTMLSelectElement[];
+    expect(ends).toHaveLength(1);
+    expect(ends[0]!.value).toBe('26');
+    expect(ends[0]!.selectedOptions[0]!.textContent).toBe('02:00 +1');
+    await userEvent.selectOptions(screen.getByLabelText('Pick a person'), 'n1');
+    await userEvent.click(screen.getByRole('button', { name: "Save this day's shifts" }));
+    await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'save_planned_shift')).toBe(true));
+    const week = addDaysIso(
+      mondayOf(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())),
+      7,
+    );
+    expect(db.rpcs.find((r) => r.fn === 'save_planned_shift')?.args).toEqual({
+      p: {
+        store_id: 's1',
+        staff_id: 'n1',
+        starts_at: `${week}T17:00:00+07:00`,
+        ends_at: `${addDaysIso(week, 1)}T02:00:00+07:00`,
+      },
+    });
+    // the settings show the clock hour (2) and save it as 26 again
+    expect((screen.getByLabelText('Closes (hour)') as HTMLInputElement).value).toBe('2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save the settings' }));
+    await waitFor(() =>
+      expect(db.rpcs.find((r) => r.fn === 'save_labour_settings')?.args).toMatchObject({
+        p: { open_hour: 17, close_hour: 26 },
+      }),
+    );
+  });
 });
 
 const compare = {

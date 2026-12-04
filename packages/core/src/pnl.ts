@@ -27,7 +27,26 @@ export const EXPENSE_CATEGORIES = [
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export const WIN_RULES = ['both', 'net_margin', 'food_cost', 'sales'] as const;
 export type WinRule = (typeof WIN_RULES)[number];
-export const PNL_FLAGS = ['food_cost', 'loss', 'waste_high', 'sales_low'] as const;
+export const PNL_FLAGS = ['food_cost', 'loss', 'waste_high', 'sales_low', 'food_cost_low'] as const;
+/** Why a day did not win (migration 107); an empty list = the day won. */
+export const WIN_MISSES = [
+  'no_sales',
+  'net_margin_low',
+  'food_cost_high',
+  'no_target',
+  'sales_low',
+  'food_cost_below_floor',
+] as const;
+export type WinMiss = (typeof WIN_MISSES)[number];
+/** Why a bill was given away (comps, migration 107). */
+export const COMP_REASONS = [
+  'marketing',
+  'service_recovery',
+  'staff_meal',
+  'house',
+  'tasting',
+] as const;
+export type CompReason = (typeof COMP_REASONS)[number];
 
 export type ShopExpense = {
   id: string;
@@ -77,6 +96,9 @@ export type PnlDay = {
   shrinkage: number;
   purchases: number;
   heads: number;
+  /** What comped bills used (FIFO), outside `foodCost` (marketing). */
+  comps: number;
+  compsByReason: Partial<Record<CompReason, number>>;
   expenses: number;
   byCategory: Partial<Record<ExpenseCategory, number>>;
   net: number;
@@ -85,8 +107,25 @@ export type PnlDay = {
   waste30Bps: number | null;
   flags: string[];
   win: boolean;
+  winMisses: WinMiss[];
 };
-export type PnlReport = { settings: PnlSettings; days: PnlDay[]; totals: Record<string, number> };
+/** The quality gates of the incentive (migration 107); null = that gate is off. */
+export type IncentiveGates = {
+  foodCostFloorBps: number | null;
+  feedbackCapBps: number | null;
+  freezeDays: number | null;
+};
+export const DEFAULT_INCENTIVE_GATES: IncentiveGates = {
+  foodCostFloorBps: null,
+  feedbackCapBps: null,
+  freezeDays: 2,
+};
+export type PnlReport = {
+  settings: PnlSettings;
+  gates: IncentiveGates;
+  days: PnlDay[];
+  totals: Record<string, number>;
+};
 export type IncentiveShare = { staffId: string; name: string; days: number; amount: number };
 export type IncentiveMonth = {
   month: string;
@@ -98,6 +137,14 @@ export type IncentiveMonth = {
   shares: IncentiveShare[];
   recorded: boolean;
   complete: boolean;
+  /** Wins × the amount per day, before the feedback gate. */
+  poolEarned: number;
+  /** False when the month's 1–2 star share is above the cap (the pool is held back). */
+  released: boolean;
+  feedback: { total: number; low: number; shareBps: number | null; capBps: number | null };
+  /** Frozen days whose live figures changed after the cut-off (they must be confirmed before recording). */
+  changedDays: { day: string; frozenWin: boolean; liveWin: boolean }[];
+  frozenDays: number;
 };
 
 const isRec = (v: unknown): v is Record<string, unknown> =>
@@ -164,6 +211,8 @@ export function parsePnl(raw: unknown): PnlReport | null {
     shrinkage: num(d.shrinkage),
     purchases: num(d.purchases),
     heads: num(d.heads),
+    comps: num(d.comps),
+    compsByReason: parseByReason(d.comps_by_reason),
     expenses: num(d.expenses),
     byCategory: isRec(d.by_category)
       ? (Object.fromEntries(
@@ -178,10 +227,81 @@ export function parsePnl(raw: unknown): PnlReport | null {
     waste30Bps: nnum(d.waste_30_bps),
     flags: Array.isArray(d.flags) ? d.flags.filter((f): f is string => typeof f === 'string') : [],
     win: d.win === true,
+    winMisses: parseMisses(d.win_misses),
   }));
   const totals: Record<string, number> = {};
   if (isRec(raw.totals)) for (const [k, v] of Object.entries(raw.totals)) totals[k] = num(v);
-  return { settings: parsePnlSettings(raw.settings), days, totals };
+  return {
+    settings: parsePnlSettings(raw.settings),
+    gates: parseIncentiveGates(raw.gates),
+    days,
+    totals,
+  };
+}
+
+const parseByReason = (v: unknown): Partial<Record<CompReason, number>> =>
+  isRec(v)
+    ? (Object.fromEntries(
+        Object.entries(v)
+          .filter(([k]) => (COMP_REASONS as readonly string[]).includes(k))
+          .map(([k, x]) => [k, num(x)]),
+      ) as Partial<Record<CompReason, number>>)
+    : {};
+const parseMisses = (v: unknown): WinMiss[] =>
+  Array.isArray(v)
+    ? v.filter((x): x is WinMiss => (WIN_MISSES as readonly unknown[]).includes(x))
+    : [];
+
+/** The gates as the database stores them (`incentive_gates()` or a `store_incentive_gates` row); null / absent = the defaults. */
+export function parseIncentiveGates(raw: unknown): IncentiveGates {
+  if (!isRec(raw)) return { ...DEFAULT_INCENTIVE_GATES };
+  return {
+    foodCostFloorBps: nnum(raw.food_cost_floor_bps),
+    feedbackCapBps: nnum(raw.feedback_cap_bps),
+    freezeDays: nnum(raw.freeze_days),
+  };
+}
+
+/** What a staff member sees of the pool (`my_incentive`): no sales, no costs, nobody else's share. */
+export type MyIncentive =
+  | { setUp: false }
+  | {
+      setUp: true;
+      month: string;
+      perDay: number;
+      pool: number;
+      poolEarned: number;
+      released: boolean;
+      wins: number;
+      days: number;
+      lastDay: { day: string; win: boolean; misses: WinMiss[] } | null;
+      myDays: number;
+      daysTotal: number;
+      myShare: number;
+      openShift: boolean;
+      provisional: boolean;
+    };
+
+export function parseMyIncentive(raw: unknown): MyIncentive | null {
+  if (!isRec(raw)) return null;
+  if (raw.set_up !== true) return { setUp: false };
+  const ld = isRec(raw.last_day) ? raw.last_day : null;
+  return {
+    setUp: true,
+    month: str(raw.month),
+    perDay: num(raw.per_day),
+    pool: num(raw.pool),
+    poolEarned: num(raw.pool_earned),
+    released: raw.released !== false,
+    wins: num(raw.wins),
+    days: num(raw.days),
+    lastDay: ld ? { day: str(ld.day), win: ld.win === true, misses: parseMisses(ld.misses) } : null,
+    myDays: num(raw.my_days),
+    daysTotal: num(raw.days_total),
+    myShare: num(raw.my_share),
+    openShift: raw.open_shift === true,
+    provisional: raw.provisional !== false,
+  };
 }
 
 export function parseIncentive(raw: unknown): IncentiveMonth | null {
@@ -203,6 +323,20 @@ export function parseIncentive(raw: unknown): IncentiveMonth | null {
     })),
     recorded: raw.recorded === true,
     complete: raw.complete === true,
+    poolEarned: raw.pool_earned === undefined ? num(raw.pool) : num(raw.pool_earned),
+    released: raw.released !== false,
+    feedback: isRec(raw.feedback)
+      ? {
+          total: num(raw.feedback.total),
+          low: num(raw.feedback.low),
+          shareBps: nnum(raw.feedback.share_bps),
+          capBps: nnum(raw.feedback.cap_bps),
+        }
+      : { total: 0, low: 0, shareBps: null, capBps: null },
+    changedDays: (Array.isArray(raw.changed_days) ? raw.changed_days.filter(isRec) : []).map(
+      (c) => ({ day: str(c.day), frozenWin: c.frozen_win === true, liveWin: c.live_win === true }),
+    ),
+    frozenDays: num(raw.frozen_days),
   };
 }
 

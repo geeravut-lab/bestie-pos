@@ -159,6 +159,12 @@ describe('buildCashReceipt', () => {
   it('refuses cash that does not cover the bill', () => {
     expect(() => receiptFor(order(), 1000)).toThrow(/does not cover/);
   });
+  it('a bill with nothing to pay (a comp) closes with no payment at all', () => {
+    const o = order();
+    const r = receiptFor({ ...o, lines: o.lines.map((l) => ({ ...l, unitPrice: 0 })) }, 0);
+    expect(r).toMatchObject({ total: 0, payable: 0, rounding: 0 });
+    expect(r.payments).toEqual([]);
+  });
 });
 
 describe('closing', () => {

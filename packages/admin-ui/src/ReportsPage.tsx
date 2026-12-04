@@ -138,6 +138,13 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
         <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/pnl')}>
           {t.pnlLink}
         </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/exceptions')}
+        >
+          {t.excLink}
+        </button>
         <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/events')}>
           {t.evLink}
         </button>

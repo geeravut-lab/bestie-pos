@@ -37,6 +37,8 @@ export {
 export type { PlanEditorTexts, PlanThing, RoomPlanItem } from './PlanBoard';
 export type { Cat, Group, Item, Menu, Opt } from './menuData';
 import { PnlPage } from './PnlPage';
+import { ExceptionsPage } from './ExceptionsPage';
+import { IncentivePage } from './IncentivePage';
 import { EventsPage } from './EventsPage';
 import { OffMenuPage } from './OffMenuPage';
 import { GuestsZonesPage } from './GuestsZonesPage';
@@ -125,6 +127,8 @@ export function adminPages(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/kiosk') return <KioskPage ctx={ctx} />;
   if (ctx.path === '/hq' || ctx.path === '/dashboard') return <HqPage ctx={ctx} />;
   if (ctx.path === '/pnl') return <PnlPage ctx={ctx} />;
+  if (ctx.path === '/exceptions') return <ExceptionsPage ctx={ctx} />;
+  if (ctx.path === '/incentive') return <IncentivePage ctx={ctx} />;
   if (ctx.path === '/events') return <EventsPage ctx={ctx} />;
   if (ctx.path === '/offmenu') return <OffMenuPage ctx={ctx} />;
   if (ctx.path === '/guests-zones') return <GuestsZonesPage ctx={ctx} />;

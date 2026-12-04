@@ -4,6 +4,7 @@ import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import type { PageContext } from '@bestie/auth';
 import { Spinner } from '@bestie/ui';
+import { IncentiveCard } from './IncentivePage';
 import { useRemote } from './useRemote';
 
 /**
@@ -105,10 +106,18 @@ export async function loadHomeToday(ctx: PageContext): Promise<HomeTodayData> {
   };
 }
 
-/** Owner, manager and anyone who reads reports see it; a till role's home is left as it is. */
+/**
+ * Owner, manager and anyone who reads reports see today's figures; every member of the shop sees the incentive card (only when
+ * the shop has a pool, and only their own share).
+ */
 export function HomeToday({ ctx }: { ctx: PageContext }) {
-  if (!ctx.isOwner && !ctx.permissions.includes('report.view')) return null;
-  return <HomeTodayInner ctx={ctx} />;
+  const figures = ctx.isOwner || ctx.permissions.includes('report.view');
+  return (
+    <>
+      {figures ? <HomeTodayInner ctx={ctx} /> : null}
+      <IncentiveCard ctx={ctx} />
+    </>
+  );
 }
 
 function HomeTodayInner({ ctx }: { ctx: PageContext }) {

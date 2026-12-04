@@ -4,7 +4,7 @@ import { CustomerPicker, useRemote } from '@bestie/admin-ui';
 import { flush, outboxCounts, pullOrderNow } from '@bestie/offline';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 
@@ -128,17 +128,20 @@ export function OrderCustomer({
             <label className="label" htmlFor="order-pass">
               {t.nwPassScan}
             </label>
-            <input
-              id="order-pass"
-              className="field mono"
-              autoComplete="off"
-              maxLength={120}
-              value={passText}
-              onChange={(e) => setPassText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void attachPass(passText);
-              }}
-            />
+            <div className="scan-row">
+              <input
+                id="order-pass"
+                className="field mono"
+                autoComplete="off"
+                maxLength={120}
+                value={passText}
+                onChange={(e) => setPassText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void attachPass(passText);
+                }}
+              />
+              <ScanButton field={t.nwPassScan} onCode={(c) => attachPass(c)} />
+            </div>
             <AsyncButton
               variant="secondary"
               disabled={passText.trim() === ''}

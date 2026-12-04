@@ -12,6 +12,7 @@ import type { ScaleLayout, StockItem, StockPack } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { Dict } from '@bestie/i18n';
 import { tx } from './stockInput';
+import { ScanButton } from '@bestie/ui';
 
 /**
  * "Try a label" (goods in): staff scan any label — a supplier's scale label, a GS1-128 / DataMatrix / QR, a Digital Link, an
@@ -79,13 +80,16 @@ export function LabelTester({
           <label className="label" htmlFor="lbt-in">
             {t.lbtInput}
           </label>
-          <input
-            id="lbt-in"
-            className="field tabular"
-            autoComplete="off"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <div className="scan-row">
+            <input
+              id="lbt-in"
+              className="field tabular"
+              autoComplete="off"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <ScanButton field={t.lbtInput} onCode={setText} />
+          </div>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => setText('')}>
           {t.lbtClear}

@@ -16,7 +16,7 @@ import {
 } from '@bestie/core';
 import type { InputUnit, PrepLine, RecipeLine, StockItem, StockLot, StockPack } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { bigUnit, fromCost1000, tx } from './stockInput';
@@ -219,13 +219,16 @@ export function ReceiveForm({
         <label className="label" htmlFor="rv-lot">
           {t.slLotCode}
         </label>
-        <input
-          id="rv-lot"
-          className="field"
-          maxLength={40}
-          value={lotCode}
-          onChange={(e) => setLotCode(e.target.value)}
-        />
+        <div className="scan-row">
+          <input
+            id="rv-lot"
+            className="field"
+            maxLength={40}
+            value={lotCode}
+            onChange={(e) => setLotCode(e.target.value)}
+          />
+          <ScanButton field={t.slLotCode} onCode={setLotCode} />
+        </div>
       </div>
       {bad ? <Notice kind="error">{t.stockInvalid}</Notice> : null}
       <div className="actions">
@@ -550,12 +553,15 @@ export function StockItemDetail({
                 <label className="label" htmlFor="pk-code">
                   {t.slPackBarcode}
                 </label>
-                <input
-                  id="pk-code"
-                  className="field tabular"
-                  value={pCode}
-                  onChange={(e) => setPCode(e.target.value)}
-                />
+                <div className="scan-row">
+                  <input
+                    id="pk-code"
+                    className="field tabular"
+                    value={pCode}
+                    onChange={(e) => setPCode(e.target.value)}
+                  />
+                  <ScanButton field={t.slPackBarcode} onCode={setPCode} />
+                </div>
               </div>
               {pBad ? <Notice kind="error">{pBad}</Notice> : null}
               <div className="actions">

@@ -6,12 +6,13 @@ import {
   formatTHB,
   isCryptoNetwork,
   parsePriceInput,
+  walletAddressFromScan,
 } from '@bestie/core';
 import type { CryptoNetwork, CustomerCard } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { getDeviceBinding } from '@bestie/offline';
-import { AsyncButton, QrSvg, Spinner } from '@bestie/ui';
+import { AsyncButton, QrSvg, Spinner, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { useRemote } from './useRemote';
@@ -502,12 +503,19 @@ function KycForm({
             <label className="label" htmlFor="kyc-addr">
               {t.cryKycAddress}
             </label>
-            <input
-              id="kyc-addr"
-              className="field mono"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
+            <div className="scan-row">
+              <input
+                id="kyc-addr"
+                className="field mono"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+              <ScanButton
+                field={t.cryKycAddress}
+                formats={['qr_code']}
+                onCode={(c) => setAddress(walletAddressFromScan(c))}
+              />
+            </div>
           </div>
           <div className="form-row">
             <label className="label" htmlFor="kyc-proof">

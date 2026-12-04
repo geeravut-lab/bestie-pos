@@ -13,7 +13,7 @@ import {
 } from '@bestie/core';
 import type { LocalizedText } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
-import { AsyncButton, Spinner } from '@bestie/ui';
+import { AsyncButton, Spinner, ScanButton } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { useRemote } from './useRemote';
@@ -351,13 +351,19 @@ export function StockSmartPage({ ctx }: { ctx: PageContext }) {
                 <label className="label" htmlFor="lot-code">
                   {t.siLotCode}
                 </label>
-                <input
-                  id="lot-code"
-                  className="field"
-                  maxLength={40}
-                  value={lot.code}
-                  onChange={(e) => setLot({ ...lot, code: e.target.value })}
-                />
+                <div className="scan-row">
+                  <input
+                    id="lot-code"
+                    className="field"
+                    maxLength={40}
+                    value={lot.code}
+                    onChange={(e) => setLot({ ...lot, code: e.target.value })}
+                  />
+                  <ScanButton
+                    field={t.siLotCode}
+                    onCode={(c) => setLot((l) => ({ ...l, code: c }))}
+                  />
+                </div>
               </div>
               <div className="actions">
                 <AsyncButton type="submit" onClick={addLot}>

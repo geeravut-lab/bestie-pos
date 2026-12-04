@@ -38,7 +38,7 @@ import type {
 } from '@bestie/core';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton, Spinner, useBackLayer } from '@bestie/ui';
+import { AsyncButton, Spinner, useBackLayer, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
@@ -615,8 +615,8 @@ function ItemsTab({
     done();
   };
 
-  const findByCode = () => {
-    const code = normalizeBarcode(scan);
+  const findByCode = (typed?: string) => {
+    const code = normalizeBarcode(typed ?? scan);
     if (!code) return setScanMsg(t.stockScanBad);
     const low = code.toLowerCase();
     const pack = d.packs.find((p) => p.active && p.barcode?.toLowerCase() === low);
@@ -847,14 +847,20 @@ function ItemsTab({
             <label className="label" htmlFor="st-barcode">
               {t.stockBarcode}
             </label>
-            <input
-              id="st-barcode"
-              className="field tabular"
-              maxLength={40}
-              autoComplete="off"
-              value={form.barcode}
-              onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-            />
+            <div className="scan-row">
+              <input
+                id="st-barcode"
+                className="field tabular"
+                maxLength={40}
+                autoComplete="off"
+                value={form.barcode}
+                onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+              />
+              <ScanButton
+                field={t.stockBarcode}
+                onCode={(c) => setForm((f) => (f ? { ...f, barcode: c } : f))}
+              />
+            </div>
           </div>
           <div className="form-row">
             <label className="label" htmlFor="st-low">
@@ -975,21 +981,30 @@ function ItemsTab({
           <label className="label" htmlFor="st-scan">
             {t.stockScan}
           </label>
-          <input
-            id="st-scan"
-            className="field tabular"
-            autoComplete="off"
-            value={scan}
-            onChange={(e) => setScan(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                findByCode();
-              }
-            }}
-          />
+          <div className="scan-row">
+            <input
+              id="st-scan"
+              className="field tabular"
+              autoComplete="off"
+              value={scan}
+              onChange={(e) => setScan(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  findByCode();
+                }
+              }}
+            />
+            <ScanButton
+              field={t.stockScan}
+              onCode={(c) => {
+                setScan(c);
+                findByCode(c);
+              }}
+            />
+          </div>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={findByCode}>
+        <button type="button" className="btn btn-secondary" onClick={() => findByCode()}>
           {t.stockScanGo}
         </button>
       </form>

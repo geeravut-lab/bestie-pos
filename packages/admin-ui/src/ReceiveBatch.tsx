@@ -17,7 +17,7 @@ import {
 import type { OutboxOp, ScaleLayout, StockItem, StockPack } from '@bestie/core';
 import { AppError, errorText, fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
-import { AsyncButton } from '@bestie/ui';
+import { AsyncButton, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import {
@@ -128,8 +128,8 @@ export function ReceiveBatch({
   const setLine = (key: string, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
-  const addScan = () => {
-    const hit = resolveReceiveScan(scan, { items, packs: d?.packs ?? [], layouts });
+  const addScan = (typed?: string) => {
+    const hit = resolveReceiveScan(typed ?? scan, { items, packs: d?.packs ?? [], layouts });
     if (!hit) return setMsg(t.rbScanNone);
     const it = itemOf(hit.itemId);
     setMsg(null);
@@ -437,21 +437,24 @@ export function ReceiveBatch({
           <label className="label" htmlFor="rb-scan">
             {t.rbScan}
           </label>
-          <input
-            id="rb-scan"
-            className="field tabular"
-            autoComplete="off"
-            value={scan}
-            onChange={(e) => setScan(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addScan();
-              }
-            }}
-          />
+          <div className="scan-row">
+            <input
+              id="rb-scan"
+              className="field tabular"
+              autoComplete="off"
+              value={scan}
+              onChange={(e) => setScan(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addScan();
+                }
+              }}
+            />
+            <ScanButton field={t.rbScan} continuous onCode={(c) => addScan(c)} />
+          </div>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={addScan}>
+        <button type="button" className="btn btn-secondary" onClick={() => addScan()}>
           {t.rbScanAdd}
         </button>
         <button

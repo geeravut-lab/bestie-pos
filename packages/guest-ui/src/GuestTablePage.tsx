@@ -14,6 +14,7 @@ import {
   menuImageUrl,
   packCart,
   restoreCart,
+  searchMenuItems,
   setCartQuantity,
   statusStep,
   unitPrice,
@@ -282,6 +283,15 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
   const unconfirmed = found.unverified.map((id) => byId.get(id)!);
   const dietActive = hasDietConstraint(diet);
   const money = (n: number) => formatTHB(n, locale);
+  // the search box finds dishes the page may show now (display hours), by name in any language — plain code, no AI
+  const findDishes = (q: string) => {
+    const visible = new Set(sections.flatMap((x) => x.categoryIds) as string[]);
+    const byItem = new Map(menu.items.map((i) => [i.id, i]));
+    return searchMenuItems(menu, q, visible).map((id) => {
+      const i = byItem.get(id)!;
+      return { id, name: guestName(i.name, lang), price: money(i.price) };
+    });
+  };
   const changeCart = (next: CartLine[]) => {
     setCart(next);
     clientId.current = newId();
@@ -431,7 +441,15 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
       ) : (
         <CallStaff token={token} />
       )}
-      {data.kiosk ? null : <ShopInfo token={token} ai={data.ai} />}
+      <ShopInfo
+        token={token}
+        ai={data.ai && !data.kiosk}
+        findDishes={infoOnly ? undefined : findDishes}
+        onOpenDish={(id) => {
+          const it = menu.items.find((x) => x.id === id);
+          if (it) setOpen(it);
+        }}
+      />
       {infoOnly ? null : <FoodFilter token={token} ai={data.ai} filter={diet} onChange={setDiet} />}
       {dietActive && !infoOnly ? <p className="muted">{t.gsFilterWarning}</p> : null}
 

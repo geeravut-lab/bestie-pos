@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_ROLES, NAV_BY_ID, NAV_ITEMS, ROLE_LAYOUT } from './nav';
+import { APP_ROLES, MENU_EXTRA_IDS, NAV_BY_ID, NAV_ITEMS, ROLE_LAYOUT, moreItems } from './nav';
 import type { AppRole, ArtId } from './nav';
 
 /**
@@ -116,7 +116,7 @@ describe('role audit: no card points at a page the role cannot use', () => {
 
   it('every nav item is either audited here, a platform page, a guest page, or the shell itself', () => {
     for (const n of NAV_ITEMS) {
-      if (['home', 'account'].includes(n.id)) continue;
+      if (['home', 'account', ...MENU_EXTRA_IDS].includes(n.id)) continue;
       expect(
         [...Object.keys(NEEDS), ...PLATFORM, ...GUEST],
         `nav item "${n.id}" is not covered by the role audit`,
@@ -185,8 +185,18 @@ describe('role audit: a person can reach what their job needs', () => {
   it('every nav page has an owner of some kind (a card on at least one role home)', () => {
     const shown = new Set(APP_ROLES.flatMap((r) => reach(r)));
     for (const n of NAV_ITEMS)
-      if (!['home', 'account'].includes(n.id))
+      if (!['home', 'account', ...MENU_EXTRA_IDS].includes(n.id))
         expect(shown, `no role is shown "${n.id}"`).toContain(n.id);
     expect(NAV_BY_ID.hub.path).toBe('/integrations');
+  });
+  it('the system flow book is in the menu of every staff role, never a home card, never for guests', () => {
+    for (const role of APP_ROLES) {
+      const menu = moreItems(role);
+      if (role === 'guest') expect(menu).not.toContain('flows');
+      else expect(menu, `${role} menu`).toContain('flows');
+      expect(ROLE_LAYOUT[role].cards).not.toContain('flows');
+    }
+    expect(moreItems('cashier', false, ['order.create'])).toContain('flows');
+    expect(NAV_BY_ID.flows.path).toBe('/help/flows');
   });
 });

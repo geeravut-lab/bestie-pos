@@ -75,6 +75,7 @@ export const ART_IDS = [
   'stamps',
   'marketing',
   'hub',
+  'flows',
   'home',
   'account',
   'billing',
@@ -149,6 +150,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   item('stamps', '/stamps', 'navStamps', 'hintStamps', ['stamps']),
   item('marketing', '/marketing', 'navMarketing', 'hintMarketing', ['marketing']),
   item('hub', '/integrations', 'navHub', 'hintHub'),
+  item('flows', '/help/flows', 'navFlows', 'hintFlows'),
 ];
 
 export const NAV_BY_ID: Readonly<Record<ArtId, NavItem>> = Object.fromEntries(
@@ -448,8 +450,16 @@ export function moreItems(
 ): ArtId[] {
   const layout = layoutFor(role, platformAdmin, permissions);
   const shown = new Set<ArtId>([...layout.tabs, ...(layout.center ? [layout.center] : [])]);
-  return layout.cards.filter((id) => !shown.has(id));
+  return [...layout.cards.filter((id) => !shown.has(id)), ...menuExtraIds(role)];
 }
+
+/**
+ * Menu-only items (sidebar and "More", never a home card): the system flow book for every staff role (owner order
+ * 4 Dec 2026: "everyone can open it from the app") — not for the guest role, who never works the system.
+ */
+export const MENU_EXTRA_IDS: readonly ArtId[] = ['flows'];
+export const menuExtraIds = (role: AppRole): readonly ArtId[] =>
+  role === 'guest' ? [] : MENU_EXTRA_IDS;
 
 /** Platform pages are never greyed out by a shop's module switches (the AI provider page has nothing to do with one shop's modules). */
 export function ungatePlatform(disabled: Set<ArtId>, platformAdmin: boolean): Set<ArtId> {
@@ -466,6 +476,7 @@ export const NAV_GROUPS = [
   'reports',
   'team',
   'platform',
+  'help',
 ] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
 export type NavGroupLabelKey = `navGroup_${NavGroup}` & keyof Dict;
@@ -517,6 +528,7 @@ export const NAV_GROUP: Readonly<Record<ArtId, NavGroup>> = {
   analytics: 'platform',
   platformAdmins: 'platform',
   orgMembers: 'platform',
+  flows: 'help',
 };
 
 /** Ids split into their groups (group order fixed, the role's order kept inside a group); empty groups are left out. */
@@ -581,7 +593,13 @@ export function navMatches(label: string, hint: string | undefined, query: strin
  */
 export type WorkMode = 'front' | 'back';
 export type NavSide = WorkMode | 'both';
-const BOTH_IDS: ReadonlySet<ArtId> = new Set<ArtId>(['home', 'account', 'customers', 'timeclock']);
+const BOTH_IDS: ReadonlySet<ArtId> = new Set<ArtId>([
+  'home',
+  'account',
+  'customers',
+  'timeclock',
+  'flows',
+]);
 export function navSide(id: ArtId): NavSide {
   if (BOTH_IDS.has(id)) return 'both';
   const g = NAV_GROUP[id];

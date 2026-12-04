@@ -11,6 +11,7 @@ import {
   isFocusPath,
   idsForMode,
   layoutFor,
+  menuExtraIds,
   moreItems,
   ungatePlatform,
   groupNavIds,
@@ -54,7 +55,15 @@ export function roleNavIds(
   permissions: readonly string[] | null = null,
 ): ArtId[] {
   const l = layoutFor(role, platformAdmin, permissions);
-  return [...new Set<ArtId>(['home', ...l.tabs, ...(l.center ? [l.center] : []), ...l.cards])];
+  return [
+    ...new Set<ArtId>([
+      'home',
+      ...l.tabs,
+      ...(l.center ? [l.center] : []),
+      ...l.cards,
+      ...menuExtraIds(role),
+    ]),
+  ];
 }
 
 function NavLink({

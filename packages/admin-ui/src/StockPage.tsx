@@ -39,6 +39,7 @@ import type {
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner, useBackLayer, ScanButton } from '@bestie/ui';
+import { lookupBarcode } from './aiApi';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { CountSheet } from './CountSheet';
@@ -500,6 +501,17 @@ function ItemsTab({
     batch: string;
     hidden: boolean;
   } | null>(null);
+  // barcode lookup on "Add a stock item" (owner order 4 Dec 2026): a draft the person checks; a pack is suggested when the
+  // product states its size
+  const [lookupNote, setLookupNote] = useState<
+    | { kind: 'exists'; item: StockItem }
+    | { kind: 'org' | 'off'; brand: string | null }
+    | { kind: 'none' | 'unavailable' | 'offline' | 'bad' }
+    | null
+  >(null);
+  const [suggest, setSuggest] = useState<{ qty: number; unit: StockUnit; on: boolean } | null>(
+    null,
+  );
   const [scan, setScan] = useState('');
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [mv, setMv] = useState<{
@@ -531,6 +543,8 @@ function ItemsTab({
     setPanel(null);
     setDirty(false);
     setWarn(false);
+    setLookupNote(null);
+    setSuggest(null);
   };
   /** Open one panel (and close any other). Changes not saved yet keep the open panel and say so instead. */
   const openPanel = (next: NonNullable<typeof panel>, apply: () => void) => {
@@ -550,6 +564,49 @@ function ItemsTab({
     setDirty(false);
     setWarn(false);
     done();
+  };
+
+  const packName = (p: { qty: number; unit: StockUnit }) => {
+    const q = splitQty(p.qty, p.unit);
+    return fmt(t.stLookupPackName, { size: `${q.value} ${tx(t, `stockU_${q.unit}`)}` }).slice(
+      0,
+      40,
+    );
+  };
+  /** Barcode → a draft for the form: the shop's own items first (already there?), then the business, then the open database. */
+  const lookup = async (raw?: string) => {
+    if (!form) return;
+    setSuggest(null);
+    const code = normalizeBarcode(raw ?? form.barcode);
+    if (!code) return setLookupNote({ kind: 'bad' });
+    const low = code.toLowerCase();
+    const pack = d.packs.find((p) => p.active && p.barcode?.toLowerCase() === low);
+    const mine =
+      d.items.find((i) => i.barcode?.toLowerCase() === low) ??
+      (pack ? d.items.find((i) => i.id === pack.itemId) : undefined);
+    if (mine) return setLookupNote({ kind: 'exists', item: mine });
+    if (typeof navigator !== 'undefined' && navigator.onLine === false)
+      return setLookupNote({ kind: 'offline' });
+    try {
+      const r = await lookupBarcode(ctx.client, storeId, code);
+      if (!r.found) return setLookupNote({ kind: r.unavailable ? 'unavailable' : 'none' });
+      const p = r.product;
+      setForm((f) =>
+        f
+          ? {
+              ...f,
+              barcode: code,
+              th: f.th.trim() ? f.th : (p.name?.th ?? '').slice(0, 80),
+              en: f.en.trim() ? f.en : (p.name?.en ?? '').slice(0, 80),
+              unit: p.unit ?? f.unit,
+            }
+          : f,
+      );
+      setSuggest(p.packQty && p.unit ? { qty: p.packQty, unit: p.unit, on: true } : null);
+      setLookupNote({ kind: p.source, brand: p.brand });
+    } catch {
+      setLookupNote({ kind: 'unavailable' });
+    }
   };
 
   const saveItem = async () => {
@@ -586,12 +643,33 @@ function ItemsTab({
       batch_qty: batch,
       hidden: form.hidden,
     };
+    // a looked-up pack size: the barcode belongs to the PACK (scanning it at goods in then knows the amount), not the item
+    const asPack =
+      form.id === null && code && suggest?.on && suggest.unit === form.unit ? suggest : null;
     const r = form.id
       ? await ctx.client.from('stock_items').update(values).eq('id', form.id).select('id')
       : await ctx.client
           .from('stock_items')
-          .insert({ org_id: ctx.orgId, store_id: storeId, ...values });
+          .insert({
+            org_id: ctx.orgId,
+            store_id: storeId,
+            ...values,
+            ...(asPack ? { barcode: null } : {}),
+          })
+          .select('id');
     if (r.error) return fail(r.error.code);
+    const newId = (r.data as { id: string }[] | null)?.[0]?.id;
+    if (asPack && newId) {
+      const pk = await ctx.client.from('stock_packs').insert({
+        org_id: ctx.orgId,
+        store_id: storeId,
+        item_id: newId,
+        name: packName(asPack),
+        qty: asPack.qty,
+        barcode: code,
+      });
+      if (pk.error) return fail(pk.error.code);
+    }
     closePanel();
     done();
   };
@@ -791,6 +869,92 @@ function ItemsTab({
           aria-label={t.stockAddItem}
         >
           <div className="form-row">
+            <label className="label" htmlFor="st-barcode">
+              {t.stockBarcode}
+            </label>
+            <div className="scan-row">
+              <input
+                id="st-barcode"
+                className="field tabular"
+                maxLength={40}
+                autoComplete="off"
+                value={form.barcode}
+                onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && form.id === null) {
+                    e.preventDefault();
+                    void lookup();
+                  }
+                }}
+              />
+              <ScanButton
+                field={t.stockBarcode}
+                onCode={(c) => {
+                  setForm((f) => (f ? { ...f, barcode: c } : f));
+                  if (form.id === null) void lookup(c);
+                }}
+              />
+              {form.id === null ? (
+                <AsyncButton
+                  variant="secondary"
+                  disabled={!form.barcode.trim()}
+                  onClick={() => lookup()}
+                >
+                  {t.stLookupBtn}
+                </AsyncButton>
+              ) : null}
+            </div>
+            {form.id === null && !lookupNote ? <p className="muted">{t.stLookupHint}</p> : null}
+            {lookupNote?.kind === 'exists' ? (
+              <Notice kind="info">
+                {fmt(t.stLookupExists, { name: localizedName(lookupNote.item.name, lang) })}{' '}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    const it = lookupNote.item;
+                    closePanel();
+                    setDetail(it.id);
+                    setPanel({ id: it.id, kind: 'detail' });
+                  }}
+                >
+                  {t.stLookupOpen}
+                </button>
+              </Notice>
+            ) : null}
+            {lookupNote?.kind === 'org' ? <Notice kind="success">{t.stLookupOrg}</Notice> : null}
+            {lookupNote?.kind === 'off' ? (
+              <Notice kind="success">
+                {t.stLookupOff}
+                {lookupNote.brand ? ` · ${fmt(t.stLookupBrand, { brand: lookupNote.brand })}` : ''}
+                <br />
+                <small>{t.stLookupCredit}</small>
+              </Notice>
+            ) : null}
+            {lookupNote?.kind === 'none' ? <p className="muted">{t.stLookupNone}</p> : null}
+            {lookupNote?.kind === 'unavailable' ? (
+              <p className="muted">{t.stLookupUnavailable}</p>
+            ) : null}
+            {lookupNote?.kind === 'offline' ? <p className="muted">{t.stLookupOffline}</p> : null}
+            {lookupNote?.kind === 'bad' ? <Notice kind="error">{t.stockInvalid}</Notice> : null}
+            {suggest && form.id === null ? (
+              suggest.unit === form.unit ? (
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={suggest.on}
+                    onChange={(e) => setSuggest({ ...suggest, on: e.target.checked })}
+                  />{' '}
+                  {fmt(t.stLookupPack, { name: packName(suggest) })}
+                </label>
+              ) : (
+                <p className="muted">
+                  {fmt(t.stLookupPackUnit, { unit: tx(t, `stockUnit_${suggest.unit}`) })}
+                </p>
+              )
+            ) : null}
+          </div>
+          <div className="form-row">
             <label className="label" htmlFor="st-th">
               {t.stockNameTh}
             </label>
@@ -843,25 +1007,6 @@ function ItemsTab({
               value={form.cost}
               onChange={(e) => setForm({ ...form, cost: e.target.value })}
             />
-          </div>
-          <div className="form-row">
-            <label className="label" htmlFor="st-barcode">
-              {t.stockBarcode}
-            </label>
-            <div className="scan-row">
-              <input
-                id="st-barcode"
-                className="field tabular"
-                maxLength={40}
-                autoComplete="off"
-                value={form.barcode}
-                onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-              />
-              <ScanButton
-                field={t.stockBarcode}
-                onCode={(c) => setForm((f) => (f ? { ...f, barcode: c } : f))}
-              />
-            </div>
           </div>
           <div className="form-row">
             <label className="label" htmlFor="st-low">
@@ -932,8 +1077,14 @@ function ItemsTab({
     <div
       ref={panelRef}
       className="stock-panel"
-      onChangeCapture={() => setDirty(true)}
-      onInputCapture={() => setDirty(true)}
+      // bubbling, not capture: the field's own onChange must run first (in Chrome a capture-phase state update
+      // here swallowed the first key typed into a freshly opened form)
+      onChange={() => {
+        if (!dirty) setDirty(true);
+      }}
+      onInput={() => {
+        if (!dirty) setDirty(true);
+      }}
     >
       {warn ? <Notice kind="error">{t.stockUnsaved}</Notice> : null}
       {panelContent()}

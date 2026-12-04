@@ -275,3 +275,55 @@ export function restoreCart(raw: string | null, menu: GuestMenu, nowMs: number):
   }
   return out;
 }
+
+/** Lower case, no spaces / punctuation, Thai kept: "Green Curry " and "greencurry" are the same word to a guest. */
+const searchKey = (s: string): string =>
+  s
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[\s\p{P}]+/gu, '');
+
+/**
+ * Dishes whose name (any language the shop wrote) or category name contains what the guest typed (owner report 4 Dec 2026:
+ * the table page's search box answered only about the shop's information cards — "green curry" in Thai found nothing). Pure code, no AI:
+ * a name that starts with the words comes first, then a name that contains them, then a dish found through its category.
+ * `visible` limits it to the categories the page may show now (display hours); at most `max` ids, in that order.
+ */
+export function searchMenuItems(
+  menu: {
+    categories: readonly { id: string; name: LocalizedText }[];
+    items: readonly { id: string; categoryId: string; name: LocalizedText }[];
+  },
+  query: string,
+  visible?: ReadonlySet<string>,
+  max = 12,
+): string[] {
+  const q = searchKey(query);
+  if (q.length < 1) return [];
+  const words = (t: LocalizedText | null | undefined) =>
+    t
+      ? Object.values(t)
+          .filter((v): v is string => typeof v === 'string' && v.length > 0)
+          .map(searchKey)
+      : [];
+  const catHit = new Set(
+    menu.categories.filter((c) => words(c.name).some((w) => w.includes(q))).map((c) => c.id),
+  );
+  const scored: { id: string; rank: number; at: number }[] = [];
+  menu.items.forEach((i, at) => {
+    if (visible && !visible.has(i.categoryId)) return;
+    const names = words(i.name);
+    const rank = names.some((w) => w.startsWith(q))
+      ? 0
+      : names.some((w) => w.includes(q))
+        ? 1
+        : catHit.has(i.categoryId)
+          ? 2
+          : -1;
+    if (rank >= 0) scored.push({ id: i.id, rank, at });
+  });
+  return scored
+    .sort((a, b) => a.rank - b.rank || a.at - b.at)
+    .slice(0, max)
+    .map((x) => x.id);
+}

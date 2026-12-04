@@ -5,7 +5,14 @@ import {
   parseFood,
   parseRecipeDraft,
 } from '@bestie/core';
-import type { AskPreset, DeliveryNote, DietTag, EventMenuDraft, RecipeDraft } from '@bestie/core';
+import type {
+  AskPreset,
+  BarcodeProduct,
+  DeliveryNote,
+  DietTag,
+  EventMenuDraft,
+  RecipeDraft,
+} from '@bestie/core';
 import { AppError } from '@bestie/i18n';
 
 /** Call /api/ai with the signed-in admin's JWT. Only a code ever reaches the screen, never a provider message. */
@@ -288,4 +295,34 @@ export async function readDeliveryNote(
     }),
   );
   return note ? { available: true, note } : { available: false };
+}
+
+/** What a product barcode says (owner order 4 Dec 2026): the business's own items first, then Open Food Facts. A DRAFT for
+ *  the "Add a stock item" form; `unavailable` = the open database could not be reached (type it in). */
+export type BarcodeLookup =
+  { found: true; product: BarcodeProduct } | { found: false; unavailable: boolean };
+
+export async function lookupBarcode(
+  client: SupabaseClient,
+  storeId: string,
+  code: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<BarcodeLookup> {
+  const { data } = await client.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AppError('err_forbidden');
+  const res = await fetchImpl(
+    `/api/stock/barcode?store=${encodeURIComponent(storeId)}&code=${encodeURIComponent(code)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (res.status === 403) throw new AppError('err_forbidden');
+  if (!res.ok) throw new AppError('err_unknown');
+  const body = (await res.json().catch(() => null)) as {
+    found?: boolean;
+    product?: BarcodeProduct;
+    error?: string;
+  } | null;
+  return body?.found && body.product
+    ? { found: true, product: body.product }
+    : { found: false, unavailable: body?.error === 'source_unavailable' };
 }

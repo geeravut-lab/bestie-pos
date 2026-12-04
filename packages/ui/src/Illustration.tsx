@@ -527,6 +527,17 @@ const SCENES: Record<ArtId, { tone: Tone; art: ReactNode }> = {
       </>
     ),
   },
+  flows: {
+    tone: 'mint',
+    art: (
+      <>
+        <rect className="il-white il-edge" x="20" y="14" width="40" height="24" rx="6" />
+        <rect className="il-sun il-edge" x="100" y="14" width="40" height="24" rx="6" />
+        <rect className="il-brand il-edge" x="60" y="62" width="40" height="24" rx="6" />
+        <path className="il-edge-line" d="M60 26h40M40 38v36h20M120 38v36h-20" />
+      </>
+    ),
+  },
   hub: {
     tone: 'sky',
     art: (

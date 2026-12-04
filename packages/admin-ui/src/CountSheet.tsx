@@ -11,6 +11,16 @@ const SHEET_PAGE = '@page { size: A4; margin: 10mm; }';
 export function CountSheet({ items, shop }: { items: StockItem[]; shop: string }) {
   const { t, lang } = useI18n();
   const [blind, setBlind] = useState(false);
+  // the paper is in #print-root only while printing, so another sheet printed from the same page never comes out with it
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    const id = window.setTimeout(() => {
+      window.print();
+      setPrinting(false);
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [printing]);
   const rows = countSheetRows(
     items.map((i) => ({
       id: i.id,
@@ -40,13 +50,13 @@ export function CountSheet({ items, shop }: { items: StockItem[]; shop: string }
         <button
           type="button"
           className="btn btn-secondary"
-          disabled={rows.length === 0}
-          onClick={() => window.print()}
+          disabled={rows.length === 0 || printing}
+          onClick={() => setPrinting(true)}
         >
           {t.stockCountSheet}
         </button>
       </div>
-      {rows.length > 0 ? (
+      {printing && rows.length > 0 ? (
         <PrintPortal pageCss={SHEET_PAGE}>
           <div className="count-sheet">
             <h1>{t.stockCountSheetTitle}</h1>

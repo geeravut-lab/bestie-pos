@@ -56,8 +56,8 @@ const { job, scrollToLoc } = require('./ops-lib.cjs');
           box.innerHTML = h;
           const root = box.firstElementChild;
           // the picture shows the sheet as it is meant to print: on a white A4 width with its 10 mm margin.
-          // NOTE: shell.css's receipt / QR print rules hide `body *` and nothing makes #print-root visible again, so the
-          // app's own print came out blank when this was written (reported); the override below is for the picture only.
+          // The visibility override below was needed before shell.css made #print-root visible in print (fixed 4 Dec);
+          // it is kept so the picture also works on an older build. The padding / white background are for the picture.
           const st = document.createElement('style');
           st.textContent =
             '#print-root, #print-root * { visibility: visible !important } #print-root { padding: 38px; background: #fff }';

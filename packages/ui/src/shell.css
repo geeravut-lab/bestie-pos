@@ -2493,11 +2493,18 @@ fieldset.form-row > legend {
   color: var(--bp-muted);
 }
 @media print {
-  body > *:not(#print-root) {
+  /* only while a print area holds something: the receipt and the table QR print from inside the app itself */
+  body:has(> #print-root:not(:empty)) > *:not(#print-root) {
     display: none !important;
   }
   #print-root {
     display: block;
+  }
+  /* the receipt / table-QR print rules hide every element (body * { visibility: hidden }); the print area must win, or
+     labels, count sheets, slips, the folio statement and the tax invoice print as a blank page */
+  #print-root,
+  #print-root * {
+    visibility: visible;
   }
   .price-label {
     border-color: transparent;

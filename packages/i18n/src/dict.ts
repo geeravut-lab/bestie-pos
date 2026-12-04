@@ -2153,6 +2153,9 @@ const th = {
   soCountLines: '{n} รายการ',
   soCountDiff: 'ส่วนต่าง {amount}',
   soCountOver: 'เกินที่ยอมรับ {n} รายการ',
+  soPrintSheetOf: 'พิมพ์ใบนับของแผน {name}',
+  soSheetWeighed: 'ชั่ง: รวม − ภาชนะเปล่า',
+  soSheetTare: '− ภาชนะ {tare} ก.',
   soExpiryIntro:
     'ของแต่ละล็อตมีวันหมดอายุ (รับของโดยไม่กรอกวันที่ ระบบใช้จำนวนวันของกลุ่มอายุของ) เลือกทำกับล็อตที่ใกล้หมดอายุ: ใช้ก่อน ทำโปรฯ แปรรูป แช่แข็ง (เลื่อนวันได้ไม่เกินเพดานของกลุ่ม) หรือทิ้ง',
   soExpiring: 'ล็อตที่ใกล้หมดอายุ',
@@ -2796,6 +2799,11 @@ const th = {
   stockPoQty: 'จำนวนที่สั่ง ({unit})',
   stockPoCost: 'ราคาต่อ {unit} (บาท)',
   stockPoSaveDraft: 'บันทึกร่าง',
+  stockReorder: 'สร้างใบสั่งซื้อสินค้าใกล้หมด ({n} รายการ)',
+  stockReorderNone: 'ไม่มีอะไรต้องสั่ง: สินค้าที่ใกล้หมดยังมีถึงระดับที่ควรมีแล้ว',
+  stockReorderNote:
+    'ร่างใบสั่งซื้อ {i} จาก {n} จากสินค้าใกล้หมด: จำนวน = ระดับที่ควรมี (ถ้าไม่ได้ตั้ง ใช้ค่ามากสุด หรือ 2 เท่าของจุดเตือน) − ที่มีอยู่ ปัดขึ้นเป็นแพ็กเต็ม ที่ราคาล่าสุด ยังไม่บันทึกอะไรจนกว่าจะกด "บันทึกร่าง" กดปิด = ข้ามร่างนี้',
+  stockReorderPickSupplier: 'ยังไม่รู้ว่าปกติซื้อสินค้าเหล่านี้จากผู้ขายรายไหน เลือกผู้ขายก่อนบันทึก',
   stockPoSend: 'ส่งใบสั่งซื้อ',
   stockPoReceive: 'รับของ',
   stockPoCancel: 'ยกเลิกใบสั่งซื้อ',
@@ -8024,6 +8032,9 @@ const en = {
   soCountLines: '{n} lines',
   soCountDiff: 'Difference {amount}',
   soCountOver: '{n} outside tolerance',
+  soPrintSheetOf: 'Print the count sheet of {name}',
+  soSheetWeighed: 'Weighed: gross − empty',
+  soSheetTare: '− empty {tare} g',
   soExpiryIntro:
     'Every lot has an expiry date (goods in without a date take the days of its shelf-life class). For lots about to expire choose: use first, promote, transform, freeze (push the date within the class ceiling) or throw away.',
   soExpiring: 'Lots about to expire',
@@ -8690,6 +8701,12 @@ const en = {
   stockPoQty: 'Quantity ordered ({unit})',
   stockPoCost: 'Price per {unit} (baht)',
   stockPoSaveDraft: 'Save draft',
+  stockReorder: 'Make a purchase order for low items ({n})',
+  stockReorderNone: 'Nothing to order: the low items already reach their target level.',
+  stockReorderNote:
+    'Draft {i} of {n} from low stock: quantity = par level (else the max level, else twice the warning level) − on hand, rounded up to whole packs, at the latest price. Nothing is saved until you press "Save draft"; Close skips this draft.',
+  stockReorderPickSupplier:
+    'The usual supplier of these items is not known: pick one before saving.',
   stockPoSend: 'Mark as sent',
   stockPoReceive: 'Receive goods',
   stockPoCancel: 'Cancel order',

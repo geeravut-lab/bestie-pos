@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@bestie/i18n';
 import type { PageContext } from '@bestie/auth';
 import { StockPage } from './StockPage';
@@ -56,13 +56,16 @@ const base = () => ({
   stock_moves: [],
   stores: [{ vat_registered: false, price_mode: 'inclusive' }],
 });
-const ctx = (client: unknown): PageContext => ({
+const ctx = (
+  client: unknown,
+  permissions: PageContext['permissions'] = ['stock.manage'],
+): PageContext => ({
   path: '/stock',
   navigate: () => {},
   client: client as never,
   orgId: 'o1',
   storeId: 's1',
-  permissions: ['stock.manage'],
+  permissions,
   isOwner: false,
   isPlatformAdmin: false,
 });
@@ -230,5 +233,86 @@ describe('places, counts, expiry and reports (round 2)', () => {
     const row = screen.getAllByRole('row').find((r) => within(r).queryByText('Beef'))!;
     expect(within(row).getByText('5 kg')).toBeTruthy();
     expect(within(row).getAllByText('1.5 kg')).toHaveLength(2);
+  });
+});
+
+describe('the printed sheet of a count plan', () => {
+  const withPlans = () => ({
+    ...base(),
+    stores: [{ name: 'Island Kitchen', vat_registered: false, price_mode: 'inclusive' }],
+    stock_count_plans: [
+      ...base().stock_count_plans,
+      {
+        id: 'cp2',
+        name: 'Staff kitchen weekly',
+        place_id: 'pl1',
+        frequency: 'weekly',
+        weekday: 1,
+        item_ids: [],
+        blind: true,
+        active: true,
+      },
+    ],
+  });
+  // the sheet exists only while it prints: read the paper when the print dialog opens
+  const capture = () => {
+    const seen: { text: string; heads: number; rows: string[] }[] = [];
+    vi.stubGlobal(
+      'print',
+      vi.fn(() => {
+        const paper = document.getElementById('print-root')!;
+        seen.push({
+          text: paper.textContent ?? '',
+          heads: paper.querySelectorAll('thead th').length,
+          rows: [...paper.querySelectorAll('tbody tr')].map((r) => r.textContent ?? ''),
+        });
+      }),
+    );
+    return seen;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('prints only the plan’s items in the counting order with packs, loose, weighed and the system quantity', async () => {
+    const seen = capture();
+    mount(ctx(fakeDb(withPlans()).client));
+    await screen.findByText('Beef');
+    await userEvent.click(screen.getByRole('tab', { name: 'Counts' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Print the count sheet of Fridge daily' }),
+    );
+    await waitFor(() => expect(seen).toHaveLength(1));
+    const s = seen[0]!;
+    expect(s.text).toContain('Fridge daily');
+    expect(s.text).toContain('Island Kitchen');
+    expect(s.text).toContain('Main store');
+    expect(s.text).toContain('Counted by');
+    expect(s.heads).toBe(7); // item, system, packs, loose, weighed, counted, difference
+    expect(s.rows).toHaveLength(2);
+    expect(s.rows[0]).toContain('Beef'); // the counting screen's order, not the alphabet
+    expect(s.rows[0]).toContain('5 kg');
+    expect(s.rows[0]).toContain('Bag 1 kg');
+    expect(s.rows[1]).toContain('Fish sauce');
+    expect(s.rows[1]).toContain('empty 180 g');
+    // printed once, then the sheet is gone again
+    await waitFor(() => expect(document.getElementById('print-root')).toBeNull());
+  });
+
+  it('a blind plan of a place: only what the place holds, no system quantity, no difference', async () => {
+    const seen = capture();
+    mount(ctx(fakeDb(withPlans()).client, ['stock.view']));
+    await screen.findByText('Beef');
+    await userEvent.click(screen.getByRole('tab', { name: 'Counts' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Print the count sheet of Staff kitchen weekly' }),
+    );
+    // a viewer can print the paper but cannot start a count
+    expect(screen.queryByRole('button', { name: 'Start counting' })).toBeNull();
+    await waitFor(() => expect(seen).toHaveLength(1));
+    const s = seen[0]!;
+    expect(s.text).toContain('Staff kitchen');
+    expect(s.heads).toBe(5);
+    expect(s.rows).toHaveLength(1);
+    expect(s.rows[0]).toContain('Beef');
+    expect(s.rows[0]).not.toContain('1.2 kg');
   });
 });

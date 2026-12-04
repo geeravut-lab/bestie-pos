@@ -78,4 +78,8 @@ describe('countSheetRows', () => {
     expect(r.every((x) => x.expected === null)).toBe(true);
     expect(r.map((x) => x.name).sort()).toEqual(['ข้าว', 'น้ำมัน'].sort());
   });
+  it('keepOrder follows the given order (the counting screen of a plan)', () => {
+    const r = countSheetRows(stock, { blind: false, lang: 'en', keepOrder: true });
+    expect(r.map((x) => x.name)).toEqual(['Rice', 'Oil']);
+  });
 });

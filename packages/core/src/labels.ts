@@ -83,19 +83,23 @@ export type CountSheetRow = {
   expected: number | null;
 };
 
-/** Rows of a stock count sheet, sorted by name. A BLIND sheet leaves the expected quantity out so counters do not copy it. */
+/**
+ * Rows of a stock count sheet, sorted by name (or in the given order with `keepOrder`, so the paper follows the counting screen
+ * line by line). A BLIND sheet leaves the expected quantity out so counters do not copy it.
+ */
 export function countSheetRows(
   items: readonly CountSheetItem[],
-  opts: { blind: boolean; lang: 'th' | 'en' },
+  opts: { blind: boolean; lang: 'th' | 'en'; keepOrder?: boolean },
 ): CountSheetRow[] {
   const nameOf = (n: LocalizedText) => (opts.lang === 'en' && n.en ? n.en : n.th);
-  return items
-    .map((i) => ({
-      id: i.id,
-      name: nameOf(i.name),
-      unit: i.unit,
-      barcode: i.barcode ?? '',
-      expected: opts.blind ? null : i.quantity,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, opts.lang === 'th' ? 'th' : 'en'));
+  const rows = items.map((i) => ({
+    id: i.id,
+    name: nameOf(i.name),
+    unit: i.unit,
+    barcode: i.barcode ?? '',
+    expected: opts.blind ? null : i.quantity,
+  }));
+  return opts.keepOrder
+    ? rows
+    : rows.sort((a, b) => a.name.localeCompare(b.name, opts.lang === 'th' ? 'th' : 'en'));
 }

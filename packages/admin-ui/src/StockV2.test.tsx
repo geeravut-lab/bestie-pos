@@ -268,6 +268,96 @@ describe('stock v2: suppliers and purchase orders', () => {
   });
 });
 
+describe('stock v2: low stock → purchase order', () => {
+  // milk: 6 l on hand, warn at 8 l → target 16 l, 10 l in 1 l cartons from Makro (delivered last);
+  // oat milk: 2 l, warn at 3 l → 4 l, nobody has delivered it yet
+  const low = () => {
+    const t = tables();
+    t.stock_items[0]!.low_at = 8000;
+    t.stock_items[1]!.low_at = 3000;
+    return {
+      ...t,
+      stock_packs: [{ id: 'pk1', item_id: 'milk', name: 'Carton 1 l', qty: 1000, active: true }],
+    };
+  };
+  const prices = {
+    supplier_prices: {
+      data: [
+        {
+          item_id: 'milk',
+          supplier_id: 'sup1',
+          supplier_name: 'Makro',
+          cost_per_1000: 6400,
+          at: '2026-11-30T03:00:00Z',
+          quote_cost: null,
+        },
+      ],
+    },
+  };
+
+  it('opens one pre-filled draft per usual supplier; nothing is saved until each is saved', async () => {
+    const db = fakeDb(low(), { rpc: prices });
+    mount(ctx(db.client));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Make a purchase order for low items (2)' }),
+    );
+    expect(await screen.findByText(/Draft 1 of 2 from low stock/)).toBeTruthy();
+    expect(rpcsSent(db)).toHaveLength(0);
+    expect((screen.getByLabelText('Supplier') as HTMLSelectElement).value).toBe('sup1');
+    expect((screen.getByLabelText('Quantity ordered (l)') as HTMLInputElement).value).toBe('10');
+    expect((screen.getByLabelText('Price per litre (baht)') as HTMLInputElement).value).toBe('64');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(rpcsSent(db)).toHaveLength(1));
+    expect(rpcsSent(db)[0]).toMatchObject({
+      fn: 'save_purchase_order',
+      args: {
+        p: {
+          supplier_id: 'sup1',
+          lines: [{ item_id: 'milk', quantity: 10000, cost_per_1000: 6400 }],
+        },
+      },
+    });
+    // the second draft: the supplier is not known, the person picks one
+    expect(await screen.findByText(/Draft 2 of 2 from low stock/)).toBeTruthy();
+    expect(screen.getByText(/usual supplier of these items is not known/)).toBeTruthy();
+    expect((screen.getByLabelText('Quantity ordered (l)') as HTMLInputElement).value).toBe('4');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText(/Add at least one line/)).toBeTruthy();
+    expect(rpcsSent(db)).toHaveLength(1);
+    await userEvent.selectOptions(screen.getByLabelText('Supplier'), 'sup1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(rpcsSent(db)).toHaveLength(2));
+    expect(rpcsSent(db)[1]).toMatchObject({
+      args: { p: { lines: [{ item_id: 'oat', quantity: 4000, cost_per_1000: 9000 }] } },
+    });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull());
+  });
+
+  it('Close skips a draft; a viewer never sees the shortcut', async () => {
+    const db = fakeDb(low(), { rpc: prices });
+    mount(ctx(db.client));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Make a purchase order for low items (2)' }),
+    );
+    await screen.findByText(/Draft 1 of 2/);
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText(/Draft 2 of 2/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText(/from low stock/)).toBeNull());
+    expect(rpcsSent(db)).toHaveLength(0);
+    cleanup();
+    mount(ctx(fakeDb(low()).client, { permissions: ['stock.view'] }));
+    expect(await screen.findByText('Milk')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Make a purchase order/ })).toBeNull();
+  });
+
+  it('nothing low → no shortcut', async () => {
+    mount(ctx(fakeDb(tables()).client));
+    expect(await screen.findByText('Milk')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Make a purchase order/ })).toBeNull();
+  });
+});
+
 describe('stock v2: transfers', () => {
   it('an incoming transfer can be received; either side can call it off', async () => {
     const db = fakeDb(tables());

@@ -14,6 +14,9 @@ import {
   stockValue,
   formatPctX10,
   formatTHB,
+  lowStockOrders,
+  needsReorder,
+  parseSupplierPrices,
   inputUnitsFor,
   isLow,
   localizedName,
@@ -57,7 +60,8 @@ import { OptionsTab } from './StockOptions';
 import { QueuedReceipts, ReceiveBatch } from './ReceiveBatch';
 import { cachedRead } from '@bestie/offline';
 import { CountsTab, ExpiryTab, ItemOpsSettings, PlacesTab, ReportsTab } from './StockOps';
-import { OrdersTab, SuppliersTab } from './StockPurchasing';
+import { draftsFromReorder, OrdersTab, SuppliersTab } from './StockPurchasing';
+import type { PoDraft } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
 import { fromCost1000, toCost1000, tx } from './stockInput';
 import { useRemote } from './useRemote';
@@ -126,6 +130,8 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
   useBackLayer(tab === 'recipes' && returnTo !== null, backToUsedIn);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // low stock → pre-filled purchase-order drafts, shown one after another on the Orders tab (nothing saved until saved)
+  const [poDrafts, setPoDrafts] = useState<{ key: number; drafts: PoDraft[] } | null>(null);
   // network first, the last good copy without signal (goods in can be typed offline and waits in the outbox)
   const data = useRemote<Loaded>(
     async () => {
@@ -242,6 +248,28 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
     const it = d?.items.find((i) => i.id === id);
     return it ? localizedName(it.name, lang) : '—';
   };
+  // group the low items by their usual supplier (the latest delivery; without signal the drafts simply have no supplier)
+  const makeReorder = async () => {
+    if (!d || !storeId) return;
+    let prices: ReturnType<typeof parseSupplierPrices> = [];
+    try {
+      const r = await ctx.client.rpc('supplier_prices', { p: { store_id: storeId } });
+      if (!r.error) prices = parseSupplierPrices(r.data);
+    } catch {
+      /* offline: one draft for the person to pick a supplier */
+    }
+    const groups = lowStockOrders(d.items, d.packs, prices);
+    if (groups.length === 0) {
+      setNote(t.stockReorderNone);
+      return;
+    }
+    setError(null);
+    setNote(null);
+    setPoDrafts({ key: Date.now(), drafts: draftsFromReorder(groups, d.items) });
+    setReturnTo(null);
+    setReopen(null);
+    setTab('orders');
+  };
 
   return (
     <div className="admin-page">
@@ -317,6 +345,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
             onClick={() => {
               setReturnTo(null);
               setReopen(null);
+              setPoDrafts(null);
               setTab(k);
             }}
           >
@@ -346,6 +375,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           money={money}
           fail={fail}
           done={done}
+          onReorder={makeReorder}
         />
       ) : null}
       {d && tab === 'recipes' && returnTo ? (
@@ -378,6 +408,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
               money,
               fail,
               done,
+              shop: d.shop,
             };
             return tab === 'places' ? (
               <PlacesTab {...common} />
@@ -395,6 +426,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       ) : null}
       {d && tab === 'orders' ? (
         <OrdersTab
+          key={poDrafts?.key ?? 0}
           ctx={ctx}
           storeId={storeId!}
           items={d.items}
@@ -402,6 +434,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           money={money}
           fail={fail}
           done={done}
+          initialDrafts={poDrafts?.drafts}
         />
       ) : null}
       {d && tab === 'transfers' ? (
@@ -480,15 +513,19 @@ function ItemsTab({
   done,
   onOpenDish,
   initialDetail = null,
+  onReorder,
 }: Common & {
   onOpenDish: (menuItemId: string, fromItemId: string) => void;
   initialDetail?: string | null;
+  /** low stock → pre-filled purchase-order drafts on the Orders tab */
+  onReorder?: () => Promise<void>;
 }) {
   const { t, lang } = useI18n();
   const [receive, setReceive] = useState<{ item: StockItem; pack?: string } | null>(null);
   const [detail, setDetail] = useState<string | null>(initialDetail);
   const [batch, setBatch] = useState(false);
   const detailItem = d.items.find((i) => i.id === detail);
+  const lowCount = d.items.filter(needsReorder).length;
   const [form, setForm] = useState<{
     id: string | null;
     th: string;
@@ -1128,6 +1165,13 @@ function ItemsTab({
         </div>
       ) : null}
       {panel?.kind === 'add' ? panelBox() : null}
+      {canEdit && onReorder && lowCount > 0 ? (
+        <div className="actions">
+          <AsyncButton variant="secondary" onClick={onReorder}>
+            {fmt(t.stockReorder, { n: String(lowCount) })}
+          </AsyncButton>
+        </div>
+      ) : null}
       {/* one row: the code box takes the room, Scan and Search keep their own size (owner report 4 Dec: the box was a
           sliver next to a wide Search button on a phone); on a narrow screen the buttons drop under the box */}
       <form

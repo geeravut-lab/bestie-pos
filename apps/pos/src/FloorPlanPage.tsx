@@ -84,11 +84,11 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   const [managing, setManaging] = useState(() => takeOpenOnArrival('table-manager'));
   const openManager = useCallback(() => {
     setManaging(true);
-    requestAnimationFrame(() =>
-      document
-        .getElementById('table-manager')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    );
+    requestAnimationFrame(() => {
+      const el = document.getElementById('table-manager');
+      if (typeof el?.scrollIntoView === 'function')
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }, []);
   const askedManager = useRef(managing);
   useEffect(() => {

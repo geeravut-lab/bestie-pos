@@ -36,6 +36,15 @@ export type StockItem = {
   batchQty?: number | null;
   /** Seasoning not worth weighing: it feeds the hidden-cost suggestion instead of recipes. */
   hidden?: boolean;
+  /** Acceptable count difference (500 = 5 %); a count outside it needs a reason. null = not checked. */
+  countToleranceBps?: number | null;
+  /** What the shelf should hold after a delivery (par) and never more than (max), base units. */
+  parLevel?: number | null;
+  maxLevel?: number | null;
+  /** The empty container's weight in grams, to count a part-used container by weighing it. */
+  tareG?: number | null;
+  /** Shelf-life class (days to the expiry date, warning, how far a date may be pushed). */
+  shelfClassId?: string | null;
 };
 /** What one batch of a prep item uses (usable units). */
 export type PrepLine = {
@@ -204,6 +213,8 @@ export type StockLot = {
   expiresOn: string | null;
   packId: string | null;
   supplierId: string | null;
+  /** A place (cost centre) holding the lot; null = the shop's main store. */
+  placeId?: string | null;
 };
 
 /** What the lots on hand are worth and their weighted cost per 1,000 (null when the shelf is empty). */
@@ -288,6 +299,9 @@ const int = (v: unknown): number => {
   const n = typeof v === 'string' ? Number(v) : v;
   return typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : 0;
 };
+const nullableInt = (v: unknown): number | null =>
+  v === undefined || v === null || v === '' ? null : int(v);
+
 export function parseStockItems(raw: unknown): StockItem[] {
   if (!Array.isArray(raw)) return [];
   const out: StockItem[] = [];
@@ -317,6 +331,11 @@ export function parseStockItems(raw: unknown): StockItem[] {
       prepMode: r.prep_mode === 'simple' || r.prep_mode === 'batch' ? r.prep_mode : null,
       batchQty: r.batch_qty === undefined || r.batch_qty === null ? null : int(r.batch_qty),
       hidden: r.hidden === true,
+      countToleranceBps: nullableInt(r.count_tolerance_bps),
+      parLevel: nullableInt(r.par_level),
+      maxLevel: nullableInt(r.max_level),
+      tareG: nullableInt(r.tare_g),
+      shelfClassId: typeof r.shelf_class_id === 'string' ? r.shelf_class_id : null,
     });
   }
   return out;
@@ -377,6 +396,7 @@ export function parseStockLots(raw: unknown): StockLot[] {
       expiresOn: typeof r.expires_on === 'string' ? r.expires_on : null,
       packId: typeof r.pack_id === 'string' ? r.pack_id : null,
       supplierId: typeof r.supplier_id === 'string' ? r.supplier_id : null,
+      placeId: typeof r.place_id === 'string' ? r.place_id : null,
     }));
 }
 

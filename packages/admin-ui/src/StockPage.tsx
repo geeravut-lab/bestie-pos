@@ -52,12 +52,24 @@ import {
   ShopCostSettings,
 } from './StockRecipeExtras';
 import { OptionsTab } from './StockOptions';
+import { CountsTab, ExpiryTab, ItemOpsSettings, PlacesTab, ReportsTab } from './StockOps';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
 import { fromCost1000, toCost1000, tx } from './stockInput';
 import { useRemote } from './useRemote';
 
-type Tab = 'items' | 'recipes' | 'suppliers' | 'orders' | 'transfers' | 'options' | 'history';
+type Tab =
+  | 'items'
+  | 'recipes'
+  | 'places'
+  | 'counts'
+  | 'expiry'
+  | 'reports'
+  | 'suppliers'
+  | 'orders'
+  | 'transfers'
+  | 'options'
+  | 'history';
 type MenuRow = { id: string; name: { th: string; en?: string }; prices: { base?: number } };
 type Move = {
   id: string;
@@ -137,6 +149,7 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
             .from('stock_lots')
             .select('*')
             .eq('store_id', storeId)
+            .is('place_id', null)
             .gt('qty_left', 0)
             .order('received_at'),
           ctx.client.from('prep_lines').select('*').eq('store_id', storeId),
@@ -225,7 +238,19 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
       {note ? <Notice kind="success">{note}</Notice> : null}
       <div className="tabs" role="tablist">
         {(
-          ['items', 'recipes', 'suppliers', 'orders', 'transfers', 'options', 'history'] as const
+          [
+            'items',
+            'recipes',
+            'places',
+            'counts',
+            'expiry',
+            'reports',
+            'suppliers',
+            'orders',
+            'transfers',
+            'options',
+            'history',
+          ] as const
         ).map((k) => (
           <button
             key={k}
@@ -273,6 +298,28 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
           done={done}
         />
       ) : null}
+      {d && (tab === 'places' || tab === 'counts' || tab === 'expiry' || tab === 'reports')
+        ? (() => {
+            const common = {
+              ctx,
+              storeId: storeId!,
+              items: d.items,
+              canEdit,
+              money,
+              fail,
+              done,
+            };
+            return tab === 'places' ? (
+              <PlacesTab {...common} />
+            ) : tab === 'counts' ? (
+              <CountsTab {...common} />
+            ) : tab === 'expiry' ? (
+              <ExpiryTab {...common} />
+            ) : (
+              <ReportsTab {...common} />
+            );
+          })()
+        : null}
       {d && tab === 'suppliers' ? (
         <SuppliersTab ctx={ctx} storeId={storeId!} canEdit={canEdit} fail={fail} done={done} />
       ) : null}
@@ -612,6 +659,17 @@ function ItemsTab({
           onDone={done}
           onOpenDish={onOpenDish}
           fail={fail}
+        />
+      ) : null}
+      {detailItem && !isSimplePrep(detailItem) ? (
+        <ItemOpsSettings
+          key={`ops-${detailItem.id}`}
+          ctx={ctx}
+          storeId={storeId}
+          item={detailItem}
+          canEdit={canEdit}
+          fail={fail}
+          done={done}
         />
       ) : null}
       {receive ? (

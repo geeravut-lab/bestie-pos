@@ -102,6 +102,10 @@ export async function notifyTickResponse(
     const insights = tidyHourNow(now)
       ? await callRpc(supabaseUrl, serviceRoleKey, 'generate_insights_all', {}, f).catch(() => 0)
       : 0;
+    // 06:00: lots about to expire, and on the 5th the monthly stock report is ready (one notice per shop per day)
+    const stockNotices = tidyHourNow(now)
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'stock_daily_notices', {}, f).catch(() => 0)
+      : 0;
     const cfg = lineConfig(env);
     // guests who booked online and left a LINE / e-mail contact get one reminder shortly before the appointment
     const guests = await sendGuestReminders({
@@ -180,6 +184,7 @@ export async function notifyTickResponse(
       pmsPosted,
       casesEscalated: typeof casesEscalated === 'number' ? casesEscalated : 0,
       insights: typeof insights === 'number' ? insights : 0,
+      stockNotices: typeof stockNotices === 'number' ? stockNotices : 0,
       guestReminders: guests,
       tourReminders: tourGuests,
       marketing,

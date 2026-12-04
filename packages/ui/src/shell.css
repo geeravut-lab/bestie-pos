@@ -395,6 +395,7 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+  padding: 0; /* the photo runs to the edge; .card-text carries the text padding */
   color: var(--bp-ink);
   text-decoration: none;
   transition:

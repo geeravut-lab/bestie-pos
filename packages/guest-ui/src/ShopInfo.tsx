@@ -8,37 +8,33 @@ import { askInfo, loadInfoCards, sendFeedback } from './guestApi';
 
 const tx = (t: Dict, key: string): string => (t as Record<string, string>)[key] ?? key;
 
-/** A dish the search found, ready for the list under the box (name in the guest's language, price already formatted). */
-export interface FoundDish {
-  id: string;
-  name: string;
-  price: string;
-}
-
 /**
  * The shop's own information cards (wifi, opening hours, check-out, tips) and ONE search box (owner report 4 Dec 2026: "green
  * curry" found nothing because the box only asked about the cards). The box first looks for DISHES — plain code over the menu,
- * no AI (`findDishes`, built on `searchMenuItems`) — and a tap opens the dish to order; then for the shop's cards: with the
- * assistant on it only POINTS at cards the shop wrote, without it a plain text match. What is shown is always the shop's own text.
- * When nothing fits, the page says so and points to the "Call the staff" button.
+ * no AI — and the page then shows ONLY the matching dishes as its usual picture tiles, like a category or food filter (owner
+ * report 4 Dec: a list of names without pictures confused guests); then for the shop's cards: with the assistant on it only
+ * POINTS at cards the shop wrote, without it a plain text match. What is shown is always the shop's own text. When nothing
+ * fits, the page says so and points to the "Call the staff" button.
  */
 export function ShopInfo({
   token,
   ai,
-  findDishes,
-  onOpenDish,
+  onDishSearch,
+  searching = false,
 }: {
   token: string;
   ai: boolean;
-  /** Dishes for a query; leave out on a page without a menu. */
-  findDishes?: (query: string) => FoundDish[];
-  onOpenDish?: (id: string) => void;
+  /** Filter the page's dishes by a query and say how many matched (0 = the page keeps its menu); leave out on a page
+   *  without a menu. An empty query clears the search. */
+  onDishSearch?: (query: string) => number;
+  /** The page is showing a search result (so a "clear" there also empties this box). */
+  searching?: boolean;
 }) {
   const { t, lang } = useI18n();
   const [cards, setCards] = useState<InfoCard[] | null>(null);
   const [text, setText] = useState('');
   const [found, setFound] = useState<InfoCard[] | null>(null);
-  const [dishes, setDishes] = useState<FoundDish[] | null>(null);
+  const [dishes, setDishes] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,13 +44,23 @@ export function ShopInfo({
       alive = false;
     };
   }, [token]);
+  // the page cleared its search (its "clear" button or a category pick): empty the box too
+  const [wasSearching, setWasSearching] = useState(searching);
+  if (wasSearching !== searching) {
+    setWasSearching(searching);
+    if (!searching && dishes !== null && dishes > 0) {
+      setText('');
+      setDishes(null);
+      setFound(null);
+    }
+  }
   const hasCards = (cards?.length ?? 0) > 0;
-  if (cards === null || (!hasCards && !findDishes)) return null;
+  if (cards === null || (!hasCards && !onDishSearch)) return null;
 
   const ask = async () => {
     const q = text.trim();
     setFound(null);
-    setDishes(findDishes ? findDishes(q) : []);
+    setDishes(onDishSearch ? onDishSearch(q) : 0);
     if (!hasCards) return setFound([]);
     let r: InfoCard[] | null;
     if (ai) r = await askInfo(token, q);
@@ -72,7 +78,7 @@ export function ShopInfo({
     if (r && r.length > 0) setOpen(r[0]!.id);
   };
   const shown = found && found.length > 0 ? found : cards;
-  const nothing = found !== null && found.length === 0 && (dishes?.length ?? 0) === 0;
+  const nothing = found !== null && found.length === 0 && (dishes ?? 0) === 0;
 
   return (
     <section className="guest-info" aria-label={t.gsInfoTitle}>
@@ -98,6 +104,7 @@ export function ShopInfo({
             if (!e.target.value.trim()) {
               setDishes(null);
               setFound(null);
+              onDishSearch?.('');
             }
           }}
         />
@@ -105,25 +112,6 @@ export function ShopInfo({
           {t.gsInfoAskSend}
         </AsyncButton>
       </form>
-      {dishes && dishes.length > 0 ? (
-        <div className="guest-search-dishes">
-          <p className="label">{t.gsSearchDishes}</p>
-          <ul>
-            {dishes.map((d) => (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => onOpenDish?.(d.id)}
-                >
-                  <span>{d.name}</span>
-                  <span className="tabular">{d.price}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
       {nothing ? <p className="muted">{t.gsInfoNone}</p> : null}
       {hasCards ? (
         <ul className="guest-info-list">

@@ -265,10 +265,18 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
     );
     return menu.categories.filter((c) => ids.has(c.id));
   }, [sections, section, menu.categories]);
+  // a dish search from the box above the menu: only the matching dishes, in the search's order, as the usual tiles
+  // (owner report 4 Dec 2026), over every category the page may show now; picking a category ends the search
+  const [search, setSearch] = useState<{ q: string; ids: string[] } | null>(null);
+  const tilesTop = useRef<HTMLDivElement>(null);
   const inCat = useMemo(() => {
+    if (search) {
+      const byItem = new Map(menu.items.map((i) => [i.id, i]));
+      return search.ids.map((id) => byItem.get(id)).filter((i) => i !== undefined);
+    }
     const ids = new Set(shownCats.map((c) => c.id));
     return menu.items.filter((i) => ids.has(i.categoryId) && (!cat || i.categoryId === cat));
-  }, [menu.items, cat, shownCats]);
+  }, [menu.items, cat, shownCats, search]);
   // the food filter is plain code over what the shop said (packages/core/src/dietary.ts); no AI is involved here
   const found = useMemo(
     () =>
@@ -284,13 +292,26 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
   const dietActive = hasDietConstraint(diet);
   const money = (n: number) => formatTHB(n, locale);
   // the search box finds dishes the page may show now (display hours), by name in any language — plain code, no AI
-  const findDishes = (q: string) => {
+  const searchDishes = (q: string): number => {
+    const query = q.trim();
+    if (!query) {
+      setSearch(null);
+      return 0;
+    }
     const visible = new Set(sections.flatMap((x) => x.categoryIds) as string[]);
-    const byItem = new Map(menu.items.map((i) => [i.id, i]));
-    return searchMenuItems(menu, q, visible).map((id) => {
-      const i = byItem.get(id)!;
-      return { id, name: guestName(i.name, lang), price: money(i.price) };
-    });
+    const ids = searchMenuItems(menu, query, visible, 40);
+    if (ids.length === 0) {
+      setSearch(null);
+      return 0;
+    }
+    setSearch({ q: query, ids });
+    setSection('');
+    setCat('');
+    // bring the result into view (the box sits above the filter button and the tiles)
+    requestAnimationFrame(() =>
+      tilesTop.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+    );
+    return ids.length;
   };
   const changeCart = (next: CartLine[]) => {
     setCart(next);
@@ -401,6 +422,7 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
                 onChange={(e) => {
                   setSection(e.target.value);
                   setCat('');
+                  setSearch(null);
                 }}
               >
                 <option value="">{t.gsAll}</option>
@@ -421,7 +443,10 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
                 id="guest-cat"
                 className="field"
                 value={cat}
-                onChange={(e) => setCat(e.target.value)}
+                onChange={(e) => {
+                  setCat(e.target.value);
+                  setSearch(null);
+                }}
               >
                 <option value="">{t.gsAll}</option>
                 {shownCats.map((c) => (
@@ -444,11 +469,8 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
       <ShopInfo
         token={token}
         ai={data.ai && !data.kiosk}
-        findDishes={infoOnly ? undefined : findDishes}
-        onOpenDish={(id) => {
-          const it = menu.items.find((x) => x.id === id);
-          if (it) setOpen(it);
-        }}
+        onDishSearch={infoOnly ? undefined : searchDishes}
+        searching={search !== null}
       />
       {infoOnly ? null : <FoodFilter token={token} ai={data.ai} filter={diet} onChange={setDiet} />}
       {dietActive && !infoOnly ? <p className="muted">{t.gsFilterWarning}</p> : null}
@@ -456,6 +478,15 @@ function GuestOrdering({ token, initial }: { token: string; initial: GuestTable 
       {!infoOnly && menu.items.length === 0 ? <p className="muted">{t.gsEmptyMenu}</p> : null}
       {menu.items.length > 0 && items.length === 0 && dietActive ? (
         <p className="muted">{t.gsFilterNone}</p>
+      ) : null}
+      <div ref={tilesTop} className="guest-tiles-top" />
+      {search && !infoOnly ? (
+        <div className="guest-search-bar" role="status">
+          <span>{fmt(t.gsSearchResult, { q: search.q, n: search.ids.length })}</span>
+          <button type="button" className="btn btn-secondary" onClick={() => setSearch(null)}>
+            {t.gsSearchClear}
+          </button>
+        </div>
       ) : null}
       <ul className="guest-items">
         {(infoOnly ? [] : items).map((i) => (

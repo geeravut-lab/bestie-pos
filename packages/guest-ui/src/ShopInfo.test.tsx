@@ -38,24 +38,18 @@ describe('<ShopInfo>', () => {
     expect(await screen.findByText('Password 1234')).toBeTruthy();
     expect(f.mock.calls.some(([u]) => String(u) === '/api/guest/info-ask')).toBe(false);
   });
-  it('finds dishes first and opens the one the guest taps', async () => {
+  it('hands the query to the page for a dish search, and an emptied box clears it', async () => {
     vi.stubGlobal('fetch', route({ available: false }));
-    const open = vi.fn();
-    mount(
-      <ShopInfo
-        token="t"
-        ai={false}
-        findDishes={(q) =>
-          q === 'curry' ? [{ id: 'd1', name: 'Green curry', price: '฿120.00' }] : []
-        }
-        onOpenDish={open}
-      />,
-    );
+    const search = vi.fn((q: string) => (q === 'curry' ? 2 : 0));
+    mount(<ShopInfo token="t" ai={false} onDishSearch={search} />);
     await screen.findByRole('button', { name: 'Wifi' });
-    fireEvent.change(screen.getByLabelText(/ask about the shop/i), { target: { value: 'curry' } });
+    const box = screen.getByLabelText(/ask about the shop/i);
+    fireEvent.change(box, { target: { value: 'curry' } });
     await userEvent.click(screen.getByRole('button', { name: 'Find' }));
-    await userEvent.click(await screen.findByRole('button', { name: /Green curry/ }));
-    expect(open).toHaveBeenCalledWith('d1');
+    expect(search).toHaveBeenCalledWith('curry');
+    expect(screen.queryByText(/No dish or shop information matched/)).toBeNull();
+    fireEvent.change(box, { target: { value: '' } });
+    expect(search).toHaveBeenLastCalledWith('');
   });
   it('shows nothing when the shop wrote no cards', async () => {
     vi.stubGlobal(

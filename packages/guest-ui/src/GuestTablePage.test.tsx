@@ -148,6 +148,28 @@ describe('<GuestTablePage>', () => {
     expect(screen.getByText('Water')).toBeTruthy();
   });
 
+  it('a dish search shows only the matching dishes as tiles, and "Clear search" brings the menu back', async () => {
+    stubFetch({});
+    mount();
+    await screen.findByText('Pad Thai');
+    await userEvent.type(await screen.findByLabelText(/Search the menu/), 'pad');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText('Search “pad”: 1 dishes')).toBeTruthy();
+    expect(screen.getByText('Pad Thai').closest('button')!.querySelector('img')).toBeTruthy();
+    expect(screen.queryByText('Water')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('Water')).toBeTruthy();
+    expect((screen.getByLabelText(/Search the menu/) as HTMLInputElement).value).toBe('');
+  });
+  it('a search that finds no dish leaves the menu as it was and says so', async () => {
+    stubFetch({});
+    mount();
+    await screen.findByText('Pad Thai');
+    await userEvent.type(await screen.findByLabelText(/Search the menu/), 'pizza');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText(/No dish or shop information matched/)).toBeTruthy();
+    expect(screen.getByText('Water')).toBeTruthy();
+  });
   it('will not add a dish before its required option is chosen, then adds it with the option price', async () => {
     stubFetch({});
     mount();

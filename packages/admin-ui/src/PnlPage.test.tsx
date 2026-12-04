@@ -7,7 +7,10 @@ import { PnlPage } from './PnlPage';
 import { fakeDb } from './fakeDb';
 
 afterEach(cleanup);
-const ctx = (client: unknown, perms: string[] = ['report.view', 'staff.manage']): PageContext => ({
+const ctx = (
+  client: unknown,
+  perms: PageContext['permissions'] = ['report.view', 'staff.manage'],
+): PageContext => ({
   path: '/pnl',
   navigate: () => {},
   client: client as never,

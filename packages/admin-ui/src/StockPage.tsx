@@ -52,7 +52,8 @@ import {
   ShopCostSettings,
 } from './StockRecipeExtras';
 import { OptionsTab } from './StockOptions';
-import { ReceiveBatch } from './ReceiveBatch';
+import { QueuedReceipts, ReceiveBatch } from './ReceiveBatch';
+import { cachedRead } from '@bestie/offline';
 import { CountsTab, ExpiryTab, ItemOpsSettings, PlacesTab, ReportsTab } from './StockOps';
 import { OrdersTab, SuppliersTab } from './StockPurchasing';
 import { TransfersTab } from './StockTransfers';
@@ -123,93 +124,101 @@ export function StockPage({ ctx }: { ctx: PageContext }) {
   useBackLayer(tab === 'recipes' && returnTo !== null, backToUsedIn);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // network first, the last good copy without signal (goods in can be typed offline and waits in the outbox)
   const data = useRemote<Loaded>(
     async () => {
       if (!storeId) throw new Error('shop');
-      const [items, recipes, menu, moves, store, packs, lots, preps, parts, shopCost, dishCost_] =
-        await Promise.all([
-          ctx.client
-            .from('stock_items')
-            .select('*')
-            .eq('store_id', storeId)
-            .is('deleted_at', null)
-            .order('created_at'),
-          ctx.client
-            .from('recipe_lines')
-            .select('menu_item_id, item_id, quantity, yield_bps')
-            .eq('store_id', storeId),
-          ctx.client
-            .from('menu_items')
-            .select('id, name, prices')
-            .eq('store_id', storeId)
-            .is('deleted_at', null)
-            .order('sort'),
-          ctx.client
-            .from('stock_moves')
-            .select('id, item_id, kind, qty_delta, note, created_at')
-            .eq('store_id', storeId)
-            .order('created_at', { ascending: false })
-            .limit(60),
-          ctx.client
-            .from('stores')
-            .select('name, vat_registered, vat_bps, price_mode')
-            .eq('id', storeId)
-            .maybeSingle(),
-          ctx.client.from('stock_packs').select('*').eq('store_id', storeId).order('created_at'),
-          ctx.client
-            .from('stock_lots')
-            .select('*')
-            .eq('store_id', storeId)
-            .is('place_id', null)
-            .gt('qty_left', 0)
-            .order('received_at'),
-          ctx.client.from('prep_lines').select('*').eq('store_id', storeId),
-          ctx.client.from('menu_set_parts').select('*').eq('store_id', storeId),
-          ctx.client.from('store_cost_settings').select('*').eq('store_id', storeId).maybeSingle(),
-          ctx.client.from('menu_item_costs').select('*').eq('store_id', storeId),
-        ]);
-      if (items.error || recipes.error || menu.error || moves.error) throw new Error('load');
-      const st = (store.data ?? {}) as {
-        name?: string;
-        vat_registered?: boolean;
-        vat_bps?: number;
-        price_mode?: string;
+      const load = async (): Promise<Loaded> => {
+        const [items, recipes, menu, moves, store, packs, lots, preps, parts, shopCost, dishCost_] =
+          await Promise.all([
+            ctx.client
+              .from('stock_items')
+              .select('*')
+              .eq('store_id', storeId)
+              .is('deleted_at', null)
+              .order('created_at'),
+            ctx.client
+              .from('recipe_lines')
+              .select('menu_item_id, item_id, quantity, yield_bps')
+              .eq('store_id', storeId),
+            ctx.client
+              .from('menu_items')
+              .select('id, name, prices')
+              .eq('store_id', storeId)
+              .is('deleted_at', null)
+              .order('sort'),
+            ctx.client
+              .from('stock_moves')
+              .select('id, item_id, kind, qty_delta, note, created_at')
+              .eq('store_id', storeId)
+              .order('created_at', { ascending: false })
+              .limit(60),
+            ctx.client
+              .from('stores')
+              .select('name, vat_registered, vat_bps, price_mode')
+              .eq('id', storeId)
+              .maybeSingle(),
+            ctx.client.from('stock_packs').select('*').eq('store_id', storeId).order('created_at'),
+            ctx.client
+              .from('stock_lots')
+              .select('*')
+              .eq('store_id', storeId)
+              .is('place_id', null)
+              .gt('qty_left', 0)
+              .order('received_at'),
+            ctx.client.from('prep_lines').select('*').eq('store_id', storeId),
+            ctx.client.from('menu_set_parts').select('*').eq('store_id', storeId),
+            ctx.client
+              .from('store_cost_settings')
+              .select('*')
+              .eq('store_id', storeId)
+              .maybeSingle(),
+            ctx.client.from('menu_item_costs').select('*').eq('store_id', storeId),
+          ]);
+        if (items.error || recipes.error || menu.error || moves.error) throw new Error('load');
+        const st = (store.data ?? {}) as {
+          name?: string;
+          vat_registered?: boolean;
+          vat_bps?: number;
+          price_mode?: string;
+        };
+        const parsed = parseStockItems(items.data);
+        // packs / lots arrive with migration 98: a database without it still shows the page
+        const openLots = lots.error ? [] : parseStockLots(lots.data);
+        // prep items, sets and cost settings arrive with migration 99: a database without it still shows the page
+        const prepLines = preps.error ? [] : parsePrepLines(preps.data);
+        const costed = costedItems(parsed, openLots, prepLines);
+        const sc = (shopCost.error ? null : shopCost.data) as {
+          hidden_bps?: number;
+          energy_per_portion?: number;
+        } | null;
+        const dishCosts: Loaded['dishCosts'] = {};
+        for (const r of (dishCost_.error ? [] : (dishCost_.data ?? [])) as {
+          menu_item_id: string;
+          hidden_bps: number | null;
+          energy_cost: number | null;
+        }[])
+          dishCosts[r.menu_item_id] = { hiddenBps: r.hidden_bps, energy: r.energy_cost };
+        return {
+          items: parsed,
+          packs: packs.error ? [] : parseStockPacks(packs.data),
+          lots: openLots,
+          costed,
+          prepLines,
+          setParts: parts.error ? [] : parseSetParts(parts.data),
+          costs: { hiddenBps: sc?.hidden_bps ?? 0, energy: sc?.energy_per_portion ?? 0 },
+          dishCosts,
+          recipes: parseRecipeLines(recipes.data),
+          menu: (menu.data ?? []) as MenuRow[],
+          moves: (moves.data ?? []) as Move[],
+          shop: String(st.name ?? ''),
+          vat: {
+            vatBps: st.vat_registered ? (st.vat_bps ?? 0) : 0,
+            inclusive: st.price_mode !== 'exclusive',
+          },
+        };
       };
-      const parsed = parseStockItems(items.data);
-      // packs / lots arrive with migration 98: a database without it still shows the page
-      const openLots = lots.error ? [] : parseStockLots(lots.data);
-      // prep items, sets and cost settings arrive with migration 99: a database without it still shows the page
-      const prepLines = preps.error ? [] : parsePrepLines(preps.data);
-      const costed = costedItems(parsed, openLots, prepLines);
-      const sc = (shopCost.error ? null : shopCost.data) as {
-        hidden_bps?: number;
-        energy_per_portion?: number;
-      } | null;
-      const dishCosts: Loaded['dishCosts'] = {};
-      for (const r of (dishCost_.error ? [] : (dishCost_.data ?? [])) as {
-        menu_item_id: string;
-        hidden_bps: number | null;
-        energy_cost: number | null;
-      }[])
-        dishCosts[r.menu_item_id] = { hiddenBps: r.hidden_bps, energy: r.energy_cost };
-      return {
-        items: parsed,
-        packs: packs.error ? [] : parseStockPacks(packs.data),
-        lots: openLots,
-        costed,
-        prepLines,
-        setParts: parts.error ? [] : parseSetParts(parts.data),
-        costs: { hiddenBps: sc?.hidden_bps ?? 0, energy: sc?.energy_per_portion ?? 0 },
-        dishCosts,
-        recipes: parseRecipeLines(recipes.data),
-        menu: (menu.data ?? []) as MenuRow[],
-        moves: (moves.data ?? []) as Move[],
-        shop: String(st.name ?? ''),
-        vat: {
-          vatBps: st.vat_registered ? (st.vat_bps ?? 0) : 0,
-          inclusive: st.price_mode !== 'exclusive',
-        },
-      };
+      return (await cachedRead(`stock:${storeId}`, load)).data;
     },
     `${storeId ?? ''}`,
   );
@@ -972,6 +981,7 @@ function ItemsTab({
       {canEdit ? (
         <StockImport ctx={ctx} storeId={storeId} money={money} fail={fail} done={done} />
       ) : null}
+      {canEdit && !batch ? <QueuedReceipts ctx={ctx} storeId={storeId} /> : null}
       {canEdit && !batch ? (
         <div className="actions">
           <button type="button" className="btn" onClick={() => setBatch(true)}>

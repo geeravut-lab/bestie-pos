@@ -45,6 +45,7 @@ export * from './printing';
 export * from './askShop';
 export * from './askOps';
 export * from './kitchenTicket';
+export * from './setLines';
 export * from './printJobs';
 export * from './shopInfo';
 export * from './stock';

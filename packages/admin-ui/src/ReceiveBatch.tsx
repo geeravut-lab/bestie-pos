@@ -1,24 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  classifyFailure,
+  formatTHB,
   localizedName,
   noteRows,
   parsePriceInput,
   parseQty,
   parseStockPacks,
+  RECEIVE_BATCH_MAX_LINES,
+  receiveLine,
   resolveReceiveScan,
   satangDecimal,
   scaleLayoutFrom,
   splitQty,
 } from '@bestie/core';
-import type { ScaleLayout, StockItem, StockPack } from '@bestie/core';
-import { AppError, errorText, fmt, useI18n } from '@bestie/i18n';
+import type { OutboxOp, ScaleLayout, StockItem, StockPack } from '@bestie/core';
+import { AppError, errorText, fmt, formatDateTime, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import {
+  cachedRead,
+  discardDead,
+  enqueue,
+  flush,
+  retryDead,
+  useOnline,
+  useOutboxEntries,
+} from '@bestie/offline';
 import { readDeliveryNote } from './aiApi';
+import { LabelTester } from './LabelTester';
 import { preparePicture } from './imagePrep';
-import { bigUnit, tx } from './stockInput';
+import { bigUnit, fromCost1000, tx } from './stockInput';
 import { useRemote } from './useRemote';
 
 type Supplier = { id: string; name: string; scale_layout: unknown };
@@ -75,21 +89,32 @@ export function ReceiveBatch({
   const [aiUsed, setAiUsed] = useState(false);
   const [tplName, setTplName] = useState('');
   const [layout, setLayout] = useState<Record<string, string> | null>(null);
+  const online = useOnline();
+  const [tester, setTester] = useState(false);
+  // network first, the last good copy without signal: goods in can be typed with no signal (the batch waits in the outbox)
   const data = useRemote(async () => {
-    const [sup, packs, tpl] = await Promise.all([
-      ctx.client
-        .from('suppliers')
-        .select('id, name, scale_layout')
-        .eq('store_id', storeId)
-        .order('name'),
-      ctx.client.from('stock_packs').select('*').eq('store_id', storeId),
-      ctx.client.from('stock_receive_templates').select('*').eq('store_id', storeId).order('name'),
-    ]);
-    return {
-      suppliers: (sup.data ?? []) as Supplier[],
-      packs: parseStockPacks(packs.data),
-      templates: (tpl.error ? [] : (tpl.data ?? [])) as Template[],
+    const load = async () => {
+      const [sup, packs, tpl] = await Promise.all([
+        ctx.client
+          .from('suppliers')
+          .select('id, name, scale_layout')
+          .eq('store_id', storeId)
+          .order('name'),
+        ctx.client.from('stock_packs').select('*').eq('store_id', storeId),
+        ctx.client
+          .from('stock_receive_templates')
+          .select('*')
+          .eq('store_id', storeId)
+          .order('name'),
+      ]);
+      if (sup.error || packs.error) throw new Error('load');
+      return {
+        suppliers: (sup.data ?? []) as Supplier[],
+        packs: parseStockPacks(packs.data),
+        templates: (tpl.error ? [] : (tpl.data ?? [])) as Template[],
+      };
     };
+    return (await cachedRead(`receive:${storeId}`, load)).data;
   }, storeId);
   const d = data.data;
   const live = items.filter((i) => i.active && !(i.kind === 'prep' && i.prepMode === 'simple'));
@@ -175,7 +200,10 @@ export function ReceiveBatch({
   const save = async () => {
     setProblem(null);
     setError(null);
+    setMsg(null);
     const out: Record<string, unknown>[] = [];
+    if (lines.length > RECEIVE_BATCH_MAX_LINES)
+      return setProblem(fmt(t.rbTooMany, { n: String(RECEIVE_BATCH_MAX_LINES) }));
     for (const l of lines) {
       const it = itemOf(l.itemId);
       if (!it) return setProblem(t.rbPickItem);
@@ -184,9 +212,10 @@ export function ReceiveBatch({
       const pk = packsOf(it.id).find((p) => p.id === l.packId);
       const packs = pk ? Number(l.packs) : null;
       const qty = pk ? null : parseQty(l.qty, bigUnit(it.unit));
+      // the same arithmetic and limits as receive_stock, so a batch saved offline is not refused later for a typo
       if (
         paid === null ||
-        (pk ? !(Number.isInteger(packs) && packs! >= 1) : qty === null || qty < 1)
+        !receiveLine(pk ? { packQty: pk.qty, packs, paid } : { quantity: qty, paid })
       )
         return setProblem(fmt(t.rbCheckLine, { name: localizedName(it.name, lang) }));
       out.push({
@@ -198,17 +227,37 @@ export function ReceiveBatch({
       });
     }
     if (out.length === 0) return setProblem(t.rbNoLines);
-    const { error: e } = await ctx.client.rpc('receive_batch', {
-      p: {
-        client_id: crypto.randomUUID(),
-        store_id: storeId,
-        ...(supplierId ? { supplier_id: supplierId } : {}),
-        ...(photo ? { photo: { mime: photo.mime, data: photo.base64 } } : {}),
-        ai_drafted: aiUsed,
-        lines: out,
-      },
-    });
-    if (e) return setError(e.code === '42501' ? 'err_forbidden' : 'err_save_failed');
+    // the photo is proof that goes with the batch: it needs signal (the device queue is no place for it)
+    if (!online && photo) return setProblem(t.rbOfflinePhoto);
+    const p = {
+      client_id: crypto.randomUUID(),
+      store_id: storeId,
+      ...(supplierId ? { supplier_id: supplierId } : {}),
+      ai_drafted: aiUsed,
+      lines: out,
+    };
+    const op: OutboxOp = { kind: 'rpc', fn: 'receive_batch', args: { p } };
+    const queue = async () => {
+      await enqueue(op);
+      setLines([]);
+      setAiUsed(false);
+      setMsg(fmt(t.rbOfflineQueued, { n: String(out.length) }));
+    };
+    if (!online) return queue();
+    let e: { code?: string; message?: string } | null;
+    try {
+      const r = await ctx.client.rpc('receive_batch', {
+        p: { ...p, ...(photo ? { photo: { mime: photo.mime, data: photo.base64 } } : {}) },
+      });
+      e = r.error;
+    } catch {
+      e = { message: 'network' };
+    }
+    if (e) {
+      // the signal dropped while saving: keep the batch (same client id, so a copy that did arrive is not booked twice)
+      if (classifyFailure(op, e) === 'retry') return photo ? setProblem(t.rbOfflinePhoto) : queue();
+      return setError(e.code === '42501' ? 'err_forbidden' : 'err_save_failed');
+    }
     onDone();
     onClose();
   };
@@ -233,6 +282,7 @@ export function ReceiveBatch({
       value: layout.value === 'price' ? 'price' : 'weight',
       value_digits: Number(layout.value_digits),
       decimals: Number(layout.decimals),
+      ...(layout.value_check === 'true' ? { value_check: true } : {}),
     };
     if (!scaleLayoutFrom(value)) return setProblem(t.rbLayoutBad);
     const { error: e } = await ctx.client
@@ -250,7 +300,22 @@ export function ReceiveBatch({
     <section className="card admin-card" aria-label={t.rbTitle}>
       <h2>{t.rbTitle}</h2>
       <p className="muted">{t.rbIntro}</p>
+      <p className="muted hint">{t.rbOfflineNote}</p>
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
+      <QueuedReceipts ctx={ctx} storeId={storeId} />
+      <div className="actions">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-expanded={tester}
+          onClick={() => setTester((x) => !x)}
+        >
+          {tester ? t.lbtClose : t.lbtOpen}
+        </button>
+      </div>
+      {tester ? (
+        <LabelTester items={items} packs={d?.packs ?? []} supplierLayouts={layouts} />
+      ) : null}
       <div className="filters">
         <div className="form-row">
           <label className="label" htmlFor="rb-sup">
@@ -305,6 +370,7 @@ export function ReceiveBatch({
                 value: l?.value ?? 'weight',
                 value_digits: String(l?.value_digits ?? 5),
                 decimals: String(l?.decimals ?? 3),
+                value_check: l?.value_check ? 'true' : '',
               });
             }}
           >
@@ -347,6 +413,16 @@ export function ReceiveBatch({
               <option value="price">{t.rbLayoutPrice}</option>
             </select>
           </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={layout.value_check === 'true'}
+              onChange={(e) =>
+                setLayout({ ...layout, value_check: e.target.checked ? 'true' : '' })
+              }
+            />{' '}
+            {t.rbLayout_value_check}
+          </label>
           <div className="actions">
             <AsyncButton onClick={saveLayout}>{t.soSave}</AsyncButton>
             <button type="button" className="btn btn-secondary" onClick={() => setLayout(null)}>
@@ -403,9 +479,12 @@ export function ReceiveBatch({
       {photo ? (
         <p className="muted">
           {fmt(t.rbPhotoReady, { kb: String(Math.round(photo.bytes / 1024)) })}{' '}
-          <AsyncButton variant="secondary" onClick={readAi}>
+          <AsyncButton variant="secondary" onClick={readAi} disabled={!online}>
             {t.rbReadAi}
-          </AsyncButton>
+          </AsyncButton>{' '}
+          <button type="button" className="btn btn-secondary" onClick={() => setPhoto(null)}>
+            {t.rbRemovePhoto}
+          </button>
         </p>
       ) : null}
 
@@ -508,6 +587,7 @@ export function ReceiveBatch({
                         value={l.paid}
                         onChange={(e) => setLine(l.key, { paid: e.target.value })}
                       />
+                      {it ? <LineCost line={l} item={it} packs={pks} /> : null}
                     </td>
                     <td>
                       <input
@@ -570,6 +650,94 @@ export function ReceiveBatch({
           {t.rbTemplateSave}
         </AsyncButton>
       </div>
+    </section>
+  );
+}
+
+/** The cost per kg / litre / piece this line will book, computed on the device the same way the server does. */
+function LineCost({ line, item, packs }: { line: Line; item: StockItem; packs: StockPack[] }) {
+  const { t, lang } = useI18n();
+  const paid = parsePriceInput(line.paid || '');
+  const pk = packs.find((p) => p.id === line.packId);
+  const qty = pk ? null : parseQty(line.qty, bigUnit(item.unit));
+  const r =
+    paid === null
+      ? null
+      : receiveLine(
+          pk ? { packQty: pk.qty, packs: Number(line.packs), paid } : { quantity: qty, paid },
+        );
+  if (!r) return null;
+  return (
+    <small className="muted tabular">
+      {fmt(t.rbUnitCost, {
+        cost: formatTHB(fromCost1000(r.costPer1000, item.unit), lang === 'th' ? 'th-TH' : 'en-GB'),
+        unit: tx(t, `stockU_${bigUnit(item.unit)}`),
+      })}
+    </small>
+  );
+}
+
+type QueuedBatch = { lines?: { paid?: number }[]; store_id?: string };
+
+/**
+ * Goods in saved without signal: the batches of this shop still in the outbox ("waiting to send"), and the ones the server
+ * refused ("could not be sent", a dead letter a person retries or discards). It also nudges the queue when the signal is back,
+ * so a back-office screen without the till's sync loop still sends them.
+ */
+export function QueuedReceipts({ ctx, storeId }: { ctx: PageContext; storeId: string }) {
+  const { t, lang } = useI18n();
+  const online = useOnline();
+  const entries = useOutboxEntries().filter(
+    (e) =>
+      e.op.kind === 'rpc' &&
+      e.op.fn === 'receive_batch' &&
+      (e.op.args.p as QueuedBatch | undefined)?.store_id === storeId,
+  );
+  const pending = entries.filter((e) => e.status === 'pending').length;
+  useEffect(() => {
+    if (online && pending > 0) void flush(ctx.client);
+  }, [online, pending, ctx.client]);
+  if (entries.length === 0) return null;
+  const money = (n: number) => formatTHB(n, lang === 'th' ? 'th-TH' : 'en-GB');
+  return (
+    <section aria-label={t.rbQueueTitle}>
+      <h3>{t.rbQueueTitle}</h3>
+      <ul className="member-list">
+        {entries.map((e) => {
+          const p = (e.op.kind === 'rpc' ? e.op.args.p : undefined) as QueuedBatch | undefined;
+          const ls = p?.lines ?? [];
+          const paid = ls.reduce((a, l) => a + (typeof l.paid === 'number' ? l.paid : 0), 0);
+          return (
+            <li key={e.id} className="member-row">
+              <strong>{e.status === 'dead' ? t.rbQueueDead : t.rbQueuePending}</strong>{' '}
+              {fmt(t.rbQueueLine, {
+                when: formatDateTime(lang, e.createdAt),
+                n: String(ls.length),
+                paid: money(paid),
+              })}
+              {e.status === 'dead' ? (
+                <>
+                  <p className="muted">{t.rbQueueDeadHint}</p>
+                  <div className="actions">
+                    <AsyncButton
+                      variant="secondary"
+                      onClick={async () => {
+                        await retryDead(e.id);
+                        await flush(ctx.client);
+                      }}
+                    >
+                      {t.rbQueueRetry}
+                    </AsyncButton>
+                    <AsyncButton variant="secondary" onClick={() => discardDead(e.id)}>
+                      {t.rbQueueDiscard}
+                    </AsyncButton>
+                  </div>
+                </>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

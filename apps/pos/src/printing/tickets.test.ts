@@ -3,7 +3,7 @@ import { addLine, newOrder, sendNew } from '@bestie/core';
 import type { Printer } from '@bestie/core';
 import { printTickets } from './kitchenPrint';
 import type { Picture } from './print';
-import { buildTicketRows } from './ticketRows';
+import { buildJobTicketRows, buildTicketRows } from './ticketRows';
 
 const order = () => {
   let o = newOrder({
@@ -94,6 +94,70 @@ describe('buildTicketRows', () => {
       lines: sent.filter((l) => l.station === 'bar'),
     });
     expect(JSON.stringify(rows)).toContain('ซื้อกลับ');
+  });
+});
+
+describe('a set menu on the tickets', () => {
+  const setOrder = () => {
+    const o = newOrder({
+      id: 'o2',
+      orgId: 'org',
+      storeId: 'st',
+      number: 'A013',
+      channel: 'takeaway',
+      tableId: null,
+      now: Date.parse('2026-11-19T05:00:00Z'),
+    });
+    return sendNew(
+      addLine(o, {
+        lineId: 's1',
+        item: {
+          id: 'set',
+          name: { th: 'ชุดกลางวัน' },
+          prices: { base: 15000 },
+          station: null,
+          parts: [
+            { itemId: 'r', name: { th: 'ข้าวผัด' }, quantity: 1, station: 'kitchen' },
+            { itemId: 't', name: { th: 'ชาเย็น' }, quantity: 2, station: 'bar' },
+          ],
+        },
+        groups: [],
+        selected: [],
+        quantity: 2,
+      }),
+      Date.parse('2026-11-19T05:00:00Z'),
+    );
+  };
+  it('the bar ticket lists the set with only its drinks under it, multiplied by the set quantity', () => {
+    const { order: o, sent } = setOrder();
+    const bar = JSON.stringify(buildTicketRows({ station: 'bar', order: o, lines: sent }));
+    expect(bar).toContain('2 × ชุดกลางวัน');
+    expect(bar).toContain('• 4 × ชาเย็น');
+    expect(bar).not.toContain('ข้าวผัด');
+    const kitchen = JSON.stringify(buildTicketRows({ station: 'kitchen', order: o, lines: sent }));
+    expect(kitchen).toContain('• 2 × ข้าวผัด');
+    expect(kitchen).not.toContain('ชาเย็น');
+  });
+  it('a print-station job prints the parts the server put under the set', () => {
+    const rows = buildJobTicketRows({
+      id: 'j',
+      station: 'bar',
+      printerId: 'drinks',
+      orderNumber: 'QR001',
+      tableName: 'T1',
+      sentAt: '2026-11-19T05:00:00Z',
+      lines: [
+        {
+          quantity: 2,
+          nameTh: 'ชุดกลางวัน',
+          modifiers: [],
+          seat: null,
+          note: null,
+          parts: [{ quantity: 4, nameTh: 'ชาเย็น' }],
+        },
+      ],
+    });
+    expect(JSON.stringify(rows)).toContain('• 4 × ชาเย็น');
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { liveQuery } from 'dexie';
 import { syncState } from '@bestie/core';
-import type { SyncState } from '@bestie/core';
+import type { OutboxEntry, SyncState } from '@bestie/core';
 import { db } from './db';
 import { flush } from './outbox';
 import type { RemoteClient } from './outbox';
@@ -43,6 +43,20 @@ export function useOutboxCounts(): { pending: number; dead: number } {
     return () => sub.unsubscribe();
   }, []);
   return counts;
+}
+
+/** The queued writes themselves, oldest first, live (a screen that shows its own waiting writes, e.g. goods in made offline). */
+export function useOutboxEntries(): OutboxEntry[] {
+  const [entries, setEntries] = useState<OutboxEntry[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => db.outbox.orderBy('createdAt').toArray()).subscribe({
+      next: setEntries,
+      error: (e: unknown) =>
+        console.error('[offline] queue read failed', e instanceof Error ? e.message : 'unknown'),
+    });
+    return () => sub.unsubscribe();
+  }, []);
+  return entries;
 }
 
 const TICK_MS = 20_000;

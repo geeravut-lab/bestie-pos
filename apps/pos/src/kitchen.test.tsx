@@ -107,6 +107,51 @@ describe('<KitchenPage>', () => {
     expect(cards[0]!.textContent).toContain('T1'); // the table
   });
 
+  it('a set menu reaches each screen with only that screen’s dishes indented under it; Ready bumps the set line', async () => {
+    let o = newOrder({
+      id: 'S',
+      orgId: ORG,
+      storeId: STORE,
+      number: 'A009',
+      channel: 'dine-in',
+      tableId: 't1',
+      now: Date.now(),
+    });
+    o = addLine(o, {
+      lineId: 'S-set',
+      item: {
+        id: 'set',
+        name: { th: 'ชุดกลางวัน', en: 'Lunch set' },
+        prices: { base: 15000 },
+        station: null,
+        parts: [
+          {
+            itemId: 'rice',
+            name: { th: 'ข้าวผัด', en: 'Fried rice' },
+            quantity: 1,
+            station: 'kitchen',
+          },
+          { itemId: 'tea', name: { th: 'ชาเย็น', en: 'Iced tea' }, quantity: 2, station: 'bar' },
+        ],
+      },
+      groups: [],
+      selected: [],
+      quantity: 2,
+    });
+    await saveOrder(null, sendNew(o, Date.now() - 60_000).order);
+    bindKds('bar');
+    mountEn(<KitchenPage ctx={ctx('/kds')} />);
+    const incoming = await screen.findByRole('region', { name: 'To make' });
+    const card = within(incoming).getByRole('article', { name: 'Bill A009' });
+    expect(card.textContent).toContain('Lunch set');
+    const parts = within(card).getByRole('list', { name: 'Dishes in the set' });
+    expect(parts.textContent).toContain('4×');
+    expect(parts.textContent).toContain('Iced tea');
+    expect(parts.textContent).not.toContain('Fried rice');
+    await userEvent.click(within(card).getByRole('button', { name: 'Ready' }));
+    await waitFor(async () => expect((await getOrder('S'))?.lines[0]?.status).toBe('ready'));
+  });
+
   it('colours a ticket by how long it has waited', async () => {
     bindKds('kitchen');
     await bill('A', 'A001', 'dine-in', [{ name: 'Soup', station: 'kitchen' }], 20);

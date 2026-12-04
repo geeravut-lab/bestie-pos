@@ -69,6 +69,15 @@ function TicketCard({
                 <small> {l.options.map((o) => localizedName(o, lang)).join(', ')}</small>
               ) : null}
               {l.note ? <em className="ticket-note"> — {l.note}</em> : null}
+              {l.parts.length > 0 ? (
+                <ul className="ticket-parts" aria-label={t.kdsSetParts}>
+                  {l.parts.map((p, i) => (
+                    <li key={i}>
+                      <span className="tabular">{p.quantity}×</span> {localizedName(p.name, lang)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </span>
           </li>
         ))}

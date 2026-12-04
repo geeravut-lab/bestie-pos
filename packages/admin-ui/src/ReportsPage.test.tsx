@@ -32,19 +32,38 @@ const REPORT = {
   ],
 };
 
+const SPLIT = {
+  totals: { revenue: 36000, set_lines: 1 },
+  items: [
+    {
+      name_th: 'Fried rice TH',
+      name_en: 'Fried rice',
+      quantity: 3,
+      revenue: 14182,
+      direct_quantity: 1,
+      direct_revenue: 6000,
+      set_quantity: 2,
+      set_revenue: 8182,
+    },
+  ],
+  sets: [{ name_th: 'Lunch set TH', name_en: 'Lunch set', quantity: 2, revenue: 30000 }],
+};
+
 function fakeClient(report: unknown = REPORT, reportError: { code: string } | null = null) {
   const rpc = vi.fn(async (name: string, _args?: unknown) =>
     name === 'sales_report'
       ? { data: reportError ? null : report, error: reportError }
-      : name === 'credit_liability'
-        ? {
-            data: [
-              { name: 'Acme Co', outstanding: 84000, customers: 3 },
-              { name: 'Idle Co', outstanding: 0, customers: 0 },
-            ],
-            error: null,
-          }
-        : { data: null, error: null },
+      : name === 'sales_by_item_split'
+        ? { data: SPLIT, error: null }
+        : name === 'credit_liability'
+          ? {
+              data: [
+                { name: 'Acme Co', outstanding: 84000, customers: 3 },
+                { name: 'Idle Co', outstanding: 0, customers: 0 },
+              ],
+              error: null,
+            }
+          : { data: null, error: null },
   );
   const from = vi.fn(() => {
     const chain: Record<string, unknown> = {};
@@ -135,6 +154,28 @@ describe('<ReportsPage>', () => {
     expect(await screen.findByText('Not recorded')).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'By item' }));
     expect(await screen.findByText('Pad Thai TH')).toBeTruthy();
+  });
+
+  it('by item: the switch spreads set sales over their dishes, keeps the set as a reference and exports it', async () => {
+    const { client, rpc } = fakeClient();
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    mount(ctx(client));
+    await screen.findByText('฿535');
+    await userEvent.click(screen.getByRole('tab', { name: 'By item' }));
+    expect(rpc.mock.calls.some((c) => c[0] === 'sales_by_item_split')).toBe(false);
+    await userEvent.click(screen.getByLabelText('Spread set sales over their dishes'));
+    expect(await screen.findByText('Fried rice TH')).toBeTruthy();
+    expect(screen.getByText('Sold as a set', { selector: 'h2' })).toBeTruthy();
+    expect(screen.getByText('Lunch set TH')).toBeTruthy();
+    expect(screen.getByText(/2 · .*81\.82/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => {
+      const audit = rpc.mock.calls.find((c) => c[0] === 'write_audit');
+      expect((audit![1] as { p_detail: { section: string } }).p_detail.section).toBe(
+        'items_sets_spread',
+      );
+    });
   });
 
   it('shows unspent Credit per company (only companies that owe something)', async () => {

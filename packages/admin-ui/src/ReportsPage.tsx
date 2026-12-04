@@ -3,10 +3,12 @@ import {
   formatTHB,
   parseReturnsReport,
   parseSalesReport,
+  parseSetSpreadReport,
   presetRange,
   reportCsv,
+  setSpreadCsv,
 } from '@bestie/core';
-import type { RangePreset, ReportSection, SalesReport } from '@bestie/core';
+import type { RangePreset, ReportSection, SalesReport, SetSpreadReport } from '@bestie/core';
 import { errorText, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
@@ -39,6 +41,8 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
   // which quick button the figures on screen belong to; null once the dates are typed by hand
   const [preset, setPreset] = useState<RangePreset | null>('today');
   const [tab, setTab] = useState<Tab>('summary');
+  // "by item": spread each set's sales over the dishes inside it (sales_by_item_split)
+  const [spread, setSpread] = useState(false);
   const [exportError, setExportError] = useState<ErrorKey | null>(null);
   const money = (n: number) => formatTHB(n, lang === 'th' ? 'th-TH' : 'en-GB');
 
@@ -76,6 +80,15 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
     return parseSalesReport(data);
   }, `${ctx.orgId}|${storeId}|${range.from}|${range.to}`);
 
+  const spreadReport = useRemote(async (): Promise<SetSpreadReport | null> => {
+    if (!canView || !spread) return null;
+    const { data, error } = await ctx.client.rpc('sales_by_item_split', {
+      p: { org_id: ctx.orgId, store_id: storeId || null, from: range.from, to: range.to },
+    });
+    if (error) throw new Error(error.code ?? 'query');
+    return parseSetSpreadReport(data);
+  }, `split|${spread}|${ctx.orgId}|${storeId}|${range.from}|${range.to}`);
+
   // product returns of the same period and shop (by the day the money went back)
   const returns = useRemote(async () => {
     if (!canView) return null;
@@ -97,11 +110,12 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
   const exportCsv = async () => {
     if (!report.data) return;
     setExportError(null);
-    const csv = reportCsv(report.data, SECTION[tab]);
+    const spreadOn = tab === 'items' && spread && spreadReport.data;
+    const csv = spreadOn ? setSpreadCsv(spreadReport.data!) : reportCsv(report.data, SECTION[tab]);
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `report-${SECTION[tab]}-${range.from}_${range.to}.csv`;
+    a.download = `report-${spreadOn ? 'items-sets-spread' : SECTION[tab]}-${range.from}_${range.to}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     const { error } = await ctx.client.rpc('write_audit', {
@@ -110,7 +124,11 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
       p_action: 'export.report',
       p_entity: 'sales_report',
       p_entity_id: null,
-      p_detail: { section: SECTION[tab], from: range.from, to: range.to },
+      p_detail: {
+        section: spreadOn ? 'items_sets_spread' : SECTION[tab],
+        from: range.from,
+        to: range.to,
+      },
     });
     if (error) setExportError('err_load_failed');
   };
@@ -318,9 +336,31 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
           </>
         ) : r.totals.bills === 0 ? (
           <p className="muted">{t.repEmpty}</p>
+        ) : tab === 'items' && spread ? (
+          spreadReport.status === 'loading' ||
+          (spreadReport.status !== 'error' && !spreadReport.data) ? (
+            <p className="sso-working" role="status">
+              <Spinner /> {t.loading}
+            </p>
+          ) : spreadReport.status === 'error' || !spreadReport.data ? (
+            <>
+              <Notice kind="error">{t.err_load_failed}</Notice>
+              <AsyncButton variant="secondary" onClick={spreadReport.reload}>
+                {t.retry}
+              </AsyncButton>
+            </>
+          ) : (
+            <SpreadBody t={t} r={spreadReport.data} money={money} />
+          )
         ) : (
           <ReportBody t={t} r={r} tab={tab} money={money} />
         )}
+        {tab === 'items' ? (
+          <label className="check">
+            <input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} />{' '}
+            {t.repSplitSets}
+          </label>
+        ) : null}
         {tab === 'summary' && returns.data ? (
           <ReturnsBlock t={t} data={returns.data} sales={r?.totals.payable ?? 0} money={money} />
         ) : null}
@@ -425,6 +465,42 @@ function ReportBody({
       head={[t.repColStaff, t.repColBills, t.repColAmount]}
       rows={r.byStaff.map((s) => [s.name || t.repNoName, String(s.bills), money(s.payable)])}
     />
+  );
+}
+
+/** By item with each set's sales spread over its dishes; the sets themselves below, for reference only. */
+function SpreadBody({
+  t,
+  r,
+  money,
+}: {
+  t: Dict;
+  r: SetSpreadReport;
+  money: (n: number) => string;
+}) {
+  return (
+    <>
+      <p className="muted hint">{t.repSplitHint}</p>
+      <Table
+        head={[t.repColItem, t.repColQty, t.repColAmount, t.repColDirect, t.repColFromSets]}
+        rows={r.items.map((i) => [
+          i.nameTh || i.nameEn,
+          String(i.quantity),
+          money(i.revenue),
+          `${i.directQuantity} · ${money(i.directRevenue)}`,
+          `${i.setQuantity} · ${money(i.setRevenue)}`,
+        ])}
+      />
+      <h2>{t.repSoldAsSet}</h2>
+      {r.sets.length === 0 ? (
+        <p className="muted">{t.repSplitNone}</p>
+      ) : (
+        <Table
+          head={[t.repSoldAsSet, t.repColQty, t.repColAmount]}
+          rows={r.sets.map((x) => [x.nameTh || x.nameEn, String(x.quantity), money(x.revenue)])}
+        />
+      )}
+    </>
   );
 }
 

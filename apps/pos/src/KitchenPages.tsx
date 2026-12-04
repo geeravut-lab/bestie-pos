@@ -202,6 +202,25 @@ export function KitchenPage({ ctx }: { ctx: PageContext }) {
           >
             {sound ? t.kdsSoundOff : t.kdsSoundOn}
           </button>
+          {/* the kitchen fills its food-safety checks and reports a broken machine from here (its account has no menu) */}
+          {ctx.isModuleOn?.('food.safety') ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => ctx.navigate('/food-safety')}
+            >
+              {t.fsLink}
+            </button>
+          ) : null}
+          {ctx.isModuleOn?.('equipment.maint') ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => ctx.navigate('/equipment')}
+            >
+              {t.eqReport}
+            </button>
+          ) : null}
         </div>
         <section aria-label={t.kdsIncoming}>
           <h2>

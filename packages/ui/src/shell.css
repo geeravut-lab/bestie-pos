@@ -872,9 +872,26 @@ fieldset.form-row > legend {
   font-size: 0.875rem;
 }
 .password-box {
+  position: relative;
   display: flex;
-  gap: 0.5rem;
   align-items: center;
+}
+.password-box .field {
+  padding-inline-end: 3rem; /* room for the eye button inside the field */
+}
+.password-box .password-toggle {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--bp-touch);
+  color: var(--bp-muted);
+  text-decoration: none;
+}
+.password-box .password-toggle:hover,
+.password-box .password-toggle[aria-pressed='true'] {
+  color: var(--bp-primary-hover);
 }
 .password-toggle,
 .link-button {

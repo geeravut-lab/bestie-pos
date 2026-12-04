@@ -22,6 +22,7 @@ export function measure(items) {
     d.innerHTML = it.html;
     box.append(d);
     const r = d.getBoundingClientRect();
+    d.remove(); // measured: leave the layout, so the next measurement does not lay out every earlier one again
     return { h: Math.ceil(r.height), w: Math.ceil(r.width) };
   });
   box.remove();

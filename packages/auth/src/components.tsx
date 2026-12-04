@@ -79,9 +79,26 @@ export function PasswordField({
           type="button"
           className="password-toggle"
           aria-pressed={shown}
+          aria-label={shown ? t.authHidePassword : t.authShowPassword}
+          title={shown ? t.authHidePassword : t.authShowPassword}
           onClick={() => setShown((v) => !v)}
         >
-          {shown ? t.authHidePassword : t.authShowPassword}
+          {/* an eye: open while the password is hidden (press to show), crossed out while it is shown (owner order 4 Dec 2026) */}
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+            {shown ? <path d="M3 3l18 18" /> : null}
+          </svg>
         </button>
       </div>
       {hint ? <span className="muted hint">{hint}</span> : null}

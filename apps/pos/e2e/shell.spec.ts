@@ -127,7 +127,11 @@ test.describe('shell layout', () => {
     const last = page.locator('.sheet-list .sheet-item:not(.is-disabled)').last();
     const href = (await last.getAttribute('href'))!;
     await page.keyboard.press('Escape');
+    // Esc closes the sheet through history.back(); wait until that has landed, so it cannot undo the next navigation
+    await expect(page.locator('.more-sheet')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
     await open(page, 'th', href);
+    await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
     await page.getByRole('button', { name: 'เพิ่มเติม' }).click();
     const current = page.locator('.sheet-list [aria-current="page"]');
     await expect(current).toBeVisible();

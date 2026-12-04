@@ -99,6 +99,87 @@ const { chromium } = require(
   process.env.PW_PATH || (pwDir ? join(pnpm, pwDir, 'node_modules/playwright') : 'playwright'),
 );
 
+// ── phone / narrow screen (owner report 4 Dec: the A4 pages were wider than a phone) ─────────────────────────────
+// Only `@media screen` narrower than an A4 page; printing and the PDF never see it, and pagination runs at 900 px, so
+// the page breaks are the same. The fixed A4 pages become plain blocks, text reflows at a phone size, step-table rows
+// become cards with labels, diagrams fit the width and a tap shows them bigger (scroll sideways), and a sticky
+// drop-down jumps to any flow. The diagrams' own text (`.nt`, measured into the SVG) is never resized here.
+const NARROW = 820;
+const MOBILE_CSS = `
+@media screen and (max-width:${NARROW}px){
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{padding:0;background:${tk.surface};font-size:14.5px;line-height:1.6}
+[id]{scroll-margin-top:64px}
+.mnav{display:flex;position:sticky;top:0;z-index:5;gap:8px;align-items:center;padding:8px 16px;background:${tk.navy};color:${tk.surface};box-shadow:${tk.ink}33 0 2px 6px}
+.mnav label{font-size:13px;font-weight:600;white-space:nowrap}
+.mnav select{flex:1 1 auto;min-width:0;width:100%;font:inherit;font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid ${tk.line};background:${tk.surface};color:${tk.ink}}
+.page{width:auto;height:auto;overflow:visible;margin:0;box-shadow:none;break-after:auto}
+.page-body{position:static;overflow:visible;padding:0 16px}
+.page:first-child .page-body{padding:0}
+.foot{display:none}
+code{font-size:0.88em}
+h1.pt{font-size:21px;margin:22px 0 10px}
+h2.sec{font-size:17px;margin:18px 0 8px}
+.cover{height:auto}
+.cover .band{position:static;height:auto;border-radius:0;padding:32px 20px 24px}
+.cover img{width:72px;height:72px;border-radius:16px;padding:6px;box-shadow:0 5px 0 ${tk.gold}}
+.cover h1{font-size:25px;margin:24px 0 10px}
+.cover .sub{font-size:15px;max-width:none}
+.cover .types{margin-top:16px;max-width:none}.cover .types span{font-size:13px;padding:2px 10px}
+.cover .stats{margin-top:18px;font-size:14px}
+.cover .meta{position:static;margin-top:24px;padding-top:12px;font-size:13px}
+.bases{font-size:13px}
+.legend{grid-template-columns:1fr;gap:10px}.legend .it{font-size:14px}
+.chip{font-size:12px;padding:1px 9px}
+.code{font-size:12px;padding:0 9px}
+.toc td{padding:7px 0;font-size:14.5px}
+.toc td.c{width:58px}.toc td.p{display:none}
+.toc tr.g td{font-size:16px;padding:16px 0 4px}
+.toc tr.s span{font-size:16px;padding:7px 12px}
+.fh{flex-wrap:wrap;margin:26px 0 8px;padding:12px 14px}
+.fh .code{font-size:13px}.fh .g{font-size:12px}.fh .t{font-size:18px}
+.fh .ch{margin-left:0;max-width:100%;justify-content:flex-start;flex-basis:100%;gap:4px}
+.summary{margin:0 0 10px}
+.part h3{font-size:16px;margin:14px 0 6px}
+.part h3::after{content:'  · แตะแผนภาพเพื่อขยาย / ย่อ';font-weight:400;font-size:12px;color:${tk.muted}}
+.part .dg{display:block;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin:0 -16px;padding:4px 8px 8px;cursor:zoom-in;border-top:1px solid ${tk.line};border-bottom:1px solid ${tk.line};background:${tk['disabled-bg']}55}
+.part .dg svg.swim{display:block;margin:0 auto;max-width:100%;height:auto}
+.part .dg.zoom{cursor:zoom-out}
+.part .dg.zoom svg.swim{max-width:none;margin:0}
+h3.st{font-size:16px;margin:18px 0 8px}
+table.steps,table.steps tbody{display:block;width:100%}
+table.steps thead,table.steps colgroup{display:none}
+table.steps tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px 12px;margin:0 0 10px;border:1px solid ${tk.line};border-radius:10px;background:${tk.surface}}
+table.steps tr.k-decision{background:${tk['warning-bg']}55}
+table.steps tr.k-end{background:${tk['danger-bg']}88}
+table.steps tr.k-start{background:${tk['success-bg']}88}
+table.steps tr.k-system{background:${tk['disabled-bg']}88}
+table.steps tr[class] td{background:none}
+table.steps td{display:block;border:0;padding:0;font-size:14px;line-height:1.55;min-width:0}
+table.steps td:nth-child(1){white-space:nowrap}
+table.steps td:nth-child(2){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+table.steps td:nth-child(2) .kw{display:inline;margin:0;font-size:12.5px}
+table.steps td:nth-child(n+3){grid-column:1/-1}
+table.steps td:nth-child(n+4){position:relative;padding:6px 0 0 7.2em;border-top:1px dashed ${tk.line}}
+table.steps td:nth-child(n+4)::before{position:absolute;left:0;top:7px;color:${tk.muted};font-size:12.5px;font-weight:600}
+table.steps td.e{display:none}
+table.steps td:nth-child(4)::before{content:'เมนูที่ใช้'}
+table.steps td:nth-child(5)::before{content:'แจ้งเตือน / ผล'}
+table.steps td:nth-child(6)::before{content:'ไปต่อ'}
+table.steps .num{width:24px;height:24px;font-size:11.5px}
+.what b{font-size:15px;margin-bottom:3px}
+.rules{padding:10px 14px;margin:14px 0 8px}.rules h4{font-size:15px}
+.rel{font-size:14px;margin:8px 0 0}
+table.ap,table.ap tbody,table.ap tr,table.ap td{display:block;width:auto}
+table.ap thead{display:none}
+table.ap tr{padding:10px 0;border-bottom:1px solid ${tk.line}}
+table.ap td,table.ap th{border:0;padding:2px 0;font-size:14px}
+table.ap td.fls{column-count:1}
+table.ap .fl{padding:3px 0}
+.note{padding:10px 12px}
+}
+`;
+
 // ── CSS (every colour from theme.css) ────────────────────────────────────────────────────────────────────────
 const css = `
 ${fontCss}
@@ -180,6 +261,8 @@ table.ap th{background:${tk.primary};color:${tk.surface}}
 table.ap td.r{width:120px}
 table.ap .fl{display:block;break-inside:avoid}table.ap td.fls{column-count:2;column-gap:16px}
 .note{background:${tk['info-bg']};border-radius:8px;padding:6px 10px;margin:4px 0 8px}
+.mnav{display:none}
+${MOBILE_CSS}
 `;
 
 // ── measure node text and labels in Chromium ─────────────────────────────────────────────────────────────────
@@ -250,7 +333,7 @@ const icon = join(ROOT, 'packages/ui/brand/icon-512.png');
 const lanesUsed = LANES.filter((l) =>
   flows.some((f) => f.parts.some((p) => p.nodes.some((n) => n.lane === l.id))),
 );
-add(`<div class="cover" data-break="page"><div class="band">
+add(`<div class="cover" id="cover" data-break="page"><div class="band">
 ${existsSync(icon) ? `<img src="data:image/png;base64,${b64(icon)}" alt="">` : ''}
 <h1>${DOC.title.split(' — ').map(esc).join('<br>')}</h1><div class="sub">${esc(DOC.subtitle)}</div>
 <div class="types">${TYPES.map((t) => `<span>${esc(t.label)}</span>`).join('')}</div>
@@ -276,7 +359,7 @@ const swatch = (kind, word) => {
 const legend = LEGEND.map(
   ([kind, word, text]) => `<div class="it">${swatch(kind, word)}<div>${esc(text)}</div></div>`,
 ).join('');
-add(`<div class="how" data-break="page"><h1 class="pt">วิธีอ่านเอกสารนี้</h1><ul>${HOW_TO.map((h) => `<li>${h}</li>`).join('')}</ul>
+add(`<div class="how" data-break="page"><h1 class="pt" id="how">วิธีอ่านเอกสารนี้</h1><ul>${HOW_TO.map((h) => `<li>${h}</li>`).join('')}</ul>
 <h2 class="sec">สัญลักษณ์ในแผนภาพ</h2><div class="legend">${legend}</div>
 <h2 class="sec">แถวสี (lane) = ใครเป็นคนลงมือทำ</h2>
 <div class="lanes">${LANES.map((l) => chip(l.id)).join('')}</div>
@@ -306,7 +389,7 @@ const tocRows = SECTIONS.map((sec, si) => {
       .join('')
   );
 }).join('');
-add(`<div class="toc" data-break="page" data-split="rows"><h1 class="pt" data-head="1">สารบัญ flow</h1><table><thead></thead><tbody>${tocRows}
+add(`<div class="toc" data-break="page" data-split="rows"><h1 class="pt" id="toc" data-head="1">สารบัญ flow</h1><table><thead></thead><tbody>${tocRows}
 <tr class="g" data-keepnext="1"><td colspan="3">ภาคผนวก</td></tr>
 <tr><td class="c"><span class="code">ก</span></td><td><a href="#appx-a">บทบาท → flow ที่เกี่ยวข้อง</a></td><td class="p">หน้า <span data-pageof="appx-a">00</span></td></tr>
 <tr><td class="c"><span class="code">ข</span></td><td><a href="#appx-b">ประเภทร้าน → flow</a></td><td class="p">หน้า <span data-pageof="appx-b">00</span></td></tr>
@@ -346,7 +429,7 @@ for (const f of flows) {
         n.kind === 'link' && !n.detail ? `ไปทำต่อใน ${flowRef(n.flow)}` : rich(n.detail ?? '');
       return `<tr class="k-${n.kind}"><td><span class="num" style="background:${n.lane === 'system' ? tk.muted : c.solid}">${n.n}</span><span class="sym">${KINDS[n.kind].sym}</span></td>
 <td>${chip(n.lane)}<span class="kw">${KINDS[n.kind].word}</span></td>
-<td class="what"><b>${rich(n.title)}</b>${detail}</td><td>${screenHtml(n.screen)}</td><td>${n.notify ? rich(n.notify) : '—'}</td><td class="go">${go}</td></tr>`;
+<td class="what"><b>${rich(n.title)}</b>${detail}</td><td${n.screen ? '' : ' class="e"'}>${screenHtml(n.screen)}</td><td${n.notify ? '' : ' class="e"'}>${n.notify ? rich(n.notify) : '—'}</td><td class="go">${go}</td></tr>`;
     })
     .join('');
   add(`<div data-split="rows"><h3 class="st" data-head="1">ขั้นตอนทีละจุด — ใครทำอะไร ใช้เมนูไหน</h3><table class="steps"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup>
@@ -386,9 +469,49 @@ const typeRows = TYPES.map((t) => {
 add(`<div data-break="page" data-split="rows"><h1 class="pt" id="appx-b" data-head="1">ภาคผนวก ข · ประเภทร้าน → flow</h1><p class="note" data-head="1">${esc(APPX_B_NOTE)}</p>
 <table class="ap"><thead><tr><th>ประเภทร้าน</th><th>flow</th></tr></thead><tbody>${typeRows}</tbody></table></div>`);
 
+// ── phone navigation: a sticky jump-to-flow drop-down and tap-to-zoom diagrams (shown only on narrow screens) ────────
+const navOptions = [
+  `<optgroup label="ส่วนต้นและภาคผนวก"><option value="cover">หน้าปก</option><option value="how">วิธีอ่านเอกสารนี้</option><option value="toc">สารบัญ flow</option><option value="appx-a">ภาคผนวก ก · บทบาท → flow</option><option value="appx-b">ภาคผนวก ข · ประเภทร้าน → flow</option></optgroup>`,
+  ...SECTIONS.map((sec, si) => {
+    const inSec = flows.filter((f) => sectionOf(f.code) === si);
+    if (!inSec.length) return '';
+    return `<optgroup label="${esc(sec.label)}">${inSec.map((f) => `<option value="flow-${f.code}">${f.code} · ${esc(f.title)}</option>`).join('')}</optgroup>`;
+  }),
+].join('');
+const mnav = `<nav class="mnav" aria-label="ไปที่ flow"><label for="mnav-s">ไปที่</label><select id="mnav-s"><option value="">— เลือก flow หรือหัวข้อ —</option>${navOptions}</select></nav>`;
+// Listeners only: the build page runs this script too, and the DOM it saves must stay the paginated one.
+const mnavJs = `<script>
+(function(){
+  var narrow = window.matchMedia('screen and (max-width:${NARROW}px)');
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'mnav-s' || !e.target.value) return;
+    var t = document.getElementById(e.target.value);
+    if (t) t.scrollIntoView({ block: 'start' });
+    e.target.selectedIndex = 0;
+  });
+  document.addEventListener('click', function (e) {
+    if (!narrow.matches || e.target.closest('a')) return;
+    var dg = e.target.closest('.dg');
+    if (!dg) return;
+    var svg = dg.querySelector('svg.swim');
+    if (!svg) return;
+    var top = dg.getBoundingClientRect().top;
+    if (dg.classList.toggle('zoom')) {
+      // bigger than the A4 drawing, so the node text reads on a phone; the box scrolls sideways
+      var vb = svg.viewBox.baseVal;
+      svg.style.width = Math.round(Math.max(vb.width * 1.25, dg.clientWidth)) + 'px';
+    } else {
+      svg.style.width = '';
+      dg.scrollLeft = 0;
+    }
+    window.scrollBy(0, dg.getBoundingClientRect().top - top);
+  });
+})();
+</script>`;
+
 // ── page it, save, print ─────────────────────────────────────────────────────────────────────────────────────
 const html = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(DOC.title)}</title><style>${css}</style></head>
-<body data-foot="${esc(DOC.foot)}"><div id="out"></div><div id="src">${blocks.join('\n')}</div></body></html>`;
+<body data-foot="${esc(DOC.foot)}">${mnav}<div id="out"></div><div id="src">${blocks.join('\n')}</div>${mnavJs}</body></html>`;
 await page.setViewportSize({ width: 900, height: 1200 });
 await page.setContent(html, { waitUntil: 'load' });
 await page.evaluate(() => globalThis.document.fonts.ready);

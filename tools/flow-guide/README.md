@@ -11,6 +11,12 @@ FLOW_LOOSE=1 node tools/flow-guide/build.mjs   # while writing: a link to a flow
 
 Needs `pnpm install` (fonts IBM Plex Sans Thai + Inter from `node_modules/.pnpm`) and Playwright's Chromium.
 
+The HTML is also read on phones (the app shows it at `/help/flows` and `/guides/system-flows.html`). On a screen narrower
+than an A4 page (`@media screen and (max-width: 820px)`, `MOBILE_CSS` in `build.mjs`) the A4 pages become plain blocks,
+step-table rows become labelled cards (empty "menu" / "notice" cells are hidden), each diagram fits the width and a tap
+shows it 1.25× bigger in a box that scrolls sideways, and a sticky drop-down jumps to any flow. Print and the PDF never
+see these rules, and pagination runs at 900 px, so the PDF's pages do not change.
+
 ## Files
 
 | File | What it is |

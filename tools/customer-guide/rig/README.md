@@ -35,3 +35,13 @@ cashier's search drawer with the 📷 Scan button (tablet). Shrink `q-set-tiles`
 `../shots/q01-set-tiles.jpg`, `q02-set-options.jpg`, `q03-rate.jpg` (520 px wide, quality 82) and `r-till-scan` to
 `tools/staff-guide/shots/r-till-scan.jpg` (900 px, quality 76), then run `node tools/quick-guides/build.mjs` and
 `node tools/quick-guides/build-staff.mjs`.
+
+## Scan-to-fill stock, guest dish search, system flows (4 Dec 2026)
+
+`OUT=/tmp/cm/new node ops-new.cjs` takes the *Add a stock item* form (barcode first; a code this shop uses; a code of
+another shop of the business — the script sets a temporary barcode on Breeze Café's oat milk and removes it again; a code
+the outside source cannot answer), the system-flows menu item and page (owner tablet, waiter phone) and the guest table
+page's dish search (phone). Shrink `n-stock-*`, `n-flows-sidebar`, `n-flows-page` to `tools/staff-guide/shots` (900 px,
+quality 76), `n-flows-more` and `n-guest-found` / `-none` / `-info` there too (460 px), and `n-guest-box` / `-found` /
+`-none` / `-info` to `../shots/z11-search-box.jpg`, `z12-search-found.jpg`, `z14-search-none.jpg`,
+`z15-search-info.jpg` (520 px, quality 82). Open Food Facts is not reachable from the sandbox, so no shot shows its fill.

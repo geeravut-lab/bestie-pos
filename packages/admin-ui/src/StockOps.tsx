@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   countOver,
   countTotal,
@@ -40,6 +40,7 @@ import { fmt, useI18n } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { PlanCountSheet } from './CountSheet';
 import { bpsToPct, pctToBps } from './StockLots';
 import { bigUnit, tx } from './stockInput';
 import { useRemote } from './useRemote';
@@ -52,6 +53,8 @@ type Common = {
   money: (n: number) => string;
   fail: (code?: string) => void;
   done: () => void;
+  /** the shop's name, for printed sheets */
+  shop?: string;
 };
 
 const today = () =>
@@ -613,9 +616,12 @@ type CountsData = {
 };
 type Entry = { packs: string; loose: string; gross: string; reason: string };
 
-export function CountsTab({ ctx, storeId, items, canEdit, money, fail, done }: Common) {
+export function CountsTab({ ctx, storeId, items, canEdit, money, fail, done, shop = '' }: Common) {
   const { t, lang } = useI18n();
   const qtyText = useQtyText();
+  // the plan whose paper is printing right now (the sheet is mounted only while it prints)
+  const [printing, setPrinting] = useState<CountPlan | null>(null);
+  const printed = useCallback(() => setPrinting(null), []);
   const [planForm, setPlanForm] = useState<{
     name: string;
     placeId: string;
@@ -665,12 +671,14 @@ export function CountsTab({ ctx, storeId, items, canEdit, money, fail, done }: C
       ? it.quantity
       : (d?.held.find((h) => h.placeId === placeId && h.itemId === it.id)?.quantity ?? 0);
   const packOf = (it: StockItem) => d?.packs.find((p) => p.itemId === it.id && p.active) ?? null;
-  const lineItems = (s: NonNullable<typeof session>) =>
-    planItems(s.plan ?? { itemIds: [] }, items).filter(
+  // the counting screen and the printed sheet show the same lines in the same order
+  const planLines = (plan: CountPlan | null, placeId: string | null) =>
+    planItems(plan ?? { itemIds: [] }, items).filter(
       (it) =>
-        s.placeId === null ||
-        (d?.held.some((h) => h.placeId === s.placeId && h.itemId === it.id) ?? false),
+        placeId === null ||
+        (d?.held.some((h) => h.placeId === placeId && h.itemId === it.id) ?? false),
     );
+  const lineItems = (s: NonNullable<typeof session>) => planLines(s.plan, s.placeId);
   const totalOf = (it: StockItem, e: Entry | undefined): number | null => {
     if (!e || (!e.packs.trim() && !e.loose.trim() && !e.gross.trim())) return null;
     const loose = e.loose.trim() ? parseQty(e.loose, bigUnit(it.unit)) : 0;
@@ -780,8 +788,8 @@ export function CountsTab({ ctx, storeId, items, canEdit, money, fail, done }: C
                 {p.blind ? <span className="badge">{t.soBlind}</span> : null}
                 {due ? <span className="badge">{t.soDue}</span> : null}
               </div>
-              {canEdit ? (
-                <div className="actions">
+              <div className="actions">
+                {canEdit ? (
                   <button
                     type="button"
                     className={due ? 'btn' : 'btn btn-secondary'}
@@ -789,8 +797,17 @@ export function CountsTab({ ctx, storeId, items, canEdit, money, fail, done }: C
                   >
                     {t.soStartCount}
                   </button>
-                </div>
-              ) : null}
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  aria-label={fmt(t.soPrintSheetOf, { name: p.name })}
+                  disabled={printing !== null || planLines(p, p.placeId).length === 0}
+                  onClick={() => setPrinting(p)}
+                >
+                  {t.stockCountSheet}
+                </button>
+              </div>
             </li>
           );
         })}
@@ -1046,6 +1063,18 @@ export function CountsTab({ ctx, storeId, items, canEdit, money, fail, done }: C
             </button>
           </div>
         </form>
+      ) : null}
+      {printing && d ? (
+        <PlanCountSheet
+          plan={printing.name}
+          place={placeName(printing.placeId)}
+          shop={shop}
+          blind={printing.blind}
+          items={planLines(printing, printing.placeId)}
+          expected={(it) => expectedOf(it, printing.placeId)}
+          packOf={packOf}
+          onDone={printed}
+        />
       ) : null}
       <h3>{t.soCountHistory}</h3>
       {d && d.counts.length === 0 ? <p className="muted">{t.soCountHistoryEmpty}</p> : null}

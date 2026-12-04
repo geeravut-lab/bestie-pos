@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  bigQtyText,
   localizedName,
   parsePurchaseOrders,
   parseQty,
@@ -12,7 +13,7 @@ import {
   priceInputValue,
   splitQty,
 } from '@bestie/core';
-import type { PurchaseOrder, StockItem, Supplier, SupplierPrice } from '@bestie/core';
+import type { PurchaseOrder, ReorderGroup, StockItem, Supplier, SupplierPrice } from '@bestie/core';
 import { fmt, useI18n } from '@bestie/i18n';
 import type { ErrorKey } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
@@ -185,15 +186,38 @@ export function SuppliersTab({ ctx, storeId, canEdit, fail, done }: Common) {
 
 type Loaded = { suppliers: Supplier[]; orders: PurchaseOrder[]; prices: SupplierPrice[] };
 type DraftLine = { itemId: string; qty: string; cost: string };
-type Draft = {
+export type PoDraft = {
   id: string | null;
   supplierId: string;
   expectedOn: string;
   note: string;
   lines: DraftLine[];
 };
+type Draft = PoDraft;
 
-/** Purchase orders: draft → sent → received (a part delivery is fine). */
+/** Low-stock groups (core `lowStockOrders`) as the form's drafts: quantities as typed (kg / litres / pieces), prices per kg / litre / piece. */
+export function draftsFromReorder(groups: ReorderGroup[], items: StockItem[]): PoDraft[] {
+  return groups.map((g) => ({
+    id: null,
+    supplierId: g.supplierId ?? '',
+    expectedOn: '',
+    note: '',
+    lines: g.lines.flatMap((l) => {
+      const it = items.find((i) => i.id === l.itemId);
+      return it
+        ? [
+            {
+              itemId: it.id,
+              qty: bigQtyText(l.qty, it.unit),
+              cost: priceInputValue(fromCost1000(l.costPer1000, it.unit)),
+            },
+          ]
+        : [];
+    }),
+  }));
+}
+
+/** Purchase orders: draft → sent → received (a part delivery is fine). `initialDrafts` opens pre-filled drafts one after another (low-stock shortcut). */
 export function OrdersTab({
   ctx,
   storeId,
@@ -202,9 +226,22 @@ export function OrdersTab({
   money,
   fail,
   done,
-}: Common & { items: StockItem[]; money: (n: number) => string }) {
+  initialDrafts = [],
+}: Common & { items: StockItem[]; money: (n: number) => string; initialDrafts?: PoDraft[] }) {
   const { t, lang } = useI18n();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(initialDrafts[0] ?? null);
+  // the low-stock drafts still to show after this one, and where we are among them (nothing is saved until each is saved)
+  const [queue, setQueue] = useState<Draft[]>(initialDrafts.slice(1));
+  const [reorder, setReorder] = useState<{ i: number; n: number } | null>(
+    initialDrafts.length > 0 ? { i: 1, n: initialDrafts.length } : null,
+  );
+  const nextDraft = () => {
+    const [next, ...rest] = queue;
+    setProblem(null);
+    setDraft(next ?? null);
+    setQueue(rest);
+    setReorder((r) => (r && next ? { i: r.i + 1, n: r.n } : null));
+  };
   const [receiving, setReceiving] = useState<{
     po: PurchaseOrder;
     qty: Record<string, string>;
@@ -249,6 +286,9 @@ export function OrdersTab({
     return `${q.value} ${tx(t, `stockU_${q.unit}`)}`;
   };
   const supplierName = (id: string) => data.data?.suppliers.find((s) => s.id === id)?.name ?? '—';
+  // a pre-filled supplier that is not (or no longer) in the list counts as "not picked yet"
+  const supplierValue = (dr: Draft) =>
+    !data.data || data.data.suppliers.some((s) => s.id === dr.supplierId) ? dr.supplierId : '';
 
   const saveDraft = async () => {
     if (!draft) return;
@@ -261,7 +301,7 @@ export function OrdersTab({
       if (!it || q === null || q < 1 || c === null) return setProblem('lines');
       lines.push({ item_id: it.id, quantity: q, cost_per_1000: c });
     }
-    if (lines.length === 0 || !draft.supplierId) return setProblem('lines');
+    if (lines.length === 0 || !supplierValue(draft)) return setProblem('lines');
     const { error } = await ctx.client.rpc('save_purchase_order', {
       p: {
         id: draft.id,
@@ -273,7 +313,7 @@ export function OrdersTab({
       },
     });
     if (error) return fail(error.code);
-    setDraft(null);
+    nextDraft();
     data.reload();
     done();
   };
@@ -319,6 +359,8 @@ export function OrdersTab({
   };
   const startDraft = (po?: PurchaseOrder) => {
     setProblem(null);
+    setQueue([]);
+    setReorder(null);
     setDraft(
       po
         ? {
@@ -330,7 +372,8 @@ export function OrdersTab({
               const it = itemOf(l.itemId);
               return {
                 itemId: l.itemId,
-                qty: it ? splitQty(l.ordered, it.unit).value : String(l.ordered),
+                // the field is in kg / litres / pieces (800 g is "0.8", never "800")
+                qty: it ? bigQtyText(l.ordered, it.unit) : String(l.ordered),
                 cost: it ? priceInputValue(fromCost1000(l.costPer1000, it.unit)) : '',
               };
             }),
@@ -488,8 +531,15 @@ export function OrdersTab({
           onSubmit={(e) => e.preventDefault()}
           aria-label={t.stockPoNew}
         >
+          {reorder ? (
+            <Notice kind="info">
+              {fmt(t.stockReorderNote, { i: String(reorder.i), n: String(reorder.n) })}
+            </Notice>
+          ) : null}
           {data.data && data.data.suppliers.length === 0 ? (
             <Notice kind="info">{t.stockPoNeedSupplier}</Notice>
+          ) : reorder && !supplierValue(draft) ? (
+            <Notice kind="info">{t.stockReorderPickSupplier}</Notice>
           ) : null}
           <div className="form-row">
             <label className="label" htmlFor="po-sup">
@@ -498,7 +548,7 @@ export function OrdersTab({
             <select
               id="po-sup"
               className="field"
-              value={draft.supplierId}
+              value={supplierValue(draft)}
               onChange={(e) => setDraft({ ...draft, supplierId: e.target.value })}
             >
               <option value="">{t.stockPoPickSupplier}</option>
@@ -615,7 +665,7 @@ export function OrdersTab({
             <AsyncButton type="submit" onClick={saveDraft}>
               {t.stockPoSaveDraft}
             </AsyncButton>
-            <button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>
+            <button type="button" className="btn btn-secondary" onClick={nextDraft}>
               {t.menuCancel}
             </button>
           </div>

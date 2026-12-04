@@ -1,5 +1,6 @@
 /* global document */
 // Builds the Bestie POS infographics: node tools/infographics/build.mjs  (from the repository root)
+// One document only: node tools/infographics/build.mjs all-phases   (or overview / comparison)
 // 1. three Python scripts write HTML pages into tools/infographics/out/
 // 2. Chromium (pre-installed Playwright) renders each page to PNG and the whole document to PDF in docs/infographics/
 import { execFileSync } from 'node:child_process';
@@ -14,7 +15,10 @@ const out = path.join(here, 'out');
 const docs = path.join(root, 'docs/infographics');
 mkdirSync(path.join(docs, 'full'), { recursive: true });
 
-for (const py of ['base.py', 'all_phases.py', 'comparison.py']) {
+const only = process.argv[2] ?? null;
+const SCRIPT = { overview: 'base.py', 'all-phases': 'all_phases.py', comparison: 'comparison.py' };
+if (only && !SCRIPT[only]) throw new Error(`unknown document ${only}`);
+for (const py of only ? [SCRIPT[only]] : ['base.py', 'all_phases.py', 'comparison.py']) {
   execFileSync('python3', [path.join(here, py)], { cwd: here, stdio: 'inherit' });
 }
 
@@ -36,7 +40,7 @@ const jobs = [
   { html: 'comparison.html', png: 'bestie-pos-comparison-', pdf: null, dir: docs },
 ];
 const browser = await chromium.launch();
-for (const j of jobs) {
+for (const j of jobs.filter((x) => !only || x.html === `${only}.html`)) {
   const page = await browser.newPage({
     viewport: { width: 1414, height: 2000 },
     deviceScaleFactor: 1.5,

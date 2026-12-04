@@ -55,10 +55,10 @@ approval each time.
 
 - Round 1 (1a–1c) built and live (migrations 98–99, demo step `cost`).
 - Round 2 built and live (migrations 100–101, demo step `stockops`).
-- Round 3 built and live (migration 102: expenses, daily P&L, alerts, incentive pool; demo step `pnl` with 31 days). Migration 103 puts a sale on the day its receipt was issued.
-- Round 4 built (migration 104: events, buffet production sheets, off-menu dishes and their review; demo step `events`).
+- Round 3 built and live (migration 102: expenses, daily P&L, alerts, incentive pool; demo step `pnl` with 31 days). Migration 103 (live 4 Dec) puts a sale on the day its receipt was issued.
+- Round 4 built and live (migration 104: events, buffet production sheets, off-menu dishes and their review; demo step `events`).
 - Still to ask the team: the second shelf-life class on the whiteboard (unreadable), and the storage-time ceilings the shop wants
   per class before freezing is allowed.
-- Round 5 built (migration 105: party chips on bills with the owner-controlled gender switch off by default, party report, zones /
+- Round 5 built and live (migration 105: party chips on bills with the owner-controlled gender switch off by default, party report, zones /
   floors with RevPASH spread over seated time, menu lenses; demo step `party`). Lawyer question on inferred gender: LEGAL-DRAFTS §8.7.
-- Round 6 built (migration 106: delivery money per bill, platform statements + reconciliation, campaign results, rider handover, Grab adapter not wired; fridge log with sensor door and escalation; holding-company feed push / pull / file; demo step `ops6`). Not tried against a real sensor, Grab or a holding-company endpoint. Still to ask the team: the second
+- Round 6 built and live (migration 106: delivery money per bill, platform statements + reconciliation, campaign results, rider handover, Grab adapter not wired; fridge log with sensor door and escalation; holding-company feed push / pull / file; demo step `ops6`). Not tried against a real sensor, Grab or a holding-company endpoint. Still to ask the team: the second

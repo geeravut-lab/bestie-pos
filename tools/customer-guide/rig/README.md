@@ -45,3 +45,12 @@ page's dish search (phone). Shrink `n-stock-*`, `n-flows-sidebar`, `n-flows-page
 quality 76), `n-flows-more` and `n-guest-found` / `-none` / `-info` there too (460 px), and `n-guest-box` / `-found` /
 `-none` / `-info` to `../shots/z11-search-box.jpg`, `z12-search-found.jpg`, `z14-search-none.jpg`,
 `z15-search-info.jpg` (520 px, quality 82). Open Food Facts is not reachable from the sandbox, so no shot shows its fill.
+
+## Stock keeper's second quick-guide page (4 Dec 2026)
+
+`OUT=/tmp/cm/q2 node ops-quick2.cjs` (stock keeper, tablet, Island Kitchen) takes the *Make a purchase order for low
+items* button and its first draft (closed unsaved), the count plans with their print buttons and a printed count sheet of a
+normal and of a blind plan (`window.print` is stubbed; the sheet's HTML is shown again under print media on an A4 width).
+Shrink `n-reorder-btn`, `n-reorder-draft`, `n-count-plans` to `tools/staff-guide/shots` (900 px, quality 76) and crop
+`n-count-print` / `n-count-print-blind` to 1.9 : 1 from the top before shrinking, then run
+`node tools/quick-guides/build-staff.mjs`. The page also uses `n-stock-sister` from `ops-new.cjs`.

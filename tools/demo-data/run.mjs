@@ -60,6 +60,8 @@ const STEP_FILES = {
   cost: () => ['00_helpers.sql', 'r1_recipes.sql', 'r2_cost.sql'],
   // restaurant ops round 2: places + requisitions, count plans + a count, shelf-life classes + expiring lots, a goods-in batch with a photo (needs migrations 100 + 101 and the `cost` step); safe to run again
   stockops: () => ['00_helpers.sql', 'r3_stock_ops.sql'],
+  // restaurant ops round 3: shop expenses, targets, time-clock days for the incentive pool (needs migration 102); safe to run again
+  pnl: () => ['00_helpers.sql', 'r4_pnl.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

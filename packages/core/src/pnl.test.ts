@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_INCENTIVE_GATES,
+  effectiveHourlyCost,
   expenseOnDay,
+  hoursAndMinutes,
   incentiveCsv,
+  labourCostOf,
+  parseLabourCostSetup,
+  parsePnlSettings,
   parseExpenses,
   parseIncentive,
   parseIncentiveGates,
@@ -198,5 +203,62 @@ describe('comps, gates and the staff view (migration 107)', () => {
       provisional: true,
       lastDay: { day: '2026-12-03', win: false, misses: ['food_cost_high'] },
     });
+  });
+});
+
+describe('labour from hours (migration 114)', () => {
+  it('reads the labour line of a day, and zeros when the database predates it', () => {
+    const r = parsePnl({
+      days: [
+        {
+          day: '2026-12-01',
+          sales: 100000,
+          labour: 80000,
+          labour_on: true,
+          labour_hours_cost: 80000,
+          labour_minutes: 450,
+          labour_unpriced_minutes: 90,
+          net: -80000,
+        },
+        { day: '2026-12-02', sales: 0, net: 0 },
+      ],
+      settings: { labour_from_hours: true },
+      totals: { labour: 80000 },
+    })!;
+    expect(r.days[0]).toMatchObject({
+      labour: 80000,
+      labourOn: true,
+      labourHoursCost: 80000,
+      labourMinutes: 450,
+      labourUnpricedMinutes: 90,
+    });
+    expect(r.days[1]).toMatchObject({ labour: 0, labourOn: false, labourMinutes: 0 });
+    expect(r.settings.labourFromHours).toBe(true);
+    expect(parsePnlSettings({}).labourFromHours).toBe(false);
+    expect(r.totals.labour).toBe(80000);
+  });
+  it('reads the setup and picks the person’s rate before the role’s', () => {
+    const s = parseLabourCostSetup({
+      labour_from_hours: false,
+      can_edit: true,
+      staff: [
+        { staff_id: 'a', name: 'Ann', role_id: 'r1', hourly_cost: 15000, role_hourly_cost: 10000 },
+        { staff_id: 'b', name: 'Ben', role_id: 'r2', hourly_cost: null, role_hourly_cost: 10000 },
+        { staff_id: 'c', name: 'Cat', role_id: 'r3', hourly_cost: null, role_hourly_cost: null },
+        { name: 'no id' },
+      ],
+    })!;
+    expect(s.canEdit).toBe(true);
+    expect(s.staff).toHaveLength(3);
+    expect(s.staff.map(effectiveHourlyCost)).toEqual([15000, 10000, null]);
+    expect(parseLabourCostSetup(null)).toBeNull();
+    expect(parseLabourCostSetup({})).toEqual({ labourFromHours: false, canEdit: false, staff: [] });
+  });
+  it('costs seconds half up and splits minutes into hours', () => {
+    expect(labourCostOf(4 * 3600, 15000)).toBe(60000);
+    expect(labourCostOf(90 * 60, 10001)).toBe(15002); // 15001.5 → half up
+    expect(labourCostOf(-5, 10000)).toBe(0);
+    expect(hoursAndMinutes(450)).toEqual({ h: 7, m: 30 });
+    expect(hoursAndMinutes(59.6)).toEqual({ h: 1, m: 0 });
   });
 });

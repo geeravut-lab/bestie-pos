@@ -69,6 +69,8 @@ export type PnlSettings = {
   winRule: WinRule;
   incentivePerDay: number;
   alerts: boolean;
+  /** Labour from the time clock counted in the P&L (migration 114; off by default and when the database predates it). */
+  labourFromHours: boolean;
 };
 export const DEFAULT_PNL_SETTINGS: PnlSettings = {
   foodCostTargetBps: 3500,
@@ -79,6 +81,7 @@ export const DEFAULT_PNL_SETTINGS: PnlSettings = {
   winRule: 'both',
   incentivePerDay: 50_000,
   alerts: true,
+  labourFromHours: false,
 };
 export type PnlDay = {
   day: string;
@@ -101,6 +104,16 @@ export type PnlDay = {
   compsByReason: Partial<Record<CompReason, number>>;
   expenses: number;
   byCategory: Partial<Record<ExpenseCategory, number>>;
+  /**
+   * Labour from the time clock (migration 114): `labour` is in net only when `labourOn`; `labourHoursCost` is what the hours
+   * would cost either way, `labourMinutes` every clocked minute of the day, `labourUnpricedMinutes` those with no rate.
+   * All 0 / false before the migration.
+   */
+  labour: number;
+  labourOn: boolean;
+  labourHoursCost: number;
+  labourMinutes: number;
+  labourUnpricedMinutes: number;
   net: number;
   foodCostBps: number | null;
   netBps: number | null;
@@ -192,6 +205,7 @@ export function parsePnlSettings(raw: unknown): PnlSettings {
       : 'both',
     incentivePerDay: num(raw.incentive_per_day ?? DEFAULT_PNL_SETTINGS.incentivePerDay),
     alerts: raw.alerts !== false,
+    labourFromHours: raw.labour_from_hours === true,
   };
 }
 
@@ -221,6 +235,11 @@ export function parsePnl(raw: unknown): PnlReport | null {
             .map(([k, v]) => [k, num(v)]),
         ) as Partial<Record<ExpenseCategory, number>>)
       : {},
+    labour: num(d.labour),
+    labourOn: d.labour_on === true,
+    labourHoursCost: num(d.labour_hours_cost),
+    labourMinutes: num(d.labour_minutes),
+    labourUnpricedMinutes: num(d.labour_unpriced_minutes),
     net: num(d.net),
     foodCostBps: nnum(d.food_cost_bps),
     netBps: nnum(d.net_bps),
@@ -381,3 +400,55 @@ export function incentiveCsv(
     m.shares.map((s) => [m.month, s.name, s.days, satangDecimal(s.amount)]),
   );
 }
+
+// ── labour from hours (migration 114) ───────────────────────────────────────────────────────────
+/** One person of the shop with their own cost per hour and the role's (staffing rules), satang; null = none set. */
+export type StaffHourlyCost = {
+  staffId: string;
+  name: string;
+  roleId: string;
+  hourlyCost: number | null;
+  roleHourlyCost: number | null;
+};
+/** `labour_cost_setup`: the switch, whether this person may change it, and (for them only) every rate. */
+export type LabourCostSetup = {
+  labourFromHours: boolean;
+  canEdit: boolean;
+  staff: StaffHourlyCost[];
+};
+
+export function parseLabourCostSetup(raw: unknown): LabourCostSetup | null {
+  if (!isRec(raw)) return null;
+  return {
+    labourFromHours: raw.labour_from_hours === true,
+    canEdit: raw.can_edit === true,
+    staff: (Array.isArray(raw.staff) ? raw.staff.filter(isRec) : []).flatMap((r) =>
+      typeof r.staff_id === 'string'
+        ? [
+            {
+              staffId: r.staff_id,
+              name: str(r.name),
+              roleId: str(r.role_id),
+              hourlyCost: nnum(r.hourly_cost),
+              roleHourlyCost: nnum(r.role_hourly_cost),
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+/** The rate the P&L uses for a person: their own, else their role's, else none. */
+export const effectiveHourlyCost = (
+  s: Pick<StaffHourlyCost, 'hourlyCost' | 'roleHourlyCost'>,
+): number | null => s.hourlyCost ?? s.roleHourlyCost;
+
+/** What `seconds` of work cost at `hourlyCost` satang an hour, half up (the database rounds the day's total the same way). */
+export const labourCostOf = (seconds: number, hourlyCost: number): number =>
+  Math.round((Math.max(0, seconds) * Math.max(0, hourlyCost)) / 3600);
+
+/** Minutes as whole hours and the minutes left (450 → 7 h 30). */
+export const hoursAndMinutes = (minutes: number): { h: number; m: number } => {
+  const x = Math.max(0, Math.round(minutes));
+  return { h: Math.floor(x / 60), m: x % 60 };
+};

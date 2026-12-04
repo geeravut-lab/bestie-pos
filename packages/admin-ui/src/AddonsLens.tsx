@@ -3,6 +3,7 @@ import {
   attachBps,
   costPerUse,
   formatTHB,
+  hiddenPerUse,
   marginPerUse,
   parseAddonReport,
   satangDecimal,
@@ -36,6 +37,8 @@ export function AddonsLens({
     return parseAddonReport(r.data);
   }, `addons:${storeId}:${from}:${to}`);
   const rep = data.data ?? null;
+  // the hidden-cost part exists once migration 114 is live; before it the column is left out
+  const withHidden = !!rep && rep.options.some((o) => o.hiddenCost !== null);
 
   const exportCsv = async () => {
     if (!rep) return;
@@ -50,11 +53,13 @@ export function AddonsLens({
         t.adColMarginUse,
         t.adColMargin,
         t.adFreeWithCost,
+        ...(withHidden ? [t.adColHidden] : []),
       ],
       rep.options.map((o) => {
         const cu = costPerUse(o);
         const mu = marginPerUse(o);
         const m = addonMargin(o);
+        const hu = hiddenPerUse(o);
         return [
           name(o.name),
           name(o.groupName),
@@ -65,6 +70,7 @@ export function AddonsLens({
           mu === null ? '' : satangDecimal(mu),
           m === null ? '' : satangDecimal(m),
           o.freeWithCost ? t.adFreeWithCost : '',
+          ...(withHidden ? [hu === null ? '' : satangDecimal(hu)] : []),
         ];
       }),
     );
@@ -106,6 +112,7 @@ export function AddonsLens({
               const cu = costPerUse(o);
               const mu = marginPerUse(o);
               const m = addonMargin(o);
+              const hu = hiddenPerUse(o);
               return (
                 <tr key={o.optionId}>
                   <th scope="row">
@@ -118,7 +125,12 @@ export function AddonsLens({
                   <td className="tabular">{o.times}</td>
                   <td className="tabular">{`${bpsToPct(attachBps(o))} %`}</td>
                   <td className="tabular">{money(o.revenue)}</td>
-                  <td className="tabular">{cu === null ? t.adNoCost : money(cu)}</td>
+                  <td className="tabular">
+                    {cu === null ? t.adNoCost : money(cu)}
+                    {cu !== null && hu !== null ? (
+                      <span className="muted"> {fmt(t.adHiddenPart, { amount: money(hu) })}</span>
+                    ) : null}
+                  </td>
                   <td className="tabular">{mu === null ? '—' : money(mu)}</td>
                   <td className="tabular">{m === null ? '—' : money(m)}</td>
                 </tr>

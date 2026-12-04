@@ -4,6 +4,7 @@ import {
   attachBps,
   costPerUse,
   formatStars,
+  hiddenPerUse,
   isLowRated,
   lowShareBps,
   marginPerUse,
@@ -170,5 +171,33 @@ describe('dish ratings', () => {
       ),
     ).toEqual([{ line_id: 'a', rating: 4, comment: 'x'.repeat(200) }]);
     expect(ratingsToSend({ a: { rating: 0, comment: '' } }, lines.lines)).toEqual([]);
+  });
+});
+
+describe('hidden cost on options (migration 114)', () => {
+  const opt = (o: Record<string, unknown>) =>
+    parseAddonReport({
+      options: [
+        {
+          option_id: 'x',
+          name: { th: 'x' },
+          group_name: { th: 'g' },
+          times: 2,
+          cost_known: true,
+          cost: 3780,
+          ...o,
+        },
+      ],
+    })!.options[0]!;
+  it('reads the hidden part and gives it per use', () => {
+    const o = opt({ hidden_cost: 180 });
+    expect(o.hiddenCost).toBe(180);
+    expect(hiddenPerUse(o)).toBe(90);
+  });
+  it('is unknown before the migration and nothing when there is no hidden %', () => {
+    expect(opt({}).hiddenCost).toBeNull();
+    expect(hiddenPerUse(opt({}))).toBeNull();
+    expect(hiddenPerUse(opt({ hidden_cost: 0 }))).toBeNull();
+    expect(hiddenPerUse(opt({ hidden_cost: 50, cost_known: false }))).toBeNull();
   });
 });

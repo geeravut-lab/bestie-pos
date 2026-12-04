@@ -44,13 +44,13 @@ begin
   if v_store is null then raise notice 'sets step skipped: run setup first'; return; end if;
 
   -- 1. the lunch set and its dishes
-  v_set := demo.item(ik, 'ชุดกลางวัน');
+  v_set := demo.item(ik, 'ชุดกลางวันเลือกจานหลัก');
   if v_set is null then
     select category_id into v_cat from public.menu_items where id = demo.item(ik, 'ผัดไทยกุ้งสด');
     v_grp := demo.val(oa, format($q$insert into public.modifier_groups (org_id, store_id, name, min_select, max_select)
       values (%L, %L, '{"th":"เลือกจานหลัก","en":"Choose a main"}', 1, 1) returning id::text$q$, v_org, v_store))::uuid;
     v_set := demo.val(oa, format($q$insert into public.menu_items (org_id, store_id, category_id, name, prices, station, modifier_group_ids, sort)
-      values (%L, %L, %L, '{"th":"ชุดกลางวัน","en":"Lunch set"}', '{"base":25000}', null, array[%L]::uuid[], 9) returning id::text$q$,
+      values (%L, %L, %L, '{"th":"ชุดกลางวันเลือกจานหลัก","en":"Lunch set (choose a main)"}', '{"base":25000}', null, array[%L]::uuid[], 9) returning id::text$q$,
       v_org, v_store, v_cat, v_grp))::uuid;
     perform demo.run(oa, format($q$insert into public.menu_set_parts (org_id, store_id, set_item_id, part_item_id, quantity) values
       (%1$L, %2$L, %3$L, %4$L, 1), (%1$L, %2$L, %3$L, %5$L, 1)$q$,
@@ -65,9 +65,9 @@ begin
 
   -- 2. set bills: two paid today, one sent and still open (the kitchen / bar screens show it)
   if not exists (select 1 from public.order_lines where item_id = v_set and parts is not null) then
-    perform demo.sell_set(ik, 'ชุดกลางวัน', 'แกงเขียวหวานไก่', 2, v_now - interval '3 hours', true);
-    perform demo.sell_set(ik, 'ชุดกลางวัน', 'ผัดไทยกุ้งสด', 1, v_now - interval '2 hours', true);
-    perform demo.sell_set(ik, 'ชุดกลางวัน', 'ผัดไทยกุ้งสด', 1, v_now - interval '4 minutes', false);
+    perform demo.sell_set(ik, 'ชุดกลางวันเลือกจานหลัก', 'แกงเขียวหวานไก่', 2, v_now - interval '3 hours', true);
+    perform demo.sell_set(ik, 'ชุดกลางวันเลือกจานหลัก', 'ผัดไทยกุ้งสด', 1, v_now - interval '2 hours', true);
+    perform demo.sell_set(ik, 'ชุดกลางวันเลือกจานหลัก', 'ผัดไทยกุ้งสด', 1, v_now - interval '4 minutes', false);
   end if;
 
   -- 3. a fresh-market supplier whose scale prints the price with a check digit (try 2201237012509 in "Try a label")

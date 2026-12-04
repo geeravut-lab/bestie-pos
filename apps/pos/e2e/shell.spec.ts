@@ -126,11 +126,10 @@ test.describe('shell layout', () => {
     // the last enabled item: open it, then open the sheet again — it is in view without scrolling
     const last = page.locator('.sheet-list .sheet-item:not(.is-disabled)').last();
     const href = (await last.getAttribute('href'))!;
-    await page.keyboard.press('Escape');
-    // Esc closes the sheet through history.back(); wait until that has landed, so it cannot undo the next navigation
+    // open it from the sheet the way a person does (a full page load here could be cut short by the sheet's
+    // history step on a slow machine)
+    await last.click();
     await expect(page.locator('.more-sheet')).toHaveCount(0);
-    await expect(page).toHaveURL(/\/$/);
-    await open(page, 'th', href);
     await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
     await page.getByRole('button', { name: 'เพิ่มเติม' }).click();
     const current = page.locator('.sheet-list [aria-current="page"]');

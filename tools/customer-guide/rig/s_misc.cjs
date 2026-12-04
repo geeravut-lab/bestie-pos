@@ -1,4 +1,4 @@
-const { T, BASE, open, shot, buttons } = require('./lib.cjs');
+const { T, BASE, open, shot, buttons, pick } = require('./lib.cjs');
 const st = (n) => T.stores.find((s) => s.name === n);
 const tbl = (n) => T.tables.find((t) => t.name === n);
 const step = async (name, fn) => {
@@ -14,10 +14,9 @@ const step = async (name, fn) => {
     await page.goto(`${BASE}/kb/${st('Sing Along').kb}`);
     await page.waitForTimeout(2200);
     await shot(page, 'k01-rooms');
-    await page.getByText(/VIP 2/).first().click();
+    await pick(page, '#kbk-room', /VIP 2/);
     await page.waitForTimeout(500);
-    console.log('kb lengths:', (await buttons(page)).slice(6).join(' | '));
-    await page.getByRole('button', { name: '120 นาที' }).click();
+    await pick(page, '#kbk-length', /^120/);
     await page
       .locator('input[type=date]')
       .fill(new Date(Date.now() + 7 * 3600e3 + 86400e3).toISOString().slice(0, 10));

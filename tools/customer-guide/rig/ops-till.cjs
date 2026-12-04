@@ -23,14 +23,16 @@ const TBL = process.env.TBL || 'T4';
         await page.getByRole('dialog').getByRole('button', { name: '4', exact: true }).click();
         await page.getByText('ข้อมูลแขกเพิ่ม (ไม่บังคับ)').click();
         await page.waitForTimeout(600);
+        const kind = page.getByRole('dialog').locator('select[id$="-type"]');
+        await kind.selectOption({ label: 'ครอบครัว' }).catch(() => {});
+        await page
+          .getByRole('dialog')
+          .locator('select[id$="-origin"]')
+          .selectOption({ label: 'ต่างชาติ' })
+          .catch(() => {});
+        await page.waitForTimeout(400);
         console.log('party:', (await buttons()).join(' | ').slice(0, 900));
         await snap('r-party-chips');
-        for (const t of ['ครอบครัว'])
-          await page
-            .getByRole('dialog')
-            .getByRole('button', { name: t, exact: true })
-            .click()
-            .catch(() => {});
         await page.getByRole('button', { name: 'เริ่มสั่งอาหาร' }).click();
         await page.waitForTimeout(2600);
       });
@@ -83,9 +85,9 @@ const TBL = process.env.TBL || 'T4';
         await page.getByRole('button', { name: 'เลี้ยงรับรองบิลนี้' }).click();
         await page.waitForTimeout(1200);
         await page
-          .getByRole('button', { name: 'การตลาด / แขกพิเศษ / อินฟลูเอนเซอร์' })
-          .click()
-          .catch(() => {});
+          .locator('#comp-reason')
+          .selectOption({ label: 'การตลาด / แขกพิเศษ / อินฟลูเอนเซอร์' })
+          .catch((e) => console.log('comp reason:', String(e).slice(0, 160)));
         await page
           .getByText('เลี้ยงรับรองทั้งบิล (ผู้จัดการอนุมัติ)')
           .scrollIntoViewIfNeeded()

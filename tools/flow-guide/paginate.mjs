@@ -32,9 +32,13 @@ export function paginate() {
   const doc = globalThis.document;
   const src = doc.getElementById('src');
   const out = doc.getElementById('out');
+  src.style.display = 'none'; // blocks waiting to be placed are not laid out (they are measured once moved onto a page)
   let body = null;
   const pages = [];
   const newPage = () => {
+    // a finished page leaves the layout while the next one is filled (each "does it fit" check would otherwise lay out
+    // every page done so far: hours for 300+ pages); all pages come back before the footers are drawn
+    if (pages.length) pages[pages.length - 1].style.display = 'none';
     const page = doc.createElement('section');
     page.className = 'page';
     body = doc.createElement('div');
@@ -150,6 +154,7 @@ export function paginate() {
     else placeWhole(blk);
   }
   src.remove();
+  for (const p of pages) p.style.display = '';
 
   // footers and page numbers
   const total = pages.length;

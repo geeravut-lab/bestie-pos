@@ -646,7 +646,13 @@ export function AppointmentsPage({ ctx }: { ctx: PageContext }) {
       ) : null}
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
       {view === 'plan' && storeId ? (
-        <ResourcePlan key={storeId} ctx={ctx} storeId={storeId} onPick={() => setView('place')} />
+        <ResourcePlan
+          key={storeId}
+          ctx={ctx}
+          storeId={storeId}
+          onPick={() => setView('place')}
+          onManage={() => ctx.navigate('/resources')}
+        />
       ) : null}
       {view !== 'plan' && d && columns.length === 0 ? (
         <Notice kind="info">{t.calEmpty}</Notice>

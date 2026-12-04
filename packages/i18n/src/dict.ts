@@ -5554,6 +5554,16 @@ const th = {
   foMapTitle: 'ผังห้องพัก',
   roomPlanEdit: 'จัดผังห้อง',
   roomZones: 'พื้นที่ / ชั้น',
+  roomsManageOpen: 'เพิ่ม/ลบห้องและโซน',
+  roomsManageOpenPlaces: 'เพิ่ม/ลบห้อง เตียง เก้าอี้ และโซน',
+  roomsManageWho:
+    'เพิ่ม ลบ หรือจัดผังห้องและพื้นที่ / ชั้น ทำได้โดยเจ้าของร้านหรือผู้จัดการ (สิทธิ์แก้ไขเมนู) บนเครื่องที่เข้าสู่ระบบด้วยบัญชีของตัวเอง',
+  roomZonesManage: 'จัดการพื้นที่ / ชั้น',
+  roomZonesManageHint:
+    'พื้นที่ใหม่เกิดขึ้นเมื่อใส่ชื่อพื้นที่ให้ห้องตอนจัดผัง เปลี่ยนชื่อจะเปลี่ยนให้ทุกห้องในพื้นที่นั้น ลบพื้นที่จะย้ายห้องไปที่ "ทั่วไป" โดยไม่ลบห้อง',
+  roomZoneCount: '{n} ห้อง',
+  roomZoneRemove: 'ลบพื้นที่ (ย้ายห้องไป "ทั่วไป")',
+  roomZonesNone: 'ยังไม่มีพื้นที่ / ชั้น ใส่ชื่อพื้นที่ให้ห้องได้ตอนกด "จัดผังห้อง"',
   roomZoneLabel: 'พื้นที่ / ชั้น ของห้องนี้',
   roomZoneHint: 'เลือกพื้นที่ที่มีอยู่ หรือพิมพ์ชื่อใหม่ (เช่น ชั้น 2, สวน, อาคาร B) แล้วกดบันทึกผัง',
   roomPlanEditHint: 'ลากห้องไปวางตามตำแหน่งจริง (ชั้น อาคาร ทางเดิน) แตะห้องเพื่อปรับขนาด แล้วกดบันทึกผัง',
@@ -11470,6 +11480,16 @@ const en = {
   foMapTitle: 'Rooms at a glance',
   roomPlanEdit: 'Arrange the rooms',
   roomZones: 'Areas / floors',
+  roomsManageOpen: 'Add or remove rooms and areas',
+  roomsManageOpenPlaces: 'Add or remove rooms, beds, chairs and areas',
+  roomsManageWho:
+    'Rooms and areas / floors are added, removed or arranged by the shop owner or a manager (menu edit right) on a device signed in with their own account.',
+  roomZonesManage: 'Manage areas / floors',
+  roomZonesManageHint:
+    'An area appears when a room is given its name while arranging. Renaming an area renames it on every room in it; removing an area moves its rooms to "General" and keeps them.',
+  roomZoneCount: '{n} rooms',
+  roomZoneRemove: 'Remove area (rooms move to "General")',
+  roomZonesNone: 'No areas / floors yet. Give a room an area name in "Arrange the rooms".',
   roomZoneLabel: 'Area / floor of this room',
   roomZoneHint:
     'Pick an area or type a new one (e.g. 2nd floor, Garden, Building B), then save the plan',

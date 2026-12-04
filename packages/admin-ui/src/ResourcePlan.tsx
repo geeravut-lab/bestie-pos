@@ -30,10 +30,13 @@ export function ResourcePlan({
   ctx,
   storeId,
   onPick,
+  onManage,
 }: {
   ctx: PageContext;
   storeId: string;
   onPick?: (id: string) => void;
+  /** where the page adds / removes rooms, beds and chairs (the resources list, or the resources page) */
+  onManage?: () => void;
 }) {
   const { t } = useI18n();
   const canArrange = ctx.isOwner || ctx.permissions.includes('menu.edit');
@@ -122,6 +125,8 @@ export function ResourcePlan({
       zones={Object.fromEntries(places.map((p) => [p.id, roomZone(p)]))}
       onPick={(id) => onPick?.(id)}
       canArrange={canArrange}
+      onManage={onManage}
+      manageLabel={t.roomsManageOpenPlaces}
       onSaveLayout={(changed, zones) =>
         saveRoomLayout(ctx.client, 'resource', storeId, changed, zones)
       }

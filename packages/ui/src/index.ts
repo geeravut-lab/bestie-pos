@@ -41,3 +41,5 @@ export {
   nativeIsEnough,
 } from './scanEngine';
 export type { ScanFormat, ScanDetector } from './scanEngine';
+export { PickOrType } from './PickOrType';
+export type { PickOrTypeProps } from './PickOrType';

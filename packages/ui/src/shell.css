@@ -2616,12 +2616,21 @@ fieldset.form-row > legend {
 }
 .scan-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: stretch;
 }
+/* The code box always keeps room to read a barcode (about 13 digits); when the row is too narrow for it AND its
+   buttons, the buttons move to the next line instead of squeezing the box (owner report 4 Dec). */
 .scan-row > .field {
-  flex: 1 1 auto;
+  flex: 1 1 11rem;
   min-width: 0;
+}
+.scan-row > .btn {
+  flex: 0 0 auto;
+}
+.scan-lookup {
+  max-width: 40rem;
 }
 .camera-scan video {
   width: 100%;

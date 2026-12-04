@@ -561,10 +561,17 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
       {canEdit ? (
         <AsyncButton
           variant={hasUnsent(order) ? 'primary' : 'secondary'}
+          className="till-send"
           disabled={!hasUnsent(order)}
           onClick={sendToKitchen}
         >
-          {hasUnsent(order) ? fmt(t.tillQuickSend, { n: unsent }) : t.orderSendNothing}
+          {hasUnsent(order) ? (
+            fmt(t.tillQuickSend, { n: unsent })
+          ) : (
+            <span className="till-send-none">
+              <span>{t.tillSendNone1}</span> <span>{t.tillSendNone2}</span>
+            </span>
+          )}
         </AsyncButton>
       ) : null}
       {!open && order.receipt ? (

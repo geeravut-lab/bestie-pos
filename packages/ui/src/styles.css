@@ -228,6 +228,17 @@ h3 {
   border: 2px solid var(--bp-warning-fg);
 }
 
+/* ── pick a name in use or type a new one (PickOrType) ───────────────────── */
+.pick-or-type {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.pick-or-type .field {
+  width: 100%;
+}
+
 /* ── language switch ─────────────────────────────────────────────────────── */
 .lang-select {
   display: inline-flex;

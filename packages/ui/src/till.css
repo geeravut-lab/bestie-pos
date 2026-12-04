@@ -454,12 +454,27 @@
 }
 .till-paybar .btn {
   min-height: 0;
+  min-width: 0;
   padding-inline: 0.5rem;
   font-size: 0.98rem;
-  white-space: nowrap;
+  /* A long word (e.g. "nothing new to send" on a 390 px phone) wraps to two lines inside its button instead of
+     spilling over the next one (owner report 4 Dec). */
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.till-paybar .till-send:disabled {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.till-send-none > span {
+  display: block;
 }
 .till-charge {
   justify-content: space-between;
+  white-space: nowrap;
   gap: 0.4rem;
   font-size: 1.05rem;
 }

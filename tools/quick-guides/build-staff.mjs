@@ -1,5 +1,6 @@
-// Builds docs/STAFF-QUICK-GUIDES.pdf (one A5 page per role: cashier, waiter, kitchen, manager, front desk, stock keeper,
-// manager's daily control) and docs/staff-quick-guides/*.jpg. Each page points to its STAFF-GUIDE chapters and E2E flows.
+// Builds docs/STAFF-QUICK-GUIDES.pdf (one A5 page per role: cashier, waiter, kitchen, manager, front desk, stock keeper
+// (two pages: daily work; purchase orders, count sheets and new items), manager's daily control) and
+// docs/staff-quick-guides/*.jpg. Each page points to its STAFF-GUIDE chapters and E2E flows.
 // Screenshots come from tools/staff-guide/shots. Run: node tools/quick-guides/build-staff.mjs
 import { readFileSync, existsSync, mkdirSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -156,6 +157,29 @@ const PAGES = [
     ],
     ask: '<b>ผู้ดูแลสต็อกทำไม่ได้:</b> ขาย รับเงิน ดูรายงานยอดขาย/กำไรขาดทุน · <b>ต้นทุนของล็อตแก้ไม่ได้หลังบันทึก</b> ตรวจยอดที่จ่ายก่อนกดบันทึก · สต็อกติดลบไม่ขวางการขาย แต่ให้รีบรับของ/นับให้ตรง',
     ref: ['บท 17', 'T16 T51–T54 T58 T59'],
+  },
+  {
+    key: 'stockkeeper-order',
+    icon: '🧾',
+    title: 'ผู้ดูแลสต็อก: สั่งซื้อ ใบนับ สินค้าใหม่',
+    sub: 'ของใกล้หมด → ร่างใบสั่งซื้อ · พิมพ์ใบนับตามแผน · สแกนบาร์โค้ดเพิ่มสินค้า',
+    layout: 'grid',
+    shots: [
+      ['n-stock-sister', 'เพิ่มรายการ: สแกนบาร์โค้ดก่อน ระบบเติมชื่อและหน่วย'],
+      ['n-reorder-btn', 'ปุ่ม "สร้างใบสั่งซื้อสินค้าใกล้หมด"'],
+      ['n-reorder-draft', 'ร่างใบสั่งซื้อ 1 จาก 2: ตรวจแล้วกดบันทึกร่าง'],
+      ['n-count-print', 'ใบนับของแผน: แพ็ก เศษ ชั่ง รวมที่นับได้'],
+    ],
+    steps: [
+      '<b>เพิ่มสินค้าใหม่:</b> สต็อก → "เพิ่มรายการสต็อก" ช่องแรกคือ<b>บาร์โค้ด</b> สแกน (เครื่องสแกนหรือ 📷 สแกน) หรือพิมพ์แล้วกด Enter / "ค้นหาข้อมูลสินค้า"',
+      'ระบบหาให้ตามลำดับ: <b>มีในร้านนี้แล้ว</b> (กด "เปิดรายการนี้" ไม่ต้องสร้างซ้ำ) → <b>ร้านอื่นของธุรกิจเดียวกัน</b> → <b>Open Food Facts</b> · ชื่อ หน่วย ขนาดบรรจุที่เติมให้เป็น<b>แค่ร่าง</b> ตรวจและแก้ก่อนบันทึก ไม่พบก็กรอกเอง',
+      '<b>สั่งของที่ใกล้หมด:</b> แท็บ สต็อก → <b>"สร้างใบสั่งซื้อสินค้าใกล้หมด (N รายการ)"</b> (ผู้มีสิทธิ์จัดการสต็อก) ได้<b>ร่าง 1 ใบต่อผู้ขายประจำ</b> ("ร่างใบสั่งซื้อ 1 จาก 2")',
+      'จำนวนเติมถึง<b>ระดับที่ควรมี</b> (ไม่ได้ตั้ง ใช้ค่ามากสุด หรือ 2 เท่าของจุดเตือน) ปัดขึ้นเป็นแพ็กเต็ม ที่ราคาล่าสุดของผู้ขาย แก้ได้ แล้วกด <b>"บันทึกร่าง"</b> ทีละใบ (ปิด = ข้ามใบนั้น) · ยังไม่รู้ผู้ขาย ให้เลือกก่อนบันทึก',
+      '<b>พิมพ์ใบนับ:</b> แท็บ การนับ → แผนที่จะนับ → "พิมพ์ใบนับสต็อก" มีเฉพาะรายการของแผนนั้น เรียงตามหน้าจอนับ ช่องเขียน แพ็ก / เศษ / ชั่ง (รวม − ภาชนะเปล่า) / รวมที่นับได้ ท้ายใบมีผู้นับ ผู้ตรวจ',
+      'แผน<b>นับแบบไม่เห็นยอด</b>: ใบไม่มีช่อง "ในระบบ" และ "ผลต่าง" · นับเสร็จกด "เริ่มนับ" กรอกตัวเลขจากใบ ระบบบันทึกส่วนต่างให้',
+    ],
+    ask: '<b>ข้อควรรู้:</b> ปุ่มสั่งซื้อแค่สร้างร่าง ไม่ส่งอะไรถึงผู้ขาย (ส่งใบสั่งซื้อและรับของตามขั้นเดิม) · ค้น Open Food Facts ต้องมีเน็ต ส่งไปแค่เลขบาร์โค้ด ไม่ส่งข้อมูลร้าน · ใบนับเป็นกระดาษช่วยนับ ตัวเลขเข้าระบบเมื่อกรอกที่ "เริ่มนับ" เท่านั้น',
+    ref: ['บท 17', 'T53 T69'],
   },
   {
     key: 'manager-daily',

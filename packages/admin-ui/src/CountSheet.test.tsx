@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StockItem } from '@bestie/core';
@@ -44,10 +44,24 @@ const mount = (list = items) =>
     </I18nProvider>,
   );
 
+/** Press the button and return what was in the print area at the moment the browser printed. */
+async function printed(): Promise<HTMLElement> {
+  let html = '';
+  vi.stubGlobal('print', () => {
+    html = document.getElementById('print-root')?.innerHTML ?? '';
+  });
+  await userEvent.click(screen.getByRole('button', { name: 'Print the count sheet' }));
+  await waitFor(() => expect(html).not.toBe(''));
+  const paper = document.createElement('div');
+  paper.innerHTML = html;
+  return paper;
+}
+
 describe('<CountSheet>', () => {
-  it('builds a paper sheet with every item, what the system holds and empty boxes to write in', () => {
+  it('builds a paper sheet with every item, what the system holds and empty boxes to write in', async () => {
     mount();
-    const paper = document.getElementById('print-root')!;
+    expect(document.getElementById('print-root')).toBeNull(); // only on paper while printing
+    const paper = await printed();
     const rows = [...paper.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain('Oil'); // sorted by name
@@ -63,7 +77,7 @@ describe('<CountSheet>', () => {
   it('a blind count leaves the system quantity and the difference out', async () => {
     mount();
     await userEvent.click(screen.getByLabelText(/Hide the quantity in the system/));
-    const paper = document.getElementById('print-root')!;
+    const paper = await printed();
     expect(paper.querySelectorAll('thead th')).toHaveLength(4);
     expect(paper.textContent).not.toContain('12.5 kg');
     expect(paper.textContent).not.toContain('800 ml');
@@ -74,7 +88,8 @@ describe('<CountSheet>', () => {
     vi.stubGlobal('print', print);
     mount();
     await userEvent.click(screen.getByRole('button', { name: 'Print the count sheet' }));
-    expect(print).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.getElementById('print-root')).toBeNull()); // gone again after printing
     cleanup();
     mount([]);
     expect(screen.getByText('There are no stock items yet.')).toBeTruthy();

@@ -111,10 +111,11 @@ describe('<FoodSafetyPage>', () => {
     expect((await screen.findAllByText('Hot food temperatures')).length).toBeGreaterThan(0);
     // the due list and the record load separately: wait for each
     expect(await screen.findByText('Due now')).toBeTruthy();
+    // the summary also appears on the printable record
     expect(
-      await screen.findByText(/3 due · 2 on time · 0 late · 1 missed · 1 failed items/),
-    ).toBeTruthy();
-    expect(screen.getByText(/67% on time/)).toBeTruthy();
+      (await screen.findAllByText(/3 due · 2 on time · 0 late · 1 missed · 1 failed items/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/67% on time/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/reheated to 80/).length).toBeGreaterThan(0);
     // the cook may not set checklists up
     expect(screen.queryByRole('button', { name: 'Add this checklist' })).toBeNull();

@@ -2,13 +2,16 @@ import { GuestCalls } from './GuestCalls';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   formatTHB,
+  normalizeParty,
+  partyHeads,
   itemCount,
   liveLines,
   minutesSeated,
   orderBill,
   tableStatus,
 } from '@bestie/core';
-import type { OrderDoc, TableBox, TableShape, TableStatus } from '@bestie/core';
+import type { OrderDoc, Party, TableBox, TableShape, TableStatus } from '@bestie/core';
+import { PartyChips } from './PartyChips';
 import { errorText, fmt, useI18n } from '@bestie/i18n';
 import type { Dict, ErrorKey } from '@bestie/i18n';
 import {
@@ -131,7 +134,7 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
     if (binding) setOpening(tb);
     else setPicking(tb);
   };
-  const open = async (tb: PosTable, covers: number | null) => {
+  const open = async (tb: PosTable, covers: number | null, party: Party | null = null) => {
     if (!binding) return;
     const id = await openOrder({
       binding,
@@ -139,6 +142,8 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
       channel: 'dine-in',
       tableId: tb.id,
       covers,
+      party,
+      gender: config.genderChips === true,
     });
     keepLayerForReturn({ table: tb.id });
     ctx.navigate(`/order/${id}`);
@@ -300,7 +305,9 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
         <OpenTableSheet
           table={opening}
           onClose={() => setOpening(null)}
-          onOpen={(covers) => open(opening, covers)}
+          partyChips={config.partyChips === true}
+          gender={config.genderChips === true}
+          onOpen={(covers, party) => open(opening, covers, party)}
         />
       ) : null}
       {acting ? (
@@ -396,17 +403,29 @@ function TableCard({
 /** A free table: how many guests, then straight into ordering (two taps). */
 function OpenTableSheet({
   table,
+  partyChips,
+  gender,
   onClose,
   onOpen,
 }: {
   table: PosTable;
+  partyChips: boolean;
+  gender: boolean;
   onClose: () => void;
-  onOpen: (covers: number | null) => Promise<void>;
+  onOpen: (covers: number | null, party: Party | null) => Promise<void>;
 }) {
   const { t } = useI18n();
   const [n, setN] = useState<number | null>(Math.min(2, table.seats));
+  // party chips stay folded away: the two-tap "how many → start" flow is unchanged unless staff open them
+  const [showParty, setShowParty] = useState(false);
+  const [party, setPartyState] = useState<Party | null>(null);
   const [error, setError] = useState<ErrorKey | null>(null);
-  const { run, pending } = useAsyncAction(() => onOpen(n), { onError: setError });
+  // the guest count follows the chips when they hold adults / children, and the chips start from the count
+  const covers = party && (party.adults || party.children) ? partyHeads(party, n) : n;
+  const { run, pending } = useAsyncAction(
+    () => onOpen(covers, showParty ? normalizeParty(party, { gender }) : null),
+    { onError: setError },
+  );
   const choices = Array.from({ length: Math.max(8, Math.min(table.seats, 12)) }, (_, i) => i + 1);
   useBackLayer(true, onClose);
   return (
@@ -425,12 +444,37 @@ function OpenTableSheet({
               type="button"
               className="chip"
               aria-pressed={n === c}
-              onClick={() => setN(c)}
+              onClick={() => {
+                setN(c);
+                // a new count resets the chips' adults so the two never disagree
+                if (party)
+                  setPartyState({ ...party, adults: Math.max(c - (party.children ?? 0), 0) });
+              }}
             >
               {c}
             </button>
           ))}
         </div>
+        {partyChips && !showParty ? (
+          <button
+            type="button"
+            className="btn btn-secondary party-toggle"
+            onClick={() => {
+              setShowParty(true);
+              setPartyState(party ?? { adults: n ?? 1 });
+            }}
+          >
+            {t.pzMore}
+          </button>
+        ) : null}
+        {partyChips && showParty ? (
+          <PartyChips
+            idPrefix={`open-${table.id}`}
+            party={party}
+            gender={gender}
+            onChange={setPartyState}
+          />
+        ) : null}
         {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
         <div className="actions">
           <button
@@ -449,7 +493,7 @@ function OpenTableSheet({
             disabled={pending}
             onClick={() => {
               setN(null);
-              void onOpen(null);
+              void onOpen(null, null);
             }}
           >
             {t.planSkipCount}

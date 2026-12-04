@@ -54,6 +54,7 @@ export * from './stockOps';
 export * from './receiveScan';
 export * from './pnl';
 export * from './events';
+export * from './party';
 export * from './purchasing';
 export * from './appointments';
 export * from './onlineBooking';

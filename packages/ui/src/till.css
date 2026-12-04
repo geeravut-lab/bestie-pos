@@ -1361,3 +1361,30 @@
   height: 1rem;
   padding: 0;
 }
+
+/* ── party chips (restaurant ops round 5): group counts on a bill ───────────── */
+.party-chips {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.party-chips .label {
+  margin: 0.25rem 0 0;
+}
+.party-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+.party-count {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.party-count > span {
+  min-width: 4.5rem;
+  font-weight: 700;
+}
+.party-toggle {
+  margin-top: 0.5rem;
+}

@@ -160,6 +160,20 @@ export function ReportsPage({ ctx }: { ctx: PageContext }) {
         >
           {t.mpLink}
         </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/menu-lenses')}
+        >
+          {t.mlLink}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => ctx.navigate('/guests-zones')}
+        >
+          {t.pzLink}
+        </button>
         <button type="button" className="btn btn-secondary" onClick={() => ctx.navigate('/kpi')}>
           {t.kpLink}
         </button>

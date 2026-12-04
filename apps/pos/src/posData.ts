@@ -37,6 +37,10 @@ export type PosConfig = {
   serviceChargeBps: number;
   priceMode: 'inclusive' | 'exclusive';
   billOptions: ReturnType<typeof parseBillOptions>;
+  /** The database can hold party chips on a bill (migration 105 is in); until then the till does not show them. */
+  partyChips?: boolean;
+  /** The shop's gender switch (owner / platform administrator; off by default). */
+  genderChips?: boolean;
 };
 export type PosData = { menu: Menu; tables: PosTable[]; config: PosConfig; stale: boolean };
 
@@ -87,14 +91,14 @@ function tableBox(t: Row): TableBox | null {
   };
 }
 
+const STORE_COLS =
+  'name, vat_registered, vat_bps, service_charge_bps, price_mode, bill_options, rounding, branch_code, default_lang, shift_required, legal_entities(name, tax_id)';
 async function loadConfig(client: PageContext['client'], storeId: string): Promise<PosConfig> {
-  const r = await client
-    .from('stores')
-    .select(
-      'name, vat_registered, vat_bps, service_charge_bps, price_mode, bill_options, rounding, branch_code, default_lang, shift_required, legal_entities(name, tax_id)',
-    )
-    .eq('id', storeId)
-    .maybeSingle();
+  const q = (cols: string) => client.from('stores').select(cols).eq('id', storeId).maybeSingle();
+  // the party-chip column arrives with migration 105: a database without it still opens the till (no chips shown)
+  let r = await q(`${STORE_COLS}, guest_gender_chips`);
+  const partyChips = !r.error;
+  if (r.error) r = await q(STORE_COLS);
   if (r.error || !r.data) throw new Error('store');
   const s = r.data as unknown as Row;
   const entity = (Array.isArray(s.legal_entities) ? s.legal_entities[0] : s.legal_entities) as
@@ -112,6 +116,8 @@ async function loadConfig(client: PageContext['client'], storeId: string): Promi
     serviceChargeBps: num(s.service_charge_bps),
     priceMode: s.price_mode === 'exclusive' ? 'exclusive' : 'inclusive',
     billOptions: parseBillOptions(s.bill_options),
+    partyChips,
+    genderChips: partyChips && s.guest_gender_chips === true,
   };
 }
 

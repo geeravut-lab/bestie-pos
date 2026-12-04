@@ -121,6 +121,18 @@ function RuleForm({
   const [low, setLow] = useState(formatStars(rule.lowAvgX100));
   const [min, setMin] = useState(String(rule.minCount));
   const [guest, setGuest] = useState(rule.guestOn);
+  // the receipt QR switch (migration 115): null = the database does not have it yet, so the box stays hidden
+  const qr = useRemote(async () => {
+    const r = await ctx.client
+      .from('dish_rating_settings')
+      .select('receipt_qr')
+      .eq('store_id', storeId)
+      .maybeSingle();
+    if (r.error) return null;
+    return (r.data as { receipt_qr?: unknown } | null)?.receipt_qr === true;
+  }, `receipt-qr:${storeId}`);
+  const [receiptQr, setReceiptQr] = useState<boolean | null>(null);
+  const qrValue = receiptQr ?? qr.data ?? false;
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const save = async () => {
     const lowX = parseStars(low);
@@ -135,6 +147,17 @@ function RuleForm({
         kind: 'error',
         text: r.error.code === '42501' ? t.err_forbidden : t.err_save_failed,
       });
+    if (typeof qr.data === 'boolean' && qrValue !== qr.data) {
+      const q = await ctx.client.rpc('set_rating_receipt_qr', {
+        p: { store_id: storeId, on: qrValue },
+      });
+      if (q.error)
+        return setMsg({
+          kind: 'error',
+          text: q.error.code === '42501' ? t.err_forbidden : t.err_save_failed,
+        });
+      qr.reload();
+    }
     setMsg({ kind: 'success', text: t.drRuleSaved });
     onSaved();
   };
@@ -170,6 +193,19 @@ function RuleForm({
         <input type="checkbox" checked={guest} onChange={(e) => setGuest(e.target.checked)} />{' '}
         {t.drRuleGuest}
       </label>
+      {typeof qr.data === 'boolean' ? (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={qrValue}
+              onChange={(e) => setReceiptQr(e.target.checked)}
+            />{' '}
+            {t.rlReceiptQr}
+          </label>
+          <p className="muted">{t.rlReceiptQrHint}</p>
+        </>
+      ) : null}
       <div className="actions">
         <AsyncButton type="submit" onClick={save}>
           {t.drRuleSave}

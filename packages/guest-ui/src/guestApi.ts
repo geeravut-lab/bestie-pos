@@ -1,7 +1,21 @@
 import { parseGuestBill, parseGuestMenu } from '@bestie/core';
 import type { CartLine, GuestBill, GuestMenu } from '@bestie/core';
-import { orderPayload, parseFilter, parseGuestDishLines, parseInfoCards } from '@bestie/core';
-import type { DietFilter, GuestDishLines, InfoCard } from '@bestie/core';
+import {
+  orderPayload,
+  parseFilter,
+  parseGuestDishLines,
+  parseGuestOrderStatus,
+  parseInfoCards,
+  parseRateLink,
+  parseRatingLinkAnswer,
+} from '@bestie/core';
+import type {
+  DietFilter,
+  GuestDishLines,
+  GuestOrderStatus,
+  InfoCard,
+  RateLinkPage,
+} from '@bestie/core';
 
 export type GuestPayInfo = {
   enabled: boolean;
@@ -125,7 +139,13 @@ export async function loadGuestTable(
   }
 }
 
-export type PlacedOrder = { number: string; lines: number; status: 'sent' | 'waiting' };
+export type PlacedOrder = {
+  /** the bill the order went onto ('' when the server did not say) */
+  orderId: string;
+  number: string;
+  lines: number;
+  status: 'sent' | 'waiting';
+};
 
 export async function placeGuestOrder(
   token: string,
@@ -148,6 +168,7 @@ export async function placeGuestOrder(
     return {
       ok: true,
       order: {
+        orderId: typeof body.order_id === 'string' ? body.order_id : '',
         number: typeof body.number === 'string' ? body.number : '',
         lines: typeof body.lines === 'number' ? body.lines : 0,
         status: body.status === 'sent' ? 'sent' : 'waiting',
@@ -373,7 +394,7 @@ export async function loadDishLines(
   }
 }
 
-export type DishRatingResult = 'sent' | 'too_many' | 'failed';
+export type DishRatingResult = 'sent' | 'too_many' | 'expired' | 'failed';
 
 export async function sendDishRatings(
   token: string,
@@ -391,4 +412,93 @@ export async function sendDishRatings(
   } catch {
     return 'failed';
   }
+}
+
+// ── rating link per bill (migration 115) ──
+
+/** The order a kiosk / online-order page placed: its state and lines (null when unknown, or before migration 115). */
+export async function loadOrderStatus(
+  token: string,
+  orderId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GuestOrderStatus | null> {
+  try {
+    const res = await fetchImpl(
+      `/api/guest/order-status?t=${encodeURIComponent(token)}&o=${encodeURIComponent(orderId)}`,
+      { cache: 'no-store' },
+    );
+    if (!res.ok) return null;
+    return parseGuestOrderStatus(await res.json().catch(() => null));
+  } catch {
+    return null;
+  }
+}
+
+/** A rating link for that order once it is paid. */
+export async function makeOrderRateLink(
+  token: string,
+  orderId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ token: string; expiresAt: string } | null> {
+  try {
+    const res = await fetchImpl('/api/guest/order-status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: token, o: orderId }),
+    });
+    if (!res.ok) return null;
+    return parseRatingLinkAnswer(await res.json().catch(() => null));
+  } catch {
+    return null;
+  }
+}
+
+export type RateLinkLoad =
+  { ok: true; page: RateLinkPage } | { ok: false; reason: 'not_found' | 'failed' };
+
+/** The rating page `/rate/<token>`. */
+export async function loadRateLink(
+  rateToken: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RateLinkLoad> {
+  try {
+    const res = await fetchImpl(`/api/guest/rate?r=${encodeURIComponent(rateToken)}`, {
+      cache: 'no-store',
+    });
+    if (res.status === 404) return { ok: false, reason: 'not_found' };
+    if (!res.ok) return { ok: false, reason: 'failed' };
+    const page = parseRateLink(await res.json().catch(() => null));
+    return page ? { ok: true, page } : { ok: false, reason: 'not_found' };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+export async function sendRateLink(
+  rateToken: string,
+  ratings: { line_id: string; rating: number; comment: string | null }[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<DishRatingResult> {
+  try {
+    const res = await fetchImpl('/api/guest/rate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ r: rateToken, ratings }),
+    });
+    if (res.ok) return 'sent';
+    return res.status === 429 ? 'too_many' : res.status === 410 ? 'expired' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+/** The rating page's dishes in the shape the stars component reads. */
+export async function loadRateLinkLines(
+  rateToken: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GuestDishLines> {
+  const r = await loadRateLink(rateToken, fetchImpl);
+  return r.ok && r.page.state === 'open'
+    ? { enabled: true, lines: r.page.lines }
+    : { enabled: false, lines: [] };
 }

@@ -6,6 +6,7 @@ import {
   karaokeTokenFromPath,
   joinSlugFromPath,
   passTokenFromPath,
+  rateTokenFromPath,
   tourTokenFromPath,
 } from '@bestie/core';
 import { GUEST_LANG_STORAGE_KEY, I18nProvider, isGuestLang } from '@bestie/i18n';
@@ -17,6 +18,7 @@ import { JoinPage } from './JoinPage';
 import { KaraokeBookPage } from './KaraokeBookPage';
 import { KaraokePage } from './KaraokePage';
 import { PassPage } from './PassPage';
+import { RatePage } from './RatePage';
 import { TourBookPage } from './TourBookPage';
 
 export { BookingPage } from './BookingPage';
@@ -27,6 +29,7 @@ export { JoinPage } from './JoinPage';
 export { KaraokeBookPage } from './KaraokeBookPage';
 export { KaraokePage } from './KaraokePage';
 export { PassPage } from './PassPage';
+export { RatePage } from './RatePage';
 export { TourBookPage } from './TourBookPage';
 export { loadGuestTable, placeGuestOrder } from './guestApi';
 
@@ -127,6 +130,17 @@ export function TourBookRoot({ token }: { token: string }) {
   );
 }
 
+/** Whole guest screen for a bill's rating link (`/rate/<token>`). */
+export function RateRoot({ token }: { token: string }) {
+  return (
+    <I18nProvider guest initialLang={startLang()}>
+      <main className="guest-root">
+        <RatePage token={token} />
+      </main>
+    </I18nProvider>
+  );
+}
+
 /** Whole guest screen for the island marketplace (`/island/<network>`). */
 export function IslandRoot({ slug }: { slug: string }) {
   return (
@@ -156,5 +170,7 @@ export function guestEntry(pathname: string): ReactElement | null {
   if (room) return <KaraokeRoot token={room} />;
   const island = islandSlugFromPath(pathname);
   if (island) return <IslandRoot slug={island} />;
+  const rate = rateTokenFromPath(pathname);
+  if (rate) return <RateRoot token={rate} />;
   return null;
 }

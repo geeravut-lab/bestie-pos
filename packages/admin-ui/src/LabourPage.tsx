@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   addDaysIso,
   bkkIso,
+  clockOf,
+  closeFromInput,
   coverShifts,
+  dayShift,
+  daySlots,
   forecastWeek,
   formatTHB,
   labourCost,
@@ -56,7 +60,8 @@ const roleLabel = (t: Dict, r: RoleRow | undefined): string =>
             : r.built_in === 'kitchen'
               ? t.roleKitchen
               : r.name;
-const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+/** 18 → "18:00"; a slot past midnight shows its clock hour and +1 (26 → "02:00 +1", the next morning). */
+const hh = (h: number) => `${String(clockOf(h)).padStart(2, '0')}:00${h >= 24 ? ' +1' : ''}`;
 const pct = (bps: number | null) => (bps === null ? '—' : `${bpsToPct(bps)} %`);
 const wholeOrNull = (v: string): number | null | 'bad' => {
   const x = v.trim();
@@ -136,7 +141,8 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
         .select('id, staff_id, starts_at, ends_at')
         .eq('store_id', storeId)
         .gte('starts_at', bkkIso(week, 0))
-        .lt('starts_at', bkkIso(addDaysIso(week, 7), 0)),
+        // a shop that closes after midnight: the last business day runs into the next morning
+        .lt('starts_at', bkkIso(addDaysIso(week, 7), 6)),
     ]);
     if (hist.error) throw new Error(hist.error.code ?? 'load');
     const settings = parseLabourSettings(((set.data ?? []) as unknown[])[0] ?? null);
@@ -171,6 +177,7 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
         d.planned,
         day.date,
         (id) => d.staff.find((s) => s.id === id)?.role_id ?? null,
+        daySlots(d.settings),
       );
       return { day, need, planned, suggested: suggestBlocks(day, d.rules, d.settings, planned) };
     });
@@ -186,6 +193,7 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
       d.planned,
       d.week.map((w) => w.date),
       (id) => d.staff.find((s) => s.id === id)?.role_id ?? null,
+      dayShift(d.settings),
     );
     const sales = d.week.reduce((a, w) => a + w.sales, 0);
     const bills = Math.round(d.week.reduce((a, w) => a + w.bills, 0));
@@ -604,7 +612,7 @@ function SettingsCard({
   const [f, setF] = useState({
     weeks: String(settings.weeks),
     open: String(settings.openHour),
-    close: String(settings.closeHour),
+    close: String(clockOf(settings.closeHour)),
     min: String(settings.minShiftHours),
     max: String(settings.maxShiftHours),
     closed: settings.closedDays,
@@ -615,7 +623,8 @@ function SettingsCard({
         store_id: storeId,
         weeks: Number(f.weeks),
         open_hour: Number(f.open),
-        close_hour: Number(f.close),
+        // a closing time at or before opening is the next morning (open 17, close 2 → 26)
+        close_hour: closeFromInput(Number(f.open), Number(f.close)),
         min_shift_hours: Number(f.min),
         max_shift_hours: Number(f.max),
         closed_days: f.closed,
@@ -648,6 +657,7 @@ function SettingsCard({
         {field('lb-min', t.lbMinShift, 'min')}
         {field('lb-max', t.lbMaxShift, 'max')}
       </div>
+      <p className="muted">{t.lbCloseHint}</p>
       <fieldset className="form-row">
         <legend className="label">{t.lbClosedDays}</legend>
         {[1, 2, 3, 4, 5, 6, 7].map((n) => (

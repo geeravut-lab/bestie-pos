@@ -205,8 +205,14 @@ export function parseStars(v: string): number | null {
   return n >= 100 && n <= 500 ? n : null;
 }
 
-/** What the guest page may rate: dishes that reached the table. */
-export type GuestDishLine = { id: string; name: Name; quantity: number; rated: boolean };
+/** What the guest page may rate: dishes that reached the table (a rating link also sends a set's dishes, migration 115). */
+export type GuestDishLine = {
+  id: string;
+  name: Name;
+  quantity: number;
+  rated: boolean;
+  parts?: { name: Name; quantity: number }[];
+};
 export type GuestDishLines = { enabled: boolean; lines: GuestDishLine[] };
 export function parseGuestDishLines(raw: unknown): GuestDishLines {
   if (!isRec(raw)) return { enabled: false, lines: [] };

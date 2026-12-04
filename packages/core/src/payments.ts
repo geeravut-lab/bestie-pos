@@ -217,6 +217,11 @@ export type ReceiptLine = {
   unitPrice: Satang;
   lineTotal: Satang;
   options: LocalizedText[];
+  /**
+   * A set's dishes (migration 115), printed indented under it without prices; quantity = the line's quantity × the part's per set.
+   * Read from the order line's own snapshot (`parts`), which is frozen with the line, so a reprint never changes.
+   */
+  parts?: { name: LocalizedText; quantity: number }[];
 };
 export const receiptLines = (o: OrderDoc): ReceiptLine[] =>
   liveLines(o).map((l: LineDoc) => ({
@@ -225,6 +230,9 @@ export const receiptLines = (o: OrderDoc): ReceiptLine[] =>
     unitPrice: l.unitPrice,
     lineTotal: l.unitPrice * l.quantity,
     options: l.modifiers.map((m) => m.name),
+    ...(l.parts && l.parts.length > 0
+      ? { parts: l.parts.map((p) => ({ name: p.name, quantity: p.quantity * l.quantity })) }
+      : {}),
   }));
 
 /** Digital tenders the till may ASK for (the server confirms them; the till never closes these bills itself). */

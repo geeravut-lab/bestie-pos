@@ -98,4 +98,5 @@ export * from './vendorPrices';
 export * from './growth';
 export * from './till';
 export * from './addonsRatings';
+export * from './rateLink';
 export * from './fridgeKpi';

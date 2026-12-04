@@ -51,6 +51,15 @@ export function ReceiptView({
               {l.options.length > 0 ? (
                 <small> ({l.options.map((o) => localizedName(o, lang)).join(', ')})</small>
               ) : null}
+              {l.parts ? (
+                <span className="receipt-parts" role="list" aria-label={d.rlSetParts}>
+                  {l.parts.map((p, j) => (
+                    <span key={j} role="listitem">
+                      {p.quantity} × {localizedName(p.name, lang)}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
             </span>
             <span className="tabular">{money(l.lineTotal)}</span>
           </li>

@@ -2478,6 +2478,20 @@ fieldset.form-row > legend {
   min-width: 28mm;
   height: 9mm;
 }
+/* a count plan's sheet has more boxes (packs, loose, weighed, total): narrower boxes, the hint small in the corner */
+.count-sheet.plan-sheet {
+  font-size: 10pt;
+}
+.count-sheet.plan-sheet td.write {
+  min-width: 18mm;
+  vertical-align: bottom;
+}
+.count-sheet td.write small {
+  display: block;
+  text-align: end;
+  font-size: 7.5pt;
+  color: var(--bp-muted);
+}
 @media print {
   body > *:not(#print-root) {
     display: none !important;

@@ -61,6 +61,7 @@ export * from './offMenuBase';
 export * from './eventMenuDraft';
 export * from './party';
 export * from './purchasing';
+export * from './reorder';
 export * from './appointments';
 export * from './onlineBooking';
 export * from './barcode';

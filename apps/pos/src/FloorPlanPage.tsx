@@ -85,7 +85,9 @@ export function FloorPlanPage({ ctx }: { ctx: PageContext }) {
   const openManager = useCallback(() => {
     setManaging(true);
     requestAnimationFrame(() =>
-      document.getElementById('table-manager')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      document
+        .getElementById('table-manager')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     );
   }, []);
   const askedManager = useRef(managing);

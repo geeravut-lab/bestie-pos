@@ -323,7 +323,13 @@ describe('<FloorPlanPage>', () => {
   it('opens with the table manager open when the menu page asked for it', async () => {
     bindTablet();
     askOpenOnArrival('table-manager');
-    mountEn(<FloorPlanPage ctx={pageCtx(posClient({ ...baseTables(), dining_tables: [] }), { permissions: ['menu.edit'] })} />);
+    mountEn(
+      <FloorPlanPage
+        ctx={pageCtx(posClient({ ...baseTables(), dining_tables: [] }), {
+          permissions: ['menu.edit'],
+        })}
+      />,
+    );
     expect(await screen.findByRole('heading', { name: 'Zones' })).toBeTruthy();
     expect(screen.getByText('No tables in this shop yet.')).toBeTruthy();
   });

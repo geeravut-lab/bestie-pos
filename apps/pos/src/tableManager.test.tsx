@@ -15,7 +15,12 @@ const tb = (id: string, zone: string, sort: number) => ({
   sort,
   box: null,
 });
-const TABLES = [tb('t1', 'Garden', 1), tb('t2', 'Indoor', 2), tb('t3', 'Garden', 3), tb('t4', '', 4)];
+const TABLES = [
+  tb('t1', 'Garden', 1),
+  tb('t2', 'Indoor', 2),
+  tb('t3', 'Garden', 3),
+  tb('t4', '', 4),
+];
 
 function client(error: { code: string } | null = null) {
   const calls: { update?: unknown; eq: [string, unknown][]; is: [string, unknown][] }[] = [];

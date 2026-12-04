@@ -1936,6 +1936,21 @@ a.nav-card[aria-busy='true'] {
   justify-content: space-between;
   gap: 1rem;
 }
+/* a dish to rate: name on its own line, stars in one row, the comment under them (no squeezing on a phone) */
+.guest-bill li.dish-rate {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.guest-bill li.dish-rate > span:first-child {
+  flex: 1 1 100%;
+}
+.guest-bill li.dish-rate > .chips {
+  flex-wrap: wrap;
+}
+.guest-bill li.dish-rate > .field {
+  flex: 1 1 100%;
+}
 .guest-total {
   display: flex;
   justify-content: space-between;

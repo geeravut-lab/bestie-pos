@@ -2080,7 +2080,7 @@ const th = {
   soClasses: 'กลุ่มอายุของ',
   soClassesHint:
     'จำนวนวันจนหมดอายุนับจากวันรับของ จะเตือนล่วงหน้ากี่วัน และเลื่อนวันได้ไม่เกินกี่วันเมื่อแช่แข็ง (ต้องไม่เกินระยะเก็บรักษาที่กฎหมายอาหารของไทยกำหนด)',
-  soSeedClasses: 'เพิ่มกลุ่มมาตรฐาน (7 วัน, ตามวันที่บนห่อ, 6 เดือน, 12 เดือน)',
+  soSeedClasses: 'เพิ่มกลุ่มมาตรฐาน (7 วัน, แช่เย็น 30 วัน, ตามวันที่บนห่อ, 6 เดือน, 12 เดือน — แก้ได้ทุกกลุ่ม)',
   soClassPrinted: 'ตามวันที่บนห่อ',
   soClassDays: '{n} วัน',
   soClassWarn: 'เตือนก่อน {n} วัน',
@@ -6548,7 +6548,8 @@ const en = {
   soClasses: 'Shelf-life classes',
   soClassesHint:
     'Days to expiry from goods in, how many days before to warn, and how far a date may be pushed when frozen (never beyond the storage time Thai food rules allow).',
-  soSeedClasses: 'Add the usual classes (7 days, date on the pack, 6 months, 12 months)',
+  soSeedClasses:
+    'Add the usual classes (7 days, chilled 30 days, date on the pack, 6 months, 12 months; all editable)',
   soClassPrinted: 'Date on the pack',
   soClassDays: '{n} days',
   soClassWarn: 'warn {n} days before',

@@ -104,7 +104,7 @@ alter table public.stock_items
   add column tare_g integer check (tare_g is null or tare_g between 1 and 100000),
   add column shelf_class_id uuid references public.stock_shelf_classes (id) on delete set null;
 
--- the usual classes (owner's whiteboard): fresh 7 days, packaged (printed date), half a year, a year; nothing when the shop has some
+-- the usual classes (owner's whiteboard): fresh 7 days, chilled 30 days (editable), packaged (printed date), half a year, a year; nothing when the shop has some
 create or replace function public.seed_shelf_classes(p_store uuid) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare s public.stores%rowtype;
@@ -114,10 +114,12 @@ begin
   if exists (select 1 from public.stock_shelf_classes where store_id = s.id) then return 0; end if;
   insert into public.stock_shelf_classes (org_id, store_id, name, days, warn_days, max_extend_days, sort) values
     (s.org_id, s.id, '{"th":"ของสด 7 วัน","en":"Fresh, 7 days"}', 7, 2, 0, 1),
-    (s.org_id, s.id, '{"th":"ของบรรจุหีบห่อ (ตามวันที่บนห่อ)","en":"Packaged (date on the pack)"}', null, 7, 0, 2),
-    (s.org_id, s.id, '{"th":"ครึ่งปี (6 เดือน)","en":"Half a year (6 months)"}', 180, 30, 0, 3),
-    (s.org_id, s.id, '{"th":"หนึ่งปี (12 เดือน)","en":"A year (12 months)"}', 365, 30, 0, 4);
-  return 4;
+    -- the second line of the team's whiteboard was unreadable: a chilled class the shop renames / re-times on the Expiry tab
+    (s.org_id, s.id, '{"th":"ของแช่เย็น 30 วัน","en":"Chilled, 30 days"}', 30, 5, 0, 2),
+    (s.org_id, s.id, '{"th":"ของบรรจุหีบห่อ (ตามวันที่บนห่อ)","en":"Packaged (date on the pack)"}', null, 7, 0, 3),
+    (s.org_id, s.id, '{"th":"ครึ่งปี (6 เดือน)","en":"Half a year (6 months)"}', 180, 30, 0, 4),
+    (s.org_id, s.id, '{"th":"หนึ่งปี (12 เดือน)","en":"A year (12 months)"}', 365, 30, 0, 5);
+  return 5;
 end $$;
 revoke all on function public.seed_shelf_classes(uuid) from public, anon;
 grant execute on function public.seed_shelf_classes(uuid) to authenticated, service_role;

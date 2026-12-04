@@ -147,8 +147,8 @@ select t_err(null, 'service_role', $$update public.stock_counts set lines = 9$$,
 -- ── shelf-life classes, default expiry, lot actions ──
 select t_rows(:'O', 'authenticated', format($$select public.seed_shelf_classes(%L)$$, (select v from t_out where k='store')), 1, 'the usual classes are added');
 do $$ begin
-  if (select count(*) from public.stock_shelf_classes) <> 4 then raise exception 'FAIL four classes'; end if;
-  raise notice 'PASS four shelf-life classes';
+  if (select count(*) from public.stock_shelf_classes) <> 5 then raise exception 'FAIL five classes'; end if;
+  raise notice 'PASS five shelf-life classes';
 end $$;
 select t_val(null, 'service_role', 'milk', $$select t_item('นม', 'ml', 5000)$$);
 update public.stock_items set shelf_class_id = (select id from public.stock_shelf_classes where days = 7) where id = (select v::uuid from t_out where k='milk');

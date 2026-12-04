@@ -191,7 +191,7 @@ describe('places, counts, expiry and reports (round 2)', () => {
     });
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Add the usual classes (7 days, date on the pack, 6 months, 12 months)',
+        name: 'Add the usual classes (7 days, chilled 30 days, date on the pack, 6 months, 12 months; all editable)',
       }),
     );
     await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'seed_shelf_classes')).toBe(true));

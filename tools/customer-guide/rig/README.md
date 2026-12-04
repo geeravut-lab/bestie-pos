@@ -27,3 +27,11 @@ serve the bill the till script opened on table T1 of Island Kitchen — they wri
 
 Then shrink the `r-*.png` files to JPEG in `tools/staff-guide/shots` (tablet 900 px wide, phone 460 px, quality 76) and
 run `node tools/staff-guide/build.mjs` and `node tools/e2e-guide/build.mjs`.
+
+## Quick-guide screenshots (CUSTOMER-QUICK-GUIDES / STAFF-QUICK-GUIDES, 4 Dec 2026)
+
+`node ops-quick.cjs` (after the scripts above) takes the guest table page's set menu and dish stars (phone) and the
+cashier's search drawer with the 📷 Scan button (tablet). Shrink `q-set-tiles`, `q-set-options2`, `q-rate2` to
+`../shots/q01-set-tiles.jpg`, `q02-set-options.jpg`, `q03-rate.jpg` (520 px wide, quality 82) and `r-till-scan` to
+`tools/staff-guide/shots/r-till-scan.jpg` (900 px, quality 76), then run `node tools/quick-guides/build.mjs` and
+`node tools/quick-guides/build-staff.mjs`.

@@ -233,8 +233,8 @@ export const PERM_MATRIX = {
 export const ACCOUNTS = [
   ['owner.demo', 'เจ้าของ', 'ทุกร้านของ Island Group', 'ภาพรวมกลุ่ม ตั้งค่าทั้งหมด'],
   ['manager.demo', 'ผู้จัดการ', 'ทุกร้านของ Island Group', 'อนุมัติ/PIN ผู้จัดการ 1234'],
-  ['accountant.demo', 'นักบัญชี (กำหนดเอง)', 'ทุกร้าน', 'รายงาน Audit อ่านอย่างเดียว'],
-  ['stockkeeper.demo', 'ผู้ดูแลสต็อก (กำหนดเอง)', 'ทุกร้าน', 'สต็อกและโอน'],
+  ['accountant.demo', 'นักบัญชี (กำหนดเอง)', 'ทุกร้าน', 'รายงาน Audit กำไรขาดทุน อ่านอย่างเดียว'],
+  ['stockkeeper.demo', 'ผู้ดูแลสต็อก (กำหนดเอง)', 'ทุกร้าน', 'สต็อก ล็อต การนับ รับของ โอน (T16 T51–T54)'],
   ['cashier.kitchen.demo', 'แคชเชียร์', 'Island Kitchen', 'เครื่อง เคาน์เตอร์ 1'],
   ['waiter.kitchen.demo', 'เสิร์ฟ', 'Island Kitchen', 'โต๊ะ/สั่งอาหาร'],
   ['kds.kitchen.demo', 'ครัว', 'Island Kitchen', 'จอครัว'],

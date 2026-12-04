@@ -106,7 +106,8 @@ select t_rcpt(1, t_bkk(3, 12, 10), 40000);
 select t_rcpt(2, t_bkk(3, 12, 50), 60000);
 select t_rcpt(3, t_bkk(10, 19, 15), 30000);
 select t_rcpt(4, t_bkk(20, 12, 0), 99900);
-select t_rcpt(5, now() - interval '1 minute', 77700);
+-- (a minute ago, but never before today's Bangkok midnight: just after midnight "a minute ago" would be yesterday)
+select t_rcpt(5, greatest(now() - interval '1 minute', t_bkk(0, 0, 0)), 77700);
 select t_err(:'C', 'authenticated', $$select public.labour_history(jsonb_build_object('store_id', (select v from t_out where k='store'), 'week_start', ((now() at time zone 'Asia/Bangkok')::date + 1)))$$, '42501', 'a cashier cannot read the sales history');
 select t_err(:'V', 'authenticated', $$select public.labour_history(jsonb_build_object('store_id', (select v from t_out where k='other_store'), 'week_start', ((now() at time zone 'Asia/Bangkok')::date + 1)))$$, '42501', 'nor anybody another business''s');
 select t_val(:'V', 'authenticated', 'hist', $$select public.labour_history(jsonb_build_object('store_id', (select v from t_out where k='store'), 'week_start', ((now() at time zone 'Asia/Bangkok')::date + 1)))::text$$);

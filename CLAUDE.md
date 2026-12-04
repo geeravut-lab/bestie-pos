@@ -76,6 +76,8 @@ Decisions log: @docs/DECISIONS.md
      answer, phrase it as a question with options and a recommendation.
    - **⚪ แจ้งให้ทราบเฉย ๆ (ไม่ต้องสั่งอะไร)** — facts, risks and things not verified from the sandbox. Nothing here
      needs a reply; never mix these into the other two blocks.
+   **Every block is written in Thai — including each item, question and option in 🟡 (owner order 4 Dec 2026);** only code,
+   identifiers, file names and route names stay in English.
    Finish with ONE line telling the owner when they need to speak next ("ต้องตอบก็ต่อเมื่อ …" or "ไม่ต้องตอบ
    ผมทำข้อ 1 ต่อให้เอง"). Never list the same item under two blocks.
 3. **Reply to the owner in Thai** (code, identifiers and commit messages in English).

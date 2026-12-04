@@ -180,6 +180,30 @@ describe('<FoodSafetyPage>', () => {
     ).toBeTruthy();
   });
 
+  it('a restricted checklist says so, and a manager can show its answers to everyone or keep them for managers', async () => {
+    const d = db(
+      { set_food_safety_restricted: { data: null } },
+      log({ can_manage: true, templates: [{ ...template, restricted: true }] }),
+    );
+    wrap(<FoodSafetyPage ctx={ctx(d.client, { permissions: ['report.view'] })} />);
+    expect((await screen.findAllByText('Answers for managers only')).length).toBeGreaterThan(0);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show the answers to everyone in the shop' }),
+    );
+    await waitFor(() =>
+      expect(d.rpcs.find((r) => r.fn === 'set_food_safety_restricted')?.args).toEqual({
+        p_template: 't1',
+        p_restricted: false,
+      }),
+    );
+  });
+
+  it('the cook sees no switch for who reads the answers', async () => {
+    wrap(<FoodSafetyPage ctx={ctx(db().client)} />);
+    await screen.findByText('Due now');
+    expect(screen.queryByRole('button', { name: /Show the answers to/ })).toBeNull();
+  });
+
   it('a manager makes a checklist with a number item in tenths', async () => {
     const d = db({ save_food_safety_template: { data: 't2' } }, log({ can_manage: true }));
     wrap(<FoodSafetyPage ctx={ctx(d.client, { permissions: ['report.view'] })} />);

@@ -61,6 +61,8 @@ export type FsTemplate = {
   graceMin: number;
   role: FsRole;
   preset: string | null;
+  /** answers readable only by people who set checklists up (the staff-hygiene list starts this way) */
+  restricted: boolean;
   active: boolean;
   /** may the signed-in person fill it (the database's role rule) */
   canFill: boolean;
@@ -170,6 +172,7 @@ export function parseFsLog(v: unknown): FsLog {
         graceMin: num(t.grace_min),
         role: oneOf(FS_ROLES, t.role, 'any'),
         preset: optStr(t.preset),
+        restricted: t.restricted === true,
         active: t.active !== false,
         canFill: t.can_fill === true,
         items: arr(t.items)

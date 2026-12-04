@@ -57,3 +57,5 @@ approval each time.
 - Round 2 built and live (migrations 100–101, demo step `stockops`).
 - Round 3 built (migration 102: expenses, daily P&L, alerts, incentive pool). Still to ask the team: the second
   shelf-life class on the whiteboard (unreadable), and the storage-time ceilings the shop wants per class before freezing is allowed.
+- Round 5 built (migration 105: party chips on bills with the owner-controlled gender switch off by default, party report, zones /
+  floors with RevPASH spread over seated time, menu lenses; demo step `party`). Lawyer question on inferred gender: LEGAL-DRAFTS §8.7.

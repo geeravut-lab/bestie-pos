@@ -13,6 +13,8 @@ import {
   removeNewLine,
   sendNew,
   setCovers,
+  setParty,
+  partyHeads,
   setNote,
   setQuantity,
   parsePassScan,
@@ -62,6 +64,7 @@ import {
   usePractice,
 } from '@bestie/offline';
 import { NoteTranslate } from './NoteTranslate';
+import { PartyChips } from './PartyChips';
 import { useOpenStays } from './useOpenStays';
 import { billConfigFor, usePosData } from './posData';
 import type { PosTable } from './posData';
@@ -1000,6 +1003,21 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
                 />
               </div>
             </div>
+            {config.partyChips ? (
+              <PartyChips
+                idPrefix={`order-${order.id}`}
+                party={order.party ?? null}
+                gender={config.genderChips === true}
+                onChange={(p) =>
+                  void apply((o) => {
+                    const next = setParty(o, p, { gender: config.genderChips === true });
+                    // the guest count follows the chips' adults + children
+                    const heads = partyHeads(next.party, null);
+                    return heads > 0 && heads !== next.covers ? setCovers(next, heads) : next;
+                  })
+                }
+              />
+            ) : null}
           </>
         ) : null}
       </TillDrawer>

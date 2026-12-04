@@ -13,6 +13,7 @@ import {
   orderBill,
   payBlockers,
   sendNew,
+  setParty,
 } from '@bestie/core';
 import type {
   BillConfig,
@@ -20,6 +21,7 @@ import type {
   KitchenStatus,
   Lang,
   OrderDoc,
+  Party,
   RoundingRule,
   SplitPick,
 } from '@bestie/core';
@@ -43,9 +45,12 @@ export async function openOrder(p: {
   tableId?: string | null;
   /** How many guests sit at the table (asked when a table is opened from the floor plan). */
   covers?: number | null;
+  /** Party chips chosen in the same sheet (group counts); `gender` = the shop's switch is on. */
+  party?: Party | null;
+  gender?: boolean;
 }): Promise<string> {
   const now = Date.now();
-  const doc = newOrder({
+  const fresh = newOrder({
     id: crypto.randomUUID(),
     orgId: p.binding.orgId,
     storeId: p.binding.storeId,
@@ -57,6 +62,7 @@ export async function openOrder(p: {
     deviceId: p.binding.deviceId,
     now,
   });
+  const doc = p.party ? setParty(fresh, p.party, { gender: p.gender === true }) : fresh;
   await saveOrder(null, doc, () => now);
   return doc.id;
 }

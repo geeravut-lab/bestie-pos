@@ -62,6 +62,8 @@ const STEP_FILES = {
   stockops: () => ['00_helpers.sql', 'r3_stock_ops.sql'],
   // restaurant ops round 3: shop expenses, targets, time-clock days for the incentive pool (needs migration 102); safe to run again
   pnl: () => ['00_helpers.sql', 'r4_pnl.sql'],
+  // restaurant ops round 5: party chips on Island Kitchen's table bills, kitchen "ready" times, a few sold-out evenings and a price change (needs migration 105); safe to run again
+  party: () => ['00_helpers.sql', 'r6_party_zones.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

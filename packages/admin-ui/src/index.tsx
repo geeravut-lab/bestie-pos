@@ -37,6 +37,8 @@ export {
 export type { PlanEditorTexts, PlanThing, RoomPlanItem } from './PlanBoard';
 export type { Cat, Group, Item, Menu, Opt } from './menuData';
 import { PnlPage } from './PnlPage';
+import { GuestsZonesPage } from './GuestsZonesPage';
+import { MenuLensesPage } from './MenuLensesPage';
 import { HelpPage } from './HelpPage';
 import type { ReactNode } from 'react';
 import { karaokePlayerRoomFromPath } from '@bestie/core';
@@ -117,6 +119,8 @@ export function adminPages(ctx: PageContext): ReactNode | null {
   if (ctx.path === '/kiosk') return <KioskPage ctx={ctx} />;
   if (ctx.path === '/hq' || ctx.path === '/dashboard') return <HqPage ctx={ctx} />;
   if (ctx.path === '/pnl') return <PnlPage ctx={ctx} />;
+  if (ctx.path === '/guests-zones') return <GuestsZonesPage ctx={ctx} />;
+  if (ctx.path === '/menu-lenses') return <MenuLensesPage ctx={ctx} />;
   if (ctx.path === '/credit') return <CreditPage ctx={ctx} />;
   if (ctx.path === '/points') return <PointsPage ctx={ctx} />;
   if (ctx.path === '/waitlist') return <WaitlistPage ctx={ctx} />;

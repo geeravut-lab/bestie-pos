@@ -12,6 +12,8 @@ import type { OutboxOp } from './outbox';
 import type { Channel, ChannelPrices, LocalizedText, OrderStatus } from './types';
 import type { ReceiptDoc } from './payments';
 import { receiptFromRows } from './receiptRows';
+import { normalizeParty, partyFromRow, sameParty } from './party';
+import type { Party } from './party';
 
 export type LineStatus = 'new' | 'sent' | 'ready' | 'served' | 'void';
 export type LineModifier = { id: string; name: LocalizedText; priceDelta: Satang };
@@ -52,6 +54,8 @@ export type OrderDoc = {
   pointsUsed?: number;
   pointsDiscount?: Satang;
   covers: number | null;
+  /** Who sits at the table as group counts (adults / children, kind of party, origin; gender only when the shop allows it). */
+  party?: Party | null;
   /** When the bill (check) was last printed for the guests; the floor plan then shows "waiting to pay". */
   billPrintedAt?: string | null;
   note: string | null;
@@ -292,6 +296,11 @@ export function markBillPrinted(o: OrderDoc, now: number): OrderDoc {
   assertOpen(o);
   return { ...o, billPrintedAt: new Date(now).toISOString() };
 }
+/** Party chips (group counts only). The till passes whether the shop's gender switch is on; null clears the chips. */
+export function setParty(o: OrderDoc, party: Party | null, opts: { gender: boolean }): OrderDoc {
+  assertOpen(o);
+  return { ...o, party: normalizeParty(party, opts) };
+}
 export function setCovers(o: OrderDoc, covers: number | null): OrderDoc {
   assertOpen(o);
   return { ...o, covers: covers === null ? null : Math.min(99, Math.max(1, Math.round(covers))) };
@@ -326,7 +335,10 @@ export const isOrderOpen = isOpen;
 
 // ── database rows ↔ document ────────────────────────────────────────────────
 export function orderToRow(o: OrderDoc): Record<string, unknown> {
+  // the party is written only when the till holds one, so a bill without chips never names the column
+  const extra = o.party ? { party: o.party } : {};
   return {
+    ...extra,
     id: o.id,
     org_id: o.orgId,
     store_id: o.storeId,
@@ -428,6 +440,7 @@ export function rowsToOrder(
     pointsUsed: int(r.points_used) ?? 0,
     pointsDiscount: int(r.points_discount) ?? 0,
     covers: int(r.covers),
+    party: partyFromRow(r.party),
     billPrintedAt: str(r.bill_printed_at),
     note: str(r.note),
     openedBy: str(r.opened_by),
@@ -453,6 +466,7 @@ export function diffOrder(prev: OrderDoc | null, next: OrderDoc): OutboxOp[] {
     const values: Record<string, unknown> = {};
     if (prev.tableId !== next.tableId) values.table_id = next.tableId;
     if (prev.covers !== next.covers) values.covers = next.covers;
+    if (!sameParty(prev.party, next.party)) values.party = next.party ?? null;
     if ((prev.billPrintedAt ?? null) !== (next.billPrintedAt ?? null))
       values.bill_printed_at = next.billPrintedAt ?? null;
     if (prev.note !== next.note) values.note = next.note;

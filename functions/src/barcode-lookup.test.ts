@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { barcodeLookupResponse, clearBarcodeCache, OFF_BASE } from './barcode-lookup-handler.js';
+import {
+  barcodeLookupResponse,
+  clearBarcodeCache,
+  GS1TH_BASE,
+  OFF_BASE,
+} from './barcode-lookup-handler.js';
 
 const ENV = {
   SUPABASE_URL: 'https://db.example',
@@ -108,5 +113,96 @@ describe('GET /api/stock/barcode', () => {
       headers: { Authorization: 'Bearer t' },
     });
     expect((await barcodeLookupResponse(bad, ENV, { fetchImpl: f })).status).toBe(422);
+  });
+});
+
+describe('GS1 Thailand (switched on by the platform administrator)', () => {
+  const TH = 'น้ำมะพร้าว';
+  const routes = (gs1On: boolean, off: () => Response, gs1: () => Response) => (u: string) =>
+    u.includes('can_manage_stock')
+      ? json(true)
+      : u.includes('/platform_settings?')
+        ? json([{ barcode_sources: gs1On ? { gs1th: { on: true } } : {} }])
+        : u.startsWith(OFF_BASE)
+          ? off()
+          : u.startsWith(GS1TH_BASE)
+            ? gs1()
+            : json([]);
+  const gs1Row = () =>
+    json([
+      {
+        gtin_no: '8850161160851',
+        product_name_th: TH,
+        brand_name_th: 'Cocomax',
+        net_weight: 350,
+        net_weight_unit: 'ml',
+      },
+    ]);
+
+  it('is not asked while switched off', async () => {
+    const { f, calls } = fake(routes(false, () => json({}, 404), gs1Row));
+    expect(
+      await (await barcodeLookupResponse(req('8850161160851'), ENV, { fetchImpl: f })).json(),
+    ).toEqual({ found: false });
+    expect(calls.some((c) => c.url.startsWith(GS1TH_BASE))).toBe(false);
+  });
+
+  it('fills what Open Food Facts lacks, sends only the code, reads the switch with the service key, credits both', async () => {
+    const { f, calls } = fake(
+      routes(true, () => json({ status: 1, product: { product_name: 'Coconut water' } }), gs1Row),
+    );
+    const r = await (
+      await barcodeLookupResponse(req('8850161160851'), ENV, { fetchImpl: f })
+    ).json();
+    expect(r.product).toEqual({
+      source: 'off',
+      name: { th: TH, en: 'Coconut water' },
+      brand: 'Cocomax',
+      unit: 'ml',
+      packQty: 350,
+      credits: ['off', 'gs1th'],
+    });
+    const g = calls.find((c) => c.url.startsWith(GS1TH_BASE))!;
+    expect(g.url).toBe(`${GS1TH_BASE}/catalog/Product/Search?keyword=8850161160851`);
+    const sw = calls.find((c) => c.url.includes('/platform_settings?'))!;
+    expect((sw.init!.headers as Record<string, string>).Authorization).toBe('Bearer svc');
+  });
+
+  it('answers alone when Open Food Facts is down; only Thai codes are asked', async () => {
+    const { f, calls } = fake(routes(true, () => json({}, 503), gs1Row));
+    const r = await (
+      await barcodeLookupResponse(req('8850161160851'), ENV, { fetchImpl: f })
+    ).json();
+    expect(r.product).toMatchObject({ source: 'gs1th', credits: ['gs1th'], packQty: 350 });
+    await barcodeLookupResponse(req('4901234567894'), ENV, { fetchImpl: f });
+    expect(calls.filter((c) => c.url.startsWith(GS1TH_BASE))).toHaveLength(1);
+  });
+
+  it('both down = source unavailable; GS1 down alone still gives the Open Food Facts answer', async () => {
+    const down = fake(
+      routes(
+        true,
+        () => json({}, 503),
+        () => json({}, 500),
+      ),
+    );
+    expect(
+      await (await barcodeLookupResponse(req('8850161160851'), ENV, { fetchImpl: down.f })).json(),
+    ).toEqual({
+      found: false,
+      error: 'source_unavailable',
+    });
+    clearBarcodeCache();
+    const half = fake(
+      routes(
+        true,
+        () => json({ status: 1, product: { product_name: 'Coconut water', quantity: '330 ml' } }),
+        () => json({}, 500),
+      ),
+    );
+    const r = await (
+      await barcodeLookupResponse(req('8850161160851'), ENV, { fetchImpl: half.f })
+    ).json();
+    expect(r.product).toMatchObject({ source: 'off', packQty: 330, credits: ['off'] });
   });
 });

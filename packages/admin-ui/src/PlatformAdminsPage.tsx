@@ -12,7 +12,7 @@ type Admin = {
   addedBy: string | null;
   isMe: boolean;
 };
-type LogAction = 'add' | 'remove' | 'member_move' | 'org_delete' | 'user_delete';
+type LogAction = 'add' | 'remove' | 'member_move' | 'org_delete' | 'user_delete' | 'barcode_source';
 type LogLine = { action: LogAction; actor: string; target: string; detail: string; at: string };
 const LOG_ACTIONS: readonly string[] = [
   'add',
@@ -20,6 +20,7 @@ const LOG_ACTIONS: readonly string[] = [
   'member_move',
   'org_delete',
   'user_delete',
+  'barcode_source',
 ];
 const obj = (x: unknown): Record<string, unknown> =>
   x && typeof x === 'object' ? (x as Record<string, unknown>) : {};
@@ -184,7 +185,9 @@ export function PlatformAdminsPage({ ctx }: { ctx: PageContext }) {
                           ? t.paLogMove
                           : l.action === 'user_delete'
                             ? t.paLogUserDelete
-                            : t.paLogOrgDelete,
+                            : l.action === 'barcode_source'
+                              ? t.paLogBarcode
+                              : t.paLogOrgDelete,
                     { actor: l.actor, target: l.target, detail: l.detail },
                   )}
                   <p className="muted">{l.at ? formatDateTime(lang, l.at) : ''}</p>

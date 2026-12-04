@@ -1,8 +1,16 @@
 // GET /api/stock/barcode?store=<uuid>&code=<barcode> — fill the "Add a stock item" form from a product barcode
 // (owner order 4 Dec 2026). The person's own token decides who may ask (can_manage_stock); the answer is a DRAFT the
 // person checks: nothing is saved here. Order: the business's own stock items / packs (any shop the person can read),
-// then Open Food Facts (open data, ODbL; the page credits it). Prices never come from outside.
-import { isGtin, parseOffProduct } from '../../packages/core/src/barcodeLookup.js';
+// then Open Food Facts (open data, ODbL; the page credits it), and — for a Thai code (885…) and only while the platform administrator has switched it on
+// with GS1 Thailand's permission (migration 117) — GS1 Thailand's Smart Catalog, which fills a missing Thai name, size or brand. Prices never come from
+// outside; only the barcode is sent.
+import {
+  isGtin,
+  isThaiGtin,
+  mergeLookups,
+  parseGs1thSearch,
+  parseOffProduct,
+} from '../../packages/core/src/barcodeLookup.js';
 import type { BarcodeProduct } from '../../packages/core/src/barcodeLookup.js';
 import { normalizeBarcode } from '../../packages/core/src/stock.js';
 import { readServerEnv } from './env.js';
@@ -25,10 +33,58 @@ export const OFF_BASE = 'https://world.openfoodfacts.org';
 const OFF_FIELDS =
   'product_name,product_name_th,product_name_en,generic_name,generic_name_th,generic_name_en,brands,quantity,product_quantity,product_quantity_unit';
 
+/** GS1 Thailand Smart Catalog (owner order 4 Dec 2026). Its search answers JSON for a keyword; only the code is sent. */
+export const GS1TH_BASE = 'https://service.gs1th.org';
+const gs1Cache = new Map<string, { at: number; product: BarcodeProduct | null }>();
+/** The platform switch is read at most once a minute per instance. */
+let gs1Switch: { at: number; on: boolean } | null = null;
+const SWITCH_TTL = 60_000;
+
 export type BarcodeDeps = { fetchImpl?: typeof fetch; now?: () => number };
 
 export function clearBarcodeCache() {
   offCache.clear();
+  gs1Cache.clear();
+  gs1Switch = null;
+}
+
+/** Is GS1 Thailand switched on by the platform administrator? Read with the service role; any failure (or a database without migration 117) = off. */
+async function gs1On(
+  f: typeof fetch,
+  url: string,
+  serviceKey: string,
+  now: number,
+): Promise<boolean> {
+  if (gs1Switch && now - gs1Switch.at < SWITCH_TTL) return gs1Switch.on;
+  const res = await f(`${url}/rest/v1/platform_settings?select=barcode_sources&id=is.true`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  }).catch(() => null);
+  const row = res?.ok
+    ? (
+        (await res.json().catch(() => [])) as Array<{
+          barcode_sources?: { gs1th?: { on?: unknown } };
+        }>
+      )[0]
+    : undefined;
+  const on = row?.barcode_sources?.gs1th?.on === true;
+  gs1Switch = { at: now, on };
+  return on;
+}
+
+async function fromGs1(f: typeof fetch, code: string, now: number): Promise<BarcodeProduct | null> {
+  const hit = gs1Cache.get(code);
+  if (hit && now - hit.at < OFF_TTL) return hit.product;
+  const res = await f(`${GS1TH_BASE}/catalog/Product/Search?keyword=${code}`, {
+    headers: {
+      'User-Agent': 'BestiePOS/1.0 (+https://bestie-pos.vercel.app)',
+      Accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw new Error('gs1_unavailable');
+  const product = parseGs1thSearch(await res.json().catch(() => null), code);
+  gs1Cache.set(code, { at: now, product });
+  return product;
 }
 
 async function fromOrg(
@@ -121,12 +177,19 @@ export async function barcodeLookupResponse(
     const own = await fromOrg(f, supabaseUrl, headers, code);
     if (own) return reply({ found: true, product: own });
     if (!isGtin(code)) return reply({ found: false });
-    try {
-      const off = await fromOff(f, code, (deps.now ?? Date.now)());
-      return reply(off ? { found: true, product: off } : { found: false });
-    } catch {
-      return reply({ found: false, error: 'source_unavailable' });
-    }
+    const now = (deps.now ?? Date.now)();
+    const askGs1 = isThaiGtin(code) && (await gs1On(f, supabaseUrl, serviceRoleKey, now));
+    // both at once: each has its own timeout, and a failure of one never hides the other's answer
+    const [off, gs1] = await Promise.allSettled([
+      fromOff(f, code, now),
+      askGs1 ? fromGs1(f, code, now) : Promise.resolve(null),
+    ]);
+    const offP = off.status === 'fulfilled' ? off.value : null;
+    const gs1P = gs1.status === 'fulfilled' ? gs1.value : null;
+    const product = mergeLookups(offP, gs1P);
+    if (product) return reply({ found: true, product });
+    const down = off.status === 'rejected' && (!askGs1 || gs1.status === 'rejected');
+    return reply(down ? { found: false, error: 'source_unavailable' } : { found: false });
   } catch {
     return reply({ error: 'server_error' }, 502);
   }

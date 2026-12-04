@@ -10,6 +10,7 @@ import { TaxInvoicePanel } from '@bestie/admin-ui';
 import { usePosData, usePosStore } from './posData';
 import { Loading, Page } from './PosBits';
 import { PrintButton } from './printing/PrintButton';
+import { ReceiptRateQr } from './ReceiptRateQr';
 import { ReceiptSend } from './ReceiptSend';
 import { ReceiptView } from './ReceiptView';
 
@@ -77,6 +78,7 @@ export function ReceiptPage({ ctx, orderId }: { ctx: PageContext; orderId: strin
         lang={lang === 'en' ? 'en' : 'th'}
         online={online}
       />
+      {practice ? null : <ReceiptRateQr ctx={ctx} order={order} online={online} />}
       <TaxInvoicePanel ctx={ctx} orderId={order.id} />
     </Page>
   );

@@ -16,6 +16,7 @@ const BUILT_IN: Record<
     'order.create',
     'order.void',
     'order.discount',
+    'order.comp',
     'refund.create',
     'payment.take',
     'shift.open_close',

@@ -41,8 +41,10 @@ export type AddonOption = {
   revenue: number;
   /** false when the option uses no stock and stands for no dish (its cost is unknown, not zero) */
   costKnown: boolean;
-  /** what all its uses cost at the lots on hand, satang */
+  /** what all its uses cost at the lots on hand, satang (with the dish's hidden cost % on its ingredients, migration 114) */
   cost: number;
+  /** the part of `cost` that is the hidden cost %, satang; null when the database predates migration 114 */
+  hiddenCost: number | null;
   freeWithCost: boolean;
 };
 export type AddonDish = {
@@ -76,6 +78,7 @@ export function parseAddonReport(raw: unknown): AddonReport | null {
       revenue: int(o.revenue),
       costKnown: o.cost_known === true,
       cost: int(o.cost),
+      hiddenCost: o.hidden_cost === undefined || o.hidden_cost === null ? null : int(o.hidden_cost),
       freeWithCost: o.free_with_cost === true,
     })),
     dishes: arr(raw.dishes).map((d) => ({
@@ -99,6 +102,13 @@ export const attachBps = (o: Pick<AddonOption, 'lines' | 'offerLines'>): number 
 /** What one use costs, satang (null when the cost is unknown). */
 export const costPerUse = (o: Pick<AddonOption, 'cost' | 'times' | 'costKnown'>): number | null =>
   o.costKnown && o.times > 0 ? Math.round(o.cost / o.times) : null;
+/** The hidden-cost part of one use, satang (null when unknown or none). */
+export const hiddenPerUse = (
+  o: Pick<AddonOption, 'hiddenCost' | 'times' | 'costKnown'>,
+): number | null =>
+  o.costKnown && o.hiddenCost !== null && o.hiddenCost > 0 && o.times > 0
+    ? Math.round(o.hiddenCost / o.times)
+    : null;
 /** Margin of all its uses, satang (null when the cost is unknown). */
 export const addonMargin = (
   o: Pick<AddonOption, 'revenue' | 'cost' | 'costKnown'>,
@@ -205,8 +215,14 @@ export function parseStars(v: string): number | null {
   return n >= 100 && n <= 500 ? n : null;
 }
 
-/** What the guest page may rate: dishes that reached the table. */
-export type GuestDishLine = { id: string; name: Name; quantity: number; rated: boolean };
+/** What the guest page may rate: dishes that reached the table (a rating link also sends a set's dishes, migration 115). */
+export type GuestDishLine = {
+  id: string;
+  name: Name;
+  quantity: number;
+  rated: boolean;
+  parts?: { name: Name; quantity: number }[];
+};
 export type GuestDishLines = { enabled: boolean; lines: GuestDishLine[] };
 export function parseGuestDishLines(raw: unknown): GuestDishLines {
   if (!isRec(raw)) return { enabled: false, lines: [] };

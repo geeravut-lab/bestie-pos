@@ -417,7 +417,7 @@ export const FLOWS3 = [
     goal: 'ยืนยันว่าเจ้าของกลุ่มเห็นทุกร้านเทียบกันได้ และ folio ดึงแขกจากระบบโรงแรมได้',
     roles: ['เจ้าของ', 'ผู้จัดการ'],
     pre: [
-      '[DEMO] Island Group มี 7 ร้านเดโม · เจ้าของ owner.demo · ผู้จัดการรีสอร์ต manager.resort.demo · PMS ต้องมีบัญชีทดสอบ Mews หรือ Cloudbeds',
+      '[DEMO] Island Group มี 8 ร้านเดโม · เจ้าของ owner.demo · ผู้จัดการรีสอร์ต manager.resort.demo · PMS ต้องมีบัญชีทดสอบ Mews หรือ Cloudbeds',
     ],
     steps: [
       [
@@ -460,7 +460,7 @@ export const FLOWS3 = [
     goal: 'ยืนยันกฎเวลาว่างเดียวที่ใช้ทุกช่องทางจอง และฟังก์ชันที่ต้องมีความยินยอม/การลงชื่อผู้เชี่ยวชาญ',
     roles: ['แคชเชียร์', 'ผู้จัดการ', 'แขก'],
     pre: [
-      'Sunset Salon และ Harbour Spa · ต้อนรับ reception.salon.demo / reception.spa.demo · ผู้จัดการ manager.demo · ต้องมีคีย์ AI สำหรับขั้น 5',
+      'Sunset Salon และ Lotus Spa · ต้อนรับ reception.salon.demo / reception.spa.demo · ผู้จัดการ manager.demo · ต้องมีคีย์ AI สำหรับขั้น 5',
     ],
     steps: [
       [
@@ -515,7 +515,7 @@ export const FLOWS3 = [
     goal: 'ยืนยันว่าเพลงเล่นต่อเนื่องจากคิวฐานข้อมูล และสะพานเพลงทำงานแบบดึงงานโดยกุญแจของห้องเดียว',
     roles: ['แคชเชียร์', 'แขก'],
     pre: [
-      'Karaoke Club · แคชเชียร์ cashier.karaoke.demo · ต้องมี YOUTUBE_API_KEY สำหรับค้นหา (วางลิงก์ใช้ได้เสมอ) · ถ้าจะทดสอบ Song Bridge ต้องมีเครื่องที่รัน tools/song-bridge/bridge.mjs',
+      'Sing Along (คาราโอเกะ) · แคชเชียร์ cashier.karaoke.demo · ต้องมี YOUTUBE_API_KEY สำหรับค้นหา (วางลิงก์ใช้ได้เสมอ) · ถ้าจะทดสอบ Song Bridge ต้องมีเครื่องที่รัน tools/song-bridge/bridge.mjs',
     ],
     steps: [
       [
@@ -814,7 +814,7 @@ export const FLOWS3 = [
     goal: 'ทดสอบหน้าจอที่ปรับตามแนว Wongnai (ธ.ค. 2026): iPad แนวตั้งเป็นหลัก ผังโต๊ะตามตำแหน่งจริง สีและคำของสถานะ ใบแจ้งยอด การยกเลิกโต๊ะที่ต้องใช้ PIN การจัดผัง เมนูสองชั้น แป้นรับเงิน และผังห้องคาราโอเกะ/รีสอร์ต',
     roles: ['แคชเชียร์', 'เสิร์ฟ', 'ผู้จัดการ', 'เจ้าของ', 'ต้อนรับ'],
     pre: [
-      'Island Kitchen (ผังและกลุ่มเมนูตั้งไว้แล้วในเดโม) · แคชเชียร์ cashier.kitchen.demo · ผู้จัดการ manager.kitchen.demo · เสิร์ฟ waiter.kitchen.demo',
+      'Island Kitchen (ผังและกลุ่มเมนูตั้งไว้แล้วในเดโม) · แคชเชียร์ cashier.kitchen.demo · ผู้จัดการ manager.demo · เสิร์ฟ waiter.kitchen.demo',
       'Sing Along (คาราโอเกะ) และ Palm Resort (รีสอร์ต) สำหรับผังห้อง · Sunset Salon สำหรับปฏิทิน',
     ],
     steps: [

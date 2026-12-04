@@ -8,6 +8,8 @@ import {
   bangkokTime,
   formatValueTenths,
   fsLabel,
+  fsOfflineOk,
+  fsSentLater,
   parseFsLog,
   parseValueTenths,
   runProblems,
@@ -242,5 +244,36 @@ describe('food.safety and equipment.maint in the database mirror the registry', 
       .match(/'([a-z_]+)'/g)!
       .map((x) => x.slice(1, -1));
     expect(actions).toEqual([...FS_ACTIONS]);
+  });
+});
+
+describe('checks filled with no signal', () => {
+  it('a checklist with a photo item needs signal; the others can be saved offline', () => {
+    const tpls = parseFsLog({
+      templates: [
+        { id: 't', items: [{ id: 'a', kind: 'yesno', label: 'x' }] },
+        {
+          id: 'p',
+          items: [
+            { id: 'a', kind: 'yesno', label: 'x' },
+            { id: 'b', kind: 'photo', label: 'y' },
+          ],
+        },
+      ],
+    }).templates;
+    expect(fsOfflineOk(tpls[0]!)).toBe(true);
+    expect(fsOfflineOk(tpls[1]!)).toBe(false);
+  });
+
+  it('reads when a run was filled and when it reached the server; says when it was sent later', () => {
+    const run = parseFsLog({
+      runs: [{ id: 'r', at: '2026-12-04T03:10:00Z', received_at: '2026-12-04T08:00:00Z' }],
+    }).runs[0]!;
+    expect(run.receivedAt).toBe('2026-12-04T08:00:00Z');
+    expect(fsSentLater(run)).toBe(true);
+    expect(fsSentLater({ at: run.at, receivedAt: '2026-12-04T03:12:00Z' })).toBe(false);
+    // a database before migration 116 sends no arrival time
+    expect(parseFsLog({ runs: [{ id: 'r', at: run.at }] }).runs[0]!.receivedAt).toBeNull();
+    expect(fsSentLater({ at: run.at, receivedAt: null })).toBe(false);
   });
 });

@@ -104,6 +104,32 @@ describe('menu lenses: add-ons and ratings', () => {
     click.mockRestore();
   });
 
+  it('shows the hidden-cost part of an option once the database gives it (migration 114), and nothing before', async () => {
+    const withHidden = {
+      ...addons,
+      options: addons.options.map((o) =>
+        o.option_id === 'oat' ? { ...o, cost: 3960, hidden_cost: 360 } : { ...o, hidden_cost: 0 },
+      ),
+    };
+    const db = fakeDb(
+      {},
+      { rpc: { menu_lenses: { data: null }, addon_report: { data: withHidden } } },
+    );
+    wrap(<MenuLensesPage ctx={ctx(db.client)} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Add-ons' }));
+    expect(await screen.findByText(/incl\. hidden cost/)).toBeTruthy();
+    expect(screen.getAllByText(/incl\. hidden cost/)).toHaveLength(1); // the cream has no hidden part
+    cleanup();
+    const old = fakeDb(
+      {},
+      { rpc: { menu_lenses: { data: null }, addon_report: { data: addons } } },
+    );
+    wrap(<MenuLensesPage ctx={ctx(old.client)} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Add-ons' }));
+    expect(await screen.findByText('Oat milk')).toBeTruthy();
+    expect(screen.queryByText(/incl\. hidden cost/)).toBeNull();
+  });
+
   it('lists dish ratings with the low-rated flag; the owner can change the rule', async () => {
     const db = fakeDb(
       {},
@@ -133,6 +159,65 @@ describe('menu lenses: add-ons and ratings', () => {
     expect(db.rpcs.find((r) => r.fn === 'save_dish_rating_settings')?.args).toEqual({
       p: { store_id: 's1', low_avg_x100: 380, min_count: 5, guest_on: true },
     });
+  });
+
+  it('the owner switches the rating QR on paper receipts on (migration 115), and it is hidden before the migration', async () => {
+    const db = fakeDb(
+      { dish_rating_settings: [{ receipt_qr: false }] },
+      {
+        rpc: {
+          menu_lenses: { data: null },
+          dish_ratings_report: { data: ratings },
+          save_dish_rating_settings: { data: null },
+          set_rating_receipt_qr: { data: null },
+        },
+      },
+    );
+    wrap(<MenuLensesPage ctx={ctx(db.client, { isOwner: true })} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Ratings' }));
+    const box = await screen.findByRole('checkbox', {
+      name: 'Print a QR to rate the food on paper receipts',
+    });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    // saving without touching it does not call the switch
+    await userEvent.click(screen.getByRole('button', { name: 'Save the rule' }));
+    expect(await screen.findByText('Rule saved')).toBeTruthy();
+    expect(db.rpcs.some((r) => r.fn === 'set_rating_receipt_qr')).toBe(false);
+    await userEvent.click(
+      await screen.findByRole('checkbox', {
+        name: 'Print a QR to rate the food on paper receipts',
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save the rule' }));
+    await vi.waitFor(() =>
+      expect(db.rpcs.find((r) => r.fn === 'set_rating_receipt_qr')?.args).toEqual({
+        p: { store_id: 's1', on: true },
+      }),
+    );
+    cleanup();
+
+    // before migration 115 the column does not exist: the select answers an error and the box stays hidden
+    const old = fakeDb(
+      {},
+      { rpc: { menu_lenses: { data: null }, dish_ratings_report: { data: ratings } } },
+    );
+    const base = old.client as unknown as Record<string, unknown> & {
+      from: (t: string) => unknown;
+    };
+    const client = {
+      ...base,
+      from: (table: string) => {
+        if (table !== 'dish_rating_settings') return base.from(table);
+        const c: Record<string, unknown> = {};
+        for (const m of ['select', 'eq']) c[m] = () => c;
+        c.maybeSingle = async () => ({ data: null, error: { code: '42703' } });
+        return c;
+      },
+    };
+    wrap(<MenuLensesPage ctx={ctx(client, { isOwner: true })} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Ratings' }));
+    expect(await screen.findByRole('button', { name: 'Save the rule' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /rate the food on paper/ })).toBeNull();
   });
 
   it('a report reader without menu.edit sees no rule form', async () => {

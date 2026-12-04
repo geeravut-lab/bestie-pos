@@ -226,6 +226,25 @@ describe('closing', () => {
       },
     ]);
   });
+
+  it('a set line prints its dishes, multiplied by the line quantity (migration 115)', () => {
+    const o = order(2);
+    const set: OrderDoc = {
+      ...o,
+      lines: o.lines.map((l) => ({
+        ...l,
+        parts: [
+          { itemId: 'r', name: { th: 'ข้าวผัด', en: 'Fried rice' }, quantity: 1, station: 'kitchen' },
+          { itemId: 't', name: { th: 'ชา' }, quantity: 2, station: 'bar' },
+        ],
+      })),
+    };
+    expect(receiptLines(set)[0]!.parts).toEqual([
+      { name: { th: 'ข้าวผัด', en: 'Fried rice' }, quantity: 2 },
+      { name: { th: 'ชา' }, quantity: 4 },
+    ]);
+    expect(receiptLines(o)[0]).not.toHaveProperty('parts');
+  });
 });
 
 describe('receiptFromRows (what another tablet reads back)', () => {

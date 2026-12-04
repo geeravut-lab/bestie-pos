@@ -80,6 +80,8 @@ export const PERMISSIONS = [
   'order.create',
   'order.void',
   'order.discount',
+  /** Approve a comp (a whole bill given away with a reason). Until migration 114 a comp needed `order.discount`. */
+  'order.comp',
   'price.override',
   'refund.create',
   'payment.take',

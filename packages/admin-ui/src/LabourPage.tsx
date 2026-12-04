@@ -2,12 +2,17 @@ import { useMemo, useState } from 'react';
 import {
   addDaysIso,
   bkkIso,
+  clockOf,
+  closeFromInput,
   coverShifts,
+  dayShift,
+  daySlots,
   forecastWeek,
   formatTHB,
   labourCost,
   labourCostBps,
   mondayOf,
+  parseLabourCostSetup,
   parseLabourHistory,
   parseLabourSettings,
   parsePriceInput,
@@ -56,7 +61,8 @@ const roleLabel = (t: Dict, r: RoleRow | undefined): string =>
             : r.built_in === 'kitchen'
               ? t.roleKitchen
               : r.name;
-const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+/** 18 → "18:00"; a slot past midnight shows its clock hour and +1 (26 → "02:00 +1", the next morning). */
+const hh = (h: number) => `${String(clockOf(h)).padStart(2, '0')}:00${h >= 24 ? ' +1' : ''}`;
 const pct = (bps: number | null) => (bps === null ? '—' : `${bpsToPct(bps)} %`);
 const wholeOrNull = (v: string): number | null | 'bad' => {
   const x = v.trim();
@@ -136,7 +142,8 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
         .select('id, staff_id, starts_at, ends_at')
         .eq('store_id', storeId)
         .gte('starts_at', bkkIso(week, 0))
-        .lt('starts_at', bkkIso(addDaysIso(week, 7), 0)),
+        // a shop that closes after midnight: the last business day runs into the next morning
+        .lt('starts_at', bkkIso(addDaysIso(week, 7), 6)),
     ]);
     if (hist.error) throw new Error(hist.error.code ?? 'load');
     const settings = parseLabourSettings(((set.data ?? []) as unknown[])[0] ?? null);
@@ -171,6 +178,7 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
         d.planned,
         day.date,
         (id) => d.staff.find((s) => s.id === id)?.role_id ?? null,
+        daySlots(d.settings),
       );
       return { day, need, planned, suggested: suggestBlocks(day, d.rules, d.settings, planned) };
     });
@@ -186,6 +194,7 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
       d.planned,
       d.week.map((w) => w.date),
       (id) => d.staff.find((s) => s.id === id)?.role_id ?? null,
+      dayShift(d.settings),
     );
     const sales = d.week.reduce((a, w) => a + w.sales, 0);
     const bills = Math.round(d.week.reduce((a, w) => a + w.bills, 0));
@@ -387,6 +396,13 @@ export function LabourPage({ ctx }: { ctx: PageContext }) {
               setNote(t.lbSaved);
               data.reload();
             }}
+            fail={fail}
+          />
+          <StaffRatesCard
+            ctx={ctx}
+            storeId={storeId}
+            roleName={roleName}
+            onSaved={(name) => setNote(fmt(t.lbRatesSaved, { name }))}
             fail={fail}
           />
         </>
@@ -604,7 +620,7 @@ function SettingsCard({
   const [f, setF] = useState({
     weeks: String(settings.weeks),
     open: String(settings.openHour),
-    close: String(settings.closeHour),
+    close: String(clockOf(settings.closeHour)),
     min: String(settings.minShiftHours),
     max: String(settings.maxShiftHours),
     closed: settings.closedDays,
@@ -615,7 +631,8 @@ function SettingsCard({
         store_id: storeId,
         weeks: Number(f.weeks),
         open_hour: Number(f.open),
-        close_hour: Number(f.close),
+        // a closing time at or before opening is the next morning (open 17, close 2 → 26)
+        close_hour: closeFromInput(Number(f.open), Number(f.close)),
         min_shift_hours: Number(f.min),
         max_shift_hours: Number(f.max),
         closed_days: f.closed,
@@ -648,6 +665,7 @@ function SettingsCard({
         {field('lb-min', t.lbMinShift, 'min')}
         {field('lb-max', t.lbMaxShift, 'max')}
       </div>
+      <p className="muted">{t.lbCloseHint}</p>
       <fieldset className="form-row">
         <legend className="label">{t.lbClosedDays}</legend>
         {[1, 2, 3, 4, 5, 6, 7].map((n) => (
@@ -838,6 +856,103 @@ function RulesCard({
       </div>
       {bad ? <Notice kind="error">{t.lbRuleInvalid}</Notice> : null}
       <AsyncButton onClick={save}>{t.lbSaveRule}</AsyncButton>
+    </section>
+  );
+}
+
+/**
+ * The cost per hour of each person (migration 114), used for labour from hours in the daily P&L; empty = the role's rate.
+ * Only the owner / staff.manage see it; before the migration (no `labour_cost_setup`) the card is not shown.
+ */
+function StaffRatesCard({
+  ctx,
+  storeId,
+  roleName,
+  onSaved,
+  fail,
+}: {
+  ctx: PageContext;
+  storeId: string;
+  roleName: (id: string) => string;
+  onSaved: (name: string) => void;
+  fail: (code?: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const locale = lang === 'th' ? ('th-TH' as const) : ('en-GB' as const);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [bad, setBad] = useState<string | null>(null);
+  const data = useRemote(async () => {
+    const r = await ctx.client.rpc('labour_cost_setup', { p_store: storeId });
+    return r.error ? null : parseLabourCostSetup(r.data);
+  }, `rates:${storeId}`);
+  const setup = data.data;
+  if (!setup || !setup.canEdit || setup.staff.length === 0) return null;
+  const save = async (staffId: string, name: string, current: number | null) => {
+    setBad(null);
+    const text = (typed[staffId] ?? (current === null ? '' : priceInputValue(current))).trim();
+    const cost = text === '' ? null : parsePriceInput(text);
+    if (text !== '' && cost === null) return setBad(staffId);
+    const r = await ctx.client.rpc('save_staff_hourly_cost', {
+      p: { store_id: storeId, staff_id: staffId, hourly_cost: cost },
+    });
+    if (r.error) return r.error.code === '22023' ? setBad(staffId) : fail(r.error.code);
+    const rest = { ...typed };
+    delete rest[staffId];
+    setTyped(rest);
+    data.reload();
+    onSaved(name);
+  };
+  return (
+    <section className="card admin-card" aria-label={t.lbRatesTitle}>
+      <h2>{t.lbRatesTitle}</h2>
+      <p className="muted">{t.lbRatesIntro}</p>
+      {bad ? <Notice kind="error">{t.lbRatesInvalid}</Notice> : null}
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t.lbRatesPerson}</th>
+              <th>{t.lbRole}</th>
+              <th>{t.lbRatesRole}</th>
+              <th>{t.lbRatesOwn}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {setup.staff.map((p) => (
+              <tr key={p.staffId}>
+                <td>{p.name}</td>
+                <td>{roleName(p.roleId)}</td>
+                <td className="tabular">
+                  {p.roleHourlyCost === null ? '—' : formatTHB(p.roleHourlyCost, locale)}
+                </td>
+                <td>
+                  <input
+                    className="field tabular"
+                    inputMode="decimal"
+                    aria-label={fmt(t.lbRatesOwnFor, { name: p.name })}
+                    aria-invalid={bad === p.staffId}
+                    value={
+                      typed[p.staffId] ??
+                      (p.hourlyCost === null ? '' : priceInputValue(p.hourlyCost))
+                    }
+                    onChange={(e) => setTyped({ ...typed, [p.staffId]: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <AsyncButton
+                    variant="secondary"
+                    disabled={typed[p.staffId] === undefined}
+                    onClick={() => save(p.staffId, p.name, p.hourlyCost)}
+                  >
+                    {t.lbRatesSave}
+                  </AsyncButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

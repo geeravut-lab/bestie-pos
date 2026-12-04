@@ -2,11 +2,13 @@
 // the bills per Bangkok day and hour of the last N weeks (`labour_history`); here they become the forecast of a week (the same weekday
 // averaged over the days that had sales — the rule of the stock forecast and the prep plan), a light smoothing, people per role per hour
 // from the shop's staffing rules, and a greedy cover of shift blocks. Money is integer satang; hours are Bangkok clock hours 0–24.
+// A shop may close after midnight (migration 115): `closeHour` then runs past 24 (26 = 02:00 the next morning), and the hours after
+// midnight belong to the BUSINESS day that opened them — a business day has hour slots 0 … max(24, closeHour) − 1.
 
 export type LabourSettings = {
   weeks: number;
   openHour: number;
-  /** exclusive: 22 = the last hour is 21:00–22:00 */
+  /** exclusive: 22 = the last hour is 21:00–22:00; past midnight it runs on: 26 = closes 02:00 the next morning (at most 30) */
   closeHour: number;
   /** ISO weekdays (1 = Monday … 7) the shop is closed */
   closedDays: number[];
@@ -39,6 +41,8 @@ export type LabourHistory = {
   weeks: number;
   from: string;
   to: string;
+  /** hours the business day is moved by (close − 24 when the shop closes after midnight; 0 before migration 115) */
+  shift?: number;
   days: { d: string; dow: number; sales: number; bills: number }[];
   hours: { d: string; h: number; sales: number; bills: number }[];
 };
@@ -87,6 +91,7 @@ export function parseLabourHistory(raw: unknown): LabourHistory {
     weeks: num(o.weeks, LABOUR_DEFAULTS.weeks),
     from: String(o.from ?? ''),
     to: String(o.to ?? ''),
+    shift: num(o.shift, 0),
     days: arr(o.days).map((x) => {
       const d = obj(x);
       return { d: String(d.d ?? ''), dow: num(d.dow), sales: num(d.sales), bills: num(d.bills) };
@@ -119,17 +124,44 @@ const BKK_MS = 7 * 3600_000;
 const hourStartMs = (date: string, hour: number): number =>
   Date.parse(`${date}T00:00:00Z`) + hour * 3600_000 - BKK_MS;
 
+// ── business day ──
+/** Hour slots of one business day: 24, or up to the closing hour when the shop closes after midnight. */
+export const daySlots = (s: Pick<LabourSettings, 'closeHour'>): number =>
+  Math.min(30, Math.max(24, Math.floor(s.closeHour)));
+/** Hours the business day starts after midnight (0 unless the shop closes after midnight). */
+export const dayShift = (s: Pick<LabourSettings, 'closeHour'>): number => daySlots(s) - 24;
+/**
+ * The business day and hour slot of a Bangkok clock hour (mirror of `labour_history`, migration 115): when the shop closes after
+ * midnight, a clock hour before (close − 24) belongs to the day before, as 24 + that hour. 01:30 on Sunday with close 26 = Saturday, 25.
+ */
+export function businessSlot(
+  date: string,
+  clockHour: number,
+  closeHour: number,
+): { d: string; h: number } {
+  const shift = dayShift({ closeHour });
+  return clockHour < shift
+    ? { d: addDaysIso(date, -1), h: clockHour + 24 }
+    : { d: date, h: clockHour };
+}
+/** The closing hour a person typed (0–24): a time at or before opening means the next morning (open 17, close 2 → 26). */
+export const closeFromInput = (open: number, close: number): number =>
+  close <= open ? close + 24 : close;
+/** 26 → 2 (the clock hour shown for a slot past midnight). */
+export const clockOf = (slot: number): number => ((slot % 24) + 24) % 24;
+
 // ── forecast ──
 /** The same weekday averaged over the history days that HAD sales (days without a receipt are not in the history, so they do not pull it down). */
 export function forecastDay(
   history: LabourHistory,
   dow: number,
+  slots = 24,
 ): { hours: HourStat[]; basedOn: number } {
   const days = new Set(history.days.filter((d) => d.dow === dow).map((d) => d.d));
-  const hours: HourStat[] = Array.from({ length: 24 }, () => ({ sales: 0, bills: 0 }));
+  const hours: HourStat[] = Array.from({ length: slots }, () => ({ sales: 0, bills: 0 }));
   if (days.size === 0) return { hours, basedOn: 0 };
   for (const h of history.hours) {
-    if (!days.has(h.d) || h.h < 0 || h.h > 23) continue;
+    if (!days.has(h.d) || h.h < 0 || h.h >= slots) continue;
     hours[h.h]!.sales += h.sales;
     hours[h.h]!.bills += h.bills;
   }
@@ -181,7 +213,7 @@ export function forecastWeek(
     const date = addDaysIso(weekStart, i);
     const dow = isoDow(date);
     const closed = settings.closedDays.includes(dow);
-    const f = forecastDay(history, dow);
+    const f = forecastDay(history, dow, daySlots(settings));
     let hours = f.hours;
     if (smooth) {
       const s = smoothHours(
@@ -227,7 +259,7 @@ export function headcount(stat: HourStat, rule: StaffingRule, open: boolean): nu
 }
 export const isOpenHour = (s: LabourSettings, dow: number, h: number): boolean =>
   !s.closedDays.includes(dow) && h >= s.openHour && h < s.closeHour;
-/** roleId → people for each of the 24 hours of the day */
+/** roleId → people for each hour slot of the business day (24, or more when the shop closes after midnight) */
 export function suggestedPerHour(
   day: ForecastDay,
   rules: readonly StaffingRule[],
@@ -281,11 +313,15 @@ export const blockHours = (blocks: readonly ShiftBlock[]): number =>
 
 // ── what is already planned ──
 export type PlannedShift = { staffId: string; startsAt: string; endsAt: string };
-/** roleId → people planned for each hour of `date` (a shift counts for an hour it covers at least 30 minutes of) */
+/**
+ * roleId → people planned for each hour slot of the business day `date` (a shift counts for an hour it covers at least 30 minutes
+ * of). `slots` > 24 when the shop closes after midnight: slot 25 is 01:00–02:00 of the next calendar day.
+ */
 export function plannedPerHour(
   shifts: readonly PlannedShift[],
   date: string,
   roleOf: (staffId: string) => string | null,
+  slots = 24,
 ): Record<string, number[]> {
   const out: Record<string, number[]> = {};
   for (const s of shifts) {
@@ -294,8 +330,8 @@ export function plannedPerHour(
     const a = Date.parse(s.startsAt);
     const b = Date.parse(s.endsAt);
     if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-    const row = (out[role] ??= Array.from({ length: 24 }, () => 0));
-    for (let h = 0; h < 24; h++) {
+    const row = (out[role] ??= Array.from({ length: slots }, () => 0));
+    for (let h = 0; h < slots; h++) {
       const hs = hourStartMs(date, h);
       const overlap = Math.min(b, hs + 3600_000) - Math.max(a, hs);
       if (overlap >= 30 * 60_000) row[h] = row[h]! + 1;
@@ -303,14 +339,15 @@ export function plannedPerHour(
   }
   return out;
 }
-/** Planned hours of the shifts that start on `date` (Bangkok), per role. */
+/** Planned hours of the shifts that start on one of `dates` (Bangkok business days, moved by `shift` hours past midnight), per role. */
 export function plannedHoursByRole(
   shifts: readonly PlannedShift[],
   dates: readonly string[],
   roleOf: (staffId: string) => string | null,
+  shift = 0,
 ): Record<string, number> {
-  const from = hourStartMs(dates[0] ?? '', 0);
-  const to = hourStartMs(dates[dates.length - 1] ?? '', 24);
+  const from = hourStartMs(dates[0] ?? '', shift);
+  const to = hourStartMs(dates[dates.length - 1] ?? '', 24 + shift);
   const out: Record<string, number> = {};
   for (const s of shifts) {
     const role = roleOf(s.staffId);

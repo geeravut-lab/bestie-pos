@@ -1,4 +1,4 @@
-// Builds docs/CUSTOMER-QUICK-GUIDES.pdf (one A5 page per shop type, Thai, for printing at the shop) and docs/customer-quick-guides/*.jpg
+// Builds docs/CUSTOMER-QUICK-GUIDES.pdf (one A5 page per shop type plus the table page's set menus and dish ratings, Thai, for printing at the shop) and docs/customer-quick-guides/*.jpg
 // (the same pages as pictures to send through LINE). Phone screenshots come from tools/customer-guide/shots.
 // Run: node tools/quick-guides/build.mjs   (needs Playwright's Chromium and pdftoppm for the pictures)
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -40,6 +40,25 @@ const PAGES = [
       'แตะเมนู เลือกตัวเลือก ใส่โน้ต แล้วกด <b>สั่ง</b>',
       'ดูสถานะอาหารที่หน้าเดิม กด "เรียกพนักงาน" หรือ "ขอบิล" ได้ตลอด',
       'จ่ายที่เคาน์เตอร์ (เงินสด PromptPay บัตร Credit) หรือกดจ่าย <b>PromptPay ที่โต๊ะ</b> แล้วรับใบเสร็จออนไลน์',
+      'ได้อาหารแล้ว ให้ดาวแต่ละจานได้จากหน้าเดิม (หน้าถัดไป)',
+    ],
+  },
+  {
+    key: 'restaurant-sets-rating',
+    icon: '⭐',
+    title: 'เมนูชุด และให้ดาวอาหาร',
+    sub: 'หน้าเดียวกับที่สแกน QR ที่โต๊ะ',
+    shots: [
+      ['q01-set-tiles', 'เมนูชุดอยู่ในเมนูเหมือนจานอื่น'],
+      ['q02-set-options', 'เลือกจานหลักในชุด'],
+      ['q03-rate', 'ให้ดาวจานที่ได้แล้ว'],
+    ],
+    steps: [
+      '<b>เมนูชุด</b> (เช่น ชุดกลางวัน) อยู่ในเมนูเหมือนจานอื่น ชื่อชุดบอกว่ามีอะไร ราคารวมทุกจานแล้ว',
+      'ชุดที่ให้<b>เลือกจาน</b>: แตะชุด เลือก 1 อย่าง แล้วกด <b>ใส่ตะกร้า</b>',
+      'ครัวและบาร์ได้รับจานในชุดแยกกัน ดูสถานะที่ "ที่สั่งไปแล้ว"',
+      'อาหารมาถึงแล้ว เลื่อนลงที่ <b>"ให้คะแนนอาหาร"</b> แตะ 1–5 ดาวให้แต่ละจาน เขียนความเห็นสั้น ๆ ได้ (ไม่บังคับ <b>ไม่ต้องใส่ชื่อหรือเบอร์</b>) แล้วกด <b>ส่งคะแนน</b>',
+      'ให้ดาวได้จานละครั้ง (ภายใน 3 ชั่วโมงหลังจ่าย) หรือบอกพนักงานแทน คะแนนต่ำถึงผู้จัดการทันที',
     ],
   },
   {
@@ -54,7 +73,7 @@ const PAGES = [
     ],
     steps: [
       'สแกน QR ของร้านหรือแตะที่<b>ตู้สั่งเอง</b>',
-      'เลือกเครื่องดื่ม ความหวาน นม และท็อปปิ้ง ใส่ตะกร้า',
+      'เลือกเครื่องดื่ม ความหวาน นม และท็อปปิ้ง ใส่ตะกร้า (ชุดเช้า เช่น ลาเต้ + ครัวซองต์ ชื่อชุดบอกว่ามีอะไร)',
       'กดสั่ง จะได้<b>เลขคิว</b> ใหญ่บนจอ (เช่น KS001)',
       '<b>จ่ายที่เคาน์เตอร์</b> แล้วรอดูเลขของคุณบนจอเรียกคิว',
       'สั่งออนไลน์จากนอกร้าน: ใส่ชื่อและเบอร์ ไปรับและจ่ายเมื่อรับสินค้า',
@@ -192,7 +211,7 @@ ol li::before{content:counter(s);position:absolute;left:0;top:0;width:5.6mm;heig
 const html = `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>คู่มือสั้นสำหรับลูกค้า Bestie POS</title><style>${css}</style></head><body>${PAGES.map(
   (
     pg,
-  ) => `<div class="page"><div class="head"><div class="t">${pg.icon} ${pg.title}</div><div class="s">${pg.sub}</div><div class="b">ไม่ต้องโหลดแอป</div></div>
+  ) => `<div class="page" data-key="${pg.key}"><div class="head"><div class="t">${pg.icon} ${pg.title}</div><div class="s">${pg.sub}</div><div class="b">ไม่ต้องโหลดแอป</div></div>
 <div class="shots">${pg.shots.map(([n, c]) => `<figure><div class="frame"><img src="${img(n)}"></div><figcaption>${c}</figcaption></figure>`).join('')}</div>
 <ol>${pg.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
 <div class="credit">${CREDIT}</div>
@@ -208,6 +227,22 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.setContent(html, { waitUntil: 'load' });
 await page.evaluate(() => globalThis.document.fonts.ready);
+// stop the build instead of printing a page whose title runs under the badge or whose steps run under the Credit box
+const clash = await page.evaluate(() =>
+  [...globalThis.document.querySelectorAll('.page')]
+    .filter((p) => {
+      const box = (s) => p.querySelector(s).getBoundingClientRect();
+      const range = globalThis.document.createRange();
+      range.selectNodeContents(p.querySelector('.head .t'));
+      const titleEnd = range.getBoundingClientRect().right;
+      return box('ol').bottom > box('.credit').top - 2 || titleEnd > box('.head .b').left - 4;
+    })
+    .map((p) => p.dataset.key),
+);
+if (clash.length) {
+  await browser.close();
+  throw new Error(`text runs into the badge or the Credit box on: ${clash.join(', ')}`);
+}
 await page.pdf({
   path: join(out, 'CUSTOMER-QUICK-GUIDES.pdf'),
   width: '148mm',
@@ -215,7 +250,10 @@ await page.pdf({
   printBackground: true,
 });
 await browser.close();
-// pictures for LINE (one per shop type)
+// pictures for LINE (one per page); earlier pictures are removed first so a renumbered page leaves nothing stale behind
+const { readdirSync, renameSync, unlinkSync } = await import('node:fs');
+for (const f of readdirSync(join(out, 'customer-quick-guides')))
+  if (/^(\d+-.*|_p.*)\.jpg$/.test(f)) unlinkSync(join(out, 'customer-quick-guides', f));
 const tmp = join(out, 'customer-quick-guides', '_p');
 execFileSync('pdftoppm', [
   '-r',
@@ -226,7 +264,6 @@ execFileSync('pdftoppm', [
   join(out, 'CUSTOMER-QUICK-GUIDES.pdf'),
   tmp,
 ]);
-const { readdirSync, renameSync } = await import('node:fs');
 const files = readdirSync(join(out, 'customer-quick-guides'))
   .filter((f) => f.startsWith('_p'))
   .sort();

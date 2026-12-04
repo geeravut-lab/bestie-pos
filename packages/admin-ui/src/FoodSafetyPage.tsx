@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FS_PRESETS,
   addDays,
@@ -6,6 +6,7 @@ import {
   bangkokTime,
   formatValueTenths,
   fsLabel,
+  fsSentLater,
   parseFsLog,
   slotsOnDay,
 } from '@bestie/core';
@@ -15,6 +16,8 @@ import type { Dict } from '@bestie/i18n';
 import { AsyncButton, Spinner } from '@bestie/ui';
 import { Notice, useLiveSync } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
+import { cachedRead, useOnline } from '@bestie/offline';
+import { QueuedChecks, useQueuedChecks } from './FoodSafetyQueue';
 import { FoodSafetyRunForm } from './FoodSafetyRunForm';
 import { FoodSafetySheet } from './FoodSafetySheet';
 import { FoodSafetyTemplateForm } from './FoodSafetyTemplateForm';
@@ -57,17 +60,30 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
   const [photo, setPhoto] = useState<{ id: string; src: string } | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
 
+  // network first, the last good copy without signal (a check can be filled offline and waits in the outbox)
   const data = useRemote(async () => {
     if (!storeId) throw new Error('shop');
-    const [r, st] = await Promise.all([
-      ctx.client.rpc('food_safety_log', { p: { store_id: storeId, from, to } }),
-      ctx.client.from('stores').select('name').eq('id', storeId).maybeSingle(),
-    ]);
-    if (r.error) throw new Error('load');
-    return { ...parseFsLog(r.data), shop: (st.data as { name?: string } | null)?.name ?? '' };
+    const { data: raw, stale } = await cachedRead(`fs-log:${storeId}:${from}:${to}`, async () => {
+      const [r, st] = await Promise.all([
+        ctx.client.rpc('food_safety_log', { p: { store_id: storeId, from, to } }),
+        ctx.client.from('stores').select('name').eq('id', storeId).maybeSingle(),
+      ]);
+      if (r.error) throw new Error('load');
+      return { log: r.data as unknown, shop: (st.data as { name?: string } | null)?.name ?? '' };
+    });
+    return { ...parseFsLog(raw.log), shop: raw.shop, stale };
   }, `${storeId}:${from}:${to}`);
   const { reload } = data;
   useLiveSync(ctx.client, storeId ? [`store:${storeId}`] : [], reload);
+  const online = useOnline();
+  const queued = useQueuedChecks(storeId ?? '');
+  const waiting = queued.filter((x) => x.entry.status === 'pending');
+  // a queued check that went through: read the record again
+  const waitingN = useRef(waiting.length);
+  useEffect(() => {
+    if (waiting.length < waitingN.current) reload();
+    waitingN.current = waiting.length;
+  }, [waiting.length, reload]);
   if (!storeId) return <Notice kind="error">{t.err_load_failed}</Notice>;
   const log = data.data;
   const tplOf = (id: string) => log?.templates.find((x) => x.id === id);
@@ -114,9 +130,14 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
     return (
       <FoodSafetyRunForm
         ctx={ctx}
+        storeId={storeId}
         template={tpl}
         slotAt={slotAt}
         onCancel={() => setFilling(null)}
+        onQueued={(at) => {
+          setFilling(null);
+          setMsg({ kind: 'info', text: fmt(t.fsoQueued, { time: formatDateTime(lang, at) }) });
+        }}
         onDone={(res) => {
           setFilling(null);
           setMsg(
@@ -162,6 +183,9 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
         </p>
       ) : null}
       {data.status === 'error' ? <Notice kind="error">{t.err_load_failed}</Notice> : null}
+      {log?.stale ? <Notice kind="info">{t.fsoStale}</Notice> : null}
+      {!online ? <p className="muted hint">{t.fsoOfflineNote}</p> : null}
+      <QueuedChecks ctx={ctx} storeId={storeId} nameOf={nameOf} />
 
       <section className="card admin-card" aria-label={t.fsToday}>
         <h2>{t.fsToday}</h2>
@@ -171,6 +195,9 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
             const tpl = tplOf(s.templateId);
             if (!tpl) return null;
             const run = runOf(s.runId);
+            const onDevice = waiting.some(
+              (x) => x.p.template_id === s.templateId && x.p.slot_at === s.slotAt,
+            );
             const open = filling?.templateId === s.templateId && filling.slotAt === s.slotAt;
             return (
               <li
@@ -180,7 +207,11 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
                 <div className="member-head">
                   <strong className="tabular">{bangkokTime(s.slotAt)}</strong>
                   <strong>{fsLabel(tpl.name, tpl.nameEn, lang)}</strong>
-                  <span className={STATUS_BADGE[s.status]}>{tx(t, `fsStatus_${s.status}`)}</span>
+                  {onDevice && !run ? (
+                    <span className="badge">{t.fsoWaiting}</span>
+                  ) : (
+                    <span className={STATUS_BADGE[s.status]}>{tx(t, `fsStatus_${s.status}`)}</span>
+                  )}
                   <span className="muted">{tx(t, `fsRole_${tpl.role}`)}</span>
                 </div>
                 {run ? (
@@ -190,6 +221,7 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
                   </p>
                 ) : null}
                 {!run &&
+                !onDevice &&
                 tpl.canFill &&
                 moduleOn &&
                 (s.status === 'due' || s.status === 'missed') ? (
@@ -389,6 +421,11 @@ export function FoodSafetyPage({ ctx }: { ctx: PageContext }) {
                       <td>
                         {formatDateTime(lang, r.at)}
                         {r.slotAt ? ` (${t.fsDue} ${bangkokTime(r.slotAt)})` : ''}
+                        {fsSentLater(r) && r.receivedAt ? (
+                          <div className="muted">
+                            {fmt(t.fsoSentLater, { when: formatDateTime(lang, r.receivedAt) })}
+                          </div>
+                        ) : null}
                       </td>
                       <td>{nameOf(r.templateId) || r.name}</td>
                       <td>{r.by ?? ''}</td>

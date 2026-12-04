@@ -4,8 +4,13 @@ import {
   addDaysIso,
   bkkIso,
   blockHours,
+  businessSlot,
+  clockOf,
+  closeFromInput,
   coverShifts,
   coverage,
+  dayShift,
+  daySlots,
   forecastDay,
   forecastWeek,
   headcount,
@@ -254,5 +259,104 @@ describe('planned shifts and cost', () => {
     ).toBe(60_000);
     expect(labourCostBps(60_000, 300_000)).toBe(2000);
     expect(labourCostBps(60_000, 0)).toBeNull();
+  });
+});
+
+// ── a shop that closes after midnight (migration 115): open 17:00, close 02:00 the next morning ──
+describe('opening hours past midnight', () => {
+  const night = { ...LABOUR_DEFAULTS, openHour: 17, closeHour: 26, closedDays: [] };
+  it('a business day gets hour slots up to the closing hour', () => {
+    expect(daySlots(LABOUR_DEFAULTS)).toBe(24);
+    expect(dayShift(LABOUR_DEFAULTS)).toBe(0);
+    expect(daySlots(night)).toBe(26);
+    expect(dayShift(night)).toBe(2);
+    expect(daySlots({ closeHour: 40 })).toBe(30);
+  });
+  it('maps a clock hour after midnight to the day that opened it (mirror of labour_history)', () => {
+    // Sunday 2026-12-06 01:30 belongs to Saturday 2026-12-05, slot 25; 02:00 and later are Sunday's own
+    expect(businessSlot('2026-12-06', 1, 26)).toEqual({ d: '2026-12-05', h: 25 });
+    expect(businessSlot('2026-12-06', 0, 26)).toEqual({ d: '2026-12-05', h: 24 });
+    expect(businessSlot('2026-12-06', 2, 26)).toEqual({ d: '2026-12-06', h: 2 });
+    expect(businessSlot('2026-12-06', 18, 26)).toEqual({ d: '2026-12-06', h: 18 });
+    // a shop that closes by midnight keeps clock hours
+    expect(businessSlot('2026-12-06', 1, 22)).toEqual({ d: '2026-12-06', h: 1 });
+    expect(businessSlot('2026-12-01', 0, 30)).toEqual({ d: '2026-11-30', h: 24 });
+  });
+  it('reads the closing hour a person typed: before opening = the next morning', () => {
+    expect(closeFromInput(17, 2)).toBe(26);
+    expect(closeFromInput(17, 0)).toBe(24);
+    expect(closeFromInput(10, 22)).toBe(22);
+    expect(closeFromInput(10, 24)).toBe(24);
+    expect(clockOf(26)).toBe(2);
+    expect(clockOf(18)).toBe(18);
+  });
+  // two Saturdays (dow 6): 18:00 busy, 01:00 the next morning (slot 25) half as busy
+  const nightHistory: LabourHistory = {
+    weeks: 4,
+    from: '2026-11-09',
+    to: '2026-12-06',
+    shift: 2,
+    days: [
+      { d: '2026-11-28', dow: 6, sales: 300_000, bills: 12 },
+      { d: '2026-11-21', dow: 6, sales: 300_000, bills: 12 },
+    ],
+    hours: [
+      { d: '2026-11-28', h: 18, sales: 200_000, bills: 8 },
+      { d: '2026-11-28', h: 25, sales: 100_000, bills: 4 },
+      { d: '2026-11-21', h: 18, sales: 200_000, bills: 8 },
+      { d: '2026-11-21', h: 25, sales: 100_000, bills: 4 },
+    ],
+  };
+  it('parses the shift of the history (0 when an older database sends none)', () => {
+    expect(parseLabourHistory({ shift: 2 }).shift).toBe(2);
+    expect(parseLabourHistory({}).shift).toBe(0);
+  });
+  it('forecasts the hours after midnight as part of the business day', () => {
+    const f = forecastDay(nightHistory, 6, 26);
+    expect(f.hours).toHaveLength(26);
+    expect(f.hours[25]).toEqual({ sales: 100_000, bills: 4 });
+    // a 24-slot day drops what it cannot hold (the old behaviour)
+    expect(forecastDay(nightHistory, 6).hours[25]).toBeUndefined();
+    const week = forecastWeek(nightHistory, '2026-12-07', night, { smooth: false });
+    const sat = week.find((d) => d.dow === 6)!;
+    expect(sat.hours).toHaveLength(26);
+    expect(sat.hours[25]).toEqual({ sales: 100_000, bills: 4 });
+    expect(sat.sales).toBe(300_000);
+    // smoothing keeps the day's total within the open hours 17 … 25
+    const smooth = forecastWeek(nightHistory, '2026-12-07', night).find((d) => d.dow === 6)!;
+    expect(smooth.sales).toBe(300_000);
+    expect(smooth.hours[25]!.sales).toBeGreaterThan(0);
+  });
+  it('needs people until closing and covers them with shifts that run past midnight', () => {
+    const sat = forecastWeek(nightHistory, '2026-12-07', night, { smooth: false }).find(
+      (d) => d.dow === 6,
+    )!;
+    const need = suggestedPerHour(sat, [rule({ minPeople: 1, billsPerPerson: 4 })], night).waiter!;
+    expect(need).toHaveLength(26);
+    expect(need[16]).toBe(0);
+    expect(need[17]).toBe(1);
+    expect(need[18]).toBe(2);
+    expect(need[25]).toBe(1);
+    const blocks = coverShifts(need, night.openHour, night.closeHour, 4, 9);
+    const cov = coverage(blocks, 26);
+    for (let h = 17; h < 26; h++) expect(cov[h]!).toBeGreaterThanOrEqual(need[h]!);
+    expect(Math.max(...blocks.map((b) => b.end))).toBe(26);
+    // a block ending at slot 26 is saved as 02:00 the next calendar morning
+    expect(bkkIso('2026-12-12', 26)).toBe('2026-12-13T02:00:00+07:00');
+  });
+  it('counts planned shifts after midnight for the business day that opened them', () => {
+    const shifts = [
+      { staffId: 'a', startsAt: '2026-12-12T22:00:00+07:00', endsAt: '2026-12-13T02:00:00+07:00' },
+    ];
+    const p = plannedPerHour(shifts, '2026-12-12', () => 'waiter', 26);
+    expect(p.waiter).toHaveLength(26);
+    expect(p.waiter!.slice(21, 26)).toEqual([0, 1, 1, 1, 1]);
+    expect(p.waiter![25]).toBe(1);
+    // the week's hours count a shift that starts at 00:30 for Saturday when the shop closes at 02:00
+    const late = [
+      { staffId: 'a', startsAt: '2026-12-13T00:30:00+07:00', endsAt: '2026-12-13T01:30:00+07:00' },
+    ];
+    expect(plannedHoursByRole(late, ['2026-12-12'], () => 'waiter', 2).waiter).toBe(1);
+    expect(plannedHoursByRole(late, ['2026-12-12'], () => 'waiter').waiter).toBeUndefined();
   });
 });

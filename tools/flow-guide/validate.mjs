@@ -2,7 +2,7 @@
 // `node tools/flow-guide/validate.mjs`). Errors stop the build; the list says flow code + node number.
 //
 // Checks: unique codes; nodes numbered 1..n without gaps across the parts of a flow; every `to` points at a node of the
-// same part; lanes and kinds from the vocabulary; every node except an end has an exit; a decision has ≥ 2 labelled exits;
+// any part (a jump to another part is tagged "↳ N"); lanes and kinds from the vocabulary; every node except an end has an exit; a decision has ≥ 2 labelled exits;
 // a link node names an existing flow (or a planned one, planned.mjs); related codes exist; every route named in a `screen`
 // exists in the apps (routers, nav.ts, guest page paths, Vercel Functions under apps/pos/api).
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
@@ -147,7 +147,7 @@ export function validate(flows, planned, known = knownRoutes()) {
         all.set(n.n, { node: n, part: pi });
       }
     });
-    for (const [num, { node: n, part }] of all) {
+    for (const [num, { node: n }] of all) {
       const at = `node ${num}`;
       if (!LANE_IDS.includes(n.lane)) err(f, `${at}: unknown lane "${n.lane}"`);
       if (!KINDS[n.kind]) err(f, `${at}: unknown kind "${n.kind}"`);
@@ -163,8 +163,7 @@ export function validate(flows, planned, known = knownRoutes()) {
       for (const x of to) {
         const target = all.get(x.n);
         if (!target) err(f, `${at}: "to" ${x.n} does not exist`);
-        else if (target.part !== part)
-          err(f, `${at}: "to" ${x.n} is in another part (end the part instead)`);
+        // an exit into another part is allowed: the diagram tags the node "↳ N", the table names the step
         if (x.n === num) err(f, `${at}: points at itself`);
       }
       if (n.kind === 'link') {

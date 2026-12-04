@@ -48,6 +48,8 @@ export function layout(part, pl, textH, labelW) {
   const width = colW * lanes.length;
   const col = (lane) => lanes.indexOf(lane);
   const byNum = new Map(part.nodes.map((n) => [n.n, n]));
+  // an exit into another part of the same flow is not drawn as an arrow: the node gets a small "↳ step N" tag
+  const exits = (n) => exitsOf(n).filter((x) => byNum.has(x.n));
   const sizeOf = new Map(pl.nodes.map((x) => [x.n, x]));
 
   // node sizes
@@ -70,11 +72,10 @@ export function layout(part, pl, textH, labelW) {
     let r = rows.length;
     if (prev) {
       const pr = rowOf.get(prev.n);
-      const linked =
-        exitsOf(prev).some((x) => x.n === n.n) || exitsOf(n).some((x) => x.n === prev.n);
+      const linked = exits(prev).some((x) => x.n === n.n) || exits(n).some((x) => x.n === prev.n);
       const inRow = rows[pr];
       const free = !inRow.some((m) => boxes.get(m).col === col(n.lane));
-      const preds = part.nodes.filter((m) => exitsOf(m).some((x) => x.n === n.n));
+      const preds = part.nodes.filter((m) => exits(m).some((x) => x.n === n.n));
       const predsAbove = preds.every(
         (m) => m.n === prev.n || (rowOf.has(m.n) && rowOf.get(m.n) < pr),
       );
@@ -93,7 +94,7 @@ export function layout(part, pl, textH, labelW) {
         !between &&
         predsAbove &&
         // only two branches of one decision sit side by side
-        preds.some((m) => m.kind === 'decision' && exitsOf(m).some((x) => x.n === prev.n)) &&
+        preds.some((m) => m.kind === 'decision' && exits(m).some((x) => x.n === prev.n)) &&
         n.kind !== 'decision' &&
         prev.kind !== 'decision'
       )
@@ -199,7 +200,7 @@ export function layout(part, pl, textH, labelW) {
   for (const n of part.nodes) {
     const b = boxes.get(n.n);
     const used = new Set();
-    const sides = exitsOf(n).map((x) => {
+    const sides = exits(n).map((x) => {
       const t = boxes.get(x.n);
       if (t.row === b.row) return t.col > b.col ? 'right' : 'left';
       if (n.kind !== 'decision') return 'down';
@@ -224,7 +225,7 @@ export function layout(part, pl, textH, labelW) {
 
   for (const n of part.nodes) {
     const sb = boxes.get(n.n);
-    exitsOf(n).forEach((x, k) => {
+    exits(n).forEach((x, k) => {
       const tb = boxes.get(x.n);
       const side = exitSides.get(n.n)[k];
       const P = anchor(sb, side);
@@ -372,6 +373,17 @@ export function layout(part, pl, textH, labelW) {
     labels.push({ text: e.label, x: s.cx - w / 2, y: s.cy - h / 2, w, h });
   }
 
+  // exits into another part: a tag under the node naming the step it continues at
+  const jumps = [];
+  for (const n of part.nodes) {
+    const away = exitsOf(n).filter((x) => !byNum.has(x.n));
+    if (!away.length) continue;
+    const b = boxes.get(n.n);
+    const text = `↳ ${away.map((x) => x.n).join(', ')}`;
+    const w = labelW(text) + 12;
+    jumps.push({ text, x: b.cx - w / 2, y: b.y + b.h + 3, w, h: 15 });
+  }
+
   return {
     lanes,
     colW,
@@ -380,6 +392,7 @@ export function layout(part, pl, textH, labelW) {
     boxes,
     edges,
     labels,
+    jumps,
     byNum,
     unrouted: edges.filter((e) => !e.ok).length,
   };
@@ -460,7 +473,7 @@ const esc = (s) =>
 
 /** Draw the laid-out part. `nodeHtml(node)` = the inner HTML of a node's text block; `colors` = lane colours; `tk` = tokens. */
 export function svg(L, nodeHtml, colors, tk) {
-  const { lanes, colW, width, height, boxes, edges, labels, byNum } = L;
+  const { lanes, colW, width, height, boxes, edges, labels, jumps = [], byNum } = L;
   const o = [];
   o.push(
     `<svg class="swim" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">`,
@@ -490,6 +503,12 @@ export function svg(L, nodeHtml, colors, tk) {
     o.push(
       `<rect x="${lb.x}" y="${lb.y}" width="${lb.w}" height="${lb.h}" rx="7.5" fill="${tk.surface}" stroke="${tk['danger-fg']}" stroke-width="0.8"/>`,
       `<text x="${lb.x + lb.w / 2}" y="${lb.y + 10.6}" text-anchor="middle" class="lb" fill="${tk['danger-fg']}">${esc(lb.text)}</text>`,
+    );
+  }
+  for (const j of jumps) {
+    o.push(
+      `<rect x="${j.x}" y="${j.y}" width="${j.w}" height="${j.h}" rx="7.5" fill="${tk.surface}" stroke="${tk.primary}" stroke-width="0.8"/>`,
+      `<text x="${j.x + j.w / 2}" y="${j.y + 10.6}" text-anchor="middle" class="lb" fill="${tk.primary}">${esc(j.text)}</text>`,
     );
   }
   for (const [num, b] of boxes) {

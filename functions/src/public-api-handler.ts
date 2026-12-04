@@ -1,4 +1,5 @@
-// Vercel Functions of the integration hub: GET /api/v1/sales?from=&to=  and  GET /api/v1/menu, both read-only, both with `Authorization: Bearer bk_…`.
+// Vercel Functions of the integration hub: GET /api/v1/sales?from=&to=, GET /api/v1/menu and GET /api/v1/daily?date= (the holding-company
+// portal feed, migration 106: one versioned summary per shop for that Bangkok day), all read-only, all with `Authorization: Bearer bk_…`.
 // The key is looked up by its SHA-256 (only the hash is stored); the database checks that the owner switched the hub on and that the key is not revoked.
 import { createHash } from 'node:crypto';
 import { readServerEnv } from './env.js';
@@ -20,7 +21,7 @@ export type PublicApiDeps = { fetchImpl?: typeof fetch };
 
 export async function publicApiResponse(
   request: Request,
-  what: 'sales' | 'menu',
+  what: 'sales' | 'menu' | 'daily',
   env: Env = process.env,
   deps: PublicApiDeps = {},
 ): Promise<Response> {
@@ -45,6 +46,20 @@ export async function publicApiResponse(
       return r.ok ? reply({ items: r.data }) : reply({ error: 'server_error' }, 502);
     }
     const u = new URL(request.url);
+    if (what === 'daily') {
+      const date = u.searchParams.get('date') ?? '';
+      if (!DAY.test(date)) return reply({ error: 'invalid_date' }, 422);
+      const r = await rpc(f, supabaseUrl, serviceRoleKey, 'api_daily', {
+        p_org: o.org_id,
+        p_date: date,
+      });
+      if (!r.ok)
+        return reply(
+          { error: r.code === '22023' ? 'invalid_date' : 'server_error' },
+          r.code === '22023' ? 422 : 502,
+        );
+      return reply({ date, shops: r.data, currency: 'THB', unit: 'satang' });
+    }
     const from = u.searchParams.get('from') ?? '';
     const to = u.searchParams.get('to') ?? '';
     if (!DAY.test(from) || !DAY.test(to)) return reply({ error: 'invalid_range' }, 422);

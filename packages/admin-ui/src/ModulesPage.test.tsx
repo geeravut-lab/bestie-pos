@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MODULE_IDS } from '@bestie/core';
 import { I18nProvider } from '@bestie/i18n';
 import type { PageContext } from '@bestie/auth';
 import { ModulesPage } from './ModulesPage';
@@ -42,7 +43,8 @@ describe('<ModulesPage>', () => {
     await screen.findByRole('heading', { name: 'Modules' });
     expect((sw('Appointments & online booking') as HTMLInputElement).checked).toBe(true);
     expect((sw('Kitchen display') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getAllByRole('switch')).toHaveLength(42);
+    // one switch per module of the registry (a new module adds a switch by itself)
+    expect(screen.getAllByRole('switch')).toHaveLength(MODULE_IDS.length);
   });
 
   it('switching a module on saves ONLY the difference from the profile default, and auto-enables what it needs', async () => {

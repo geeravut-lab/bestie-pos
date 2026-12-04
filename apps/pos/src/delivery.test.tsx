@@ -174,4 +174,79 @@ describe('<OrderDelivery>', () => {
     expect(screen.getByText(/No platform yet/)).toBeTruthy();
     expect(screen.getByText('Saving delivery details needs the internet.')).toBeTruthy();
   });
+  it('records the shop-paid promotion and campaign once the platform is saved', async () => {
+    const db = fakeDb({});
+    const reload = vi.fn();
+    const linked = { platformId: 'p2', ref: 'GF-77', name: null, phone: null, address: null };
+    wrap(
+      <OrderDelivery
+        ctx={ctx(db.client)}
+        orderId="o1"
+        bill={bill({
+          info: linked,
+          money: { promo: 0, fees: 300, campaign: null, handedOverAt: null, rider: null },
+        })}
+        reload={reload}
+        online
+      />,
+    );
+    await userEvent.type(screen.getByLabelText('Shop-paid promotion (baht)'), '20.50');
+    await userEvent.type(screen.getByLabelText('Campaign tag (optional)'), 'XMAS');
+    await userEvent.click(screen.getByRole('button', { name: 'Save the promotion' }));
+    await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'set_delivery_money')).toBe(true));
+    expect(db.rpcs.find((r) => r.fn === 'set_delivery_money')!.args).toEqual({
+      p: { order_id: 'o1', promo: 2050, fees: 300, campaign: 'XMAS' },
+    });
+    expect(reload).toHaveBeenCalled();
+  });
+  it('stamps the handover to the rider, and then only shows when it happened', async () => {
+    const db = fakeDb({});
+    const linked = { platformId: 'p2', ref: 'GF-77', name: null, phone: null, address: null };
+    wrap(
+      <OrderDelivery
+        ctx={ctx(db.client)}
+        orderId="o1"
+        bill={bill({ info: linked })}
+        reload={() => {}}
+        online
+      />,
+    );
+    await userEvent.type(screen.getByLabelText('Rider name or code (optional)'), 'Bike 12');
+    await userEvent.click(screen.getByRole('button', { name: 'Handed to the rider' }));
+    await waitFor(() => expect(db.rpcs.some((r) => r.fn === 'stamp_delivery_handover')).toBe(true));
+    expect(db.rpcs.find((r) => r.fn === 'stamp_delivery_handover')!.args).toEqual({
+      p: { order_id: 'o1', rider: 'Bike 12' },
+    });
+    cleanup();
+    wrap(
+      <OrderDelivery
+        ctx={ctx(db.client)}
+        orderId="o1"
+        bill={bill({
+          info: linked,
+          money: {
+            promo: 0,
+            fees: 0,
+            campaign: null,
+            handedOverAt: '2026-12-04T05:00:00Z',
+            rider: 'Bike 12',
+          },
+        })}
+        reload={() => {}}
+        online
+      />,
+    );
+    expect(screen.getByText(/Handed to the rider at .* Bike 12/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Handed to the rider' })).toBeNull();
+  });
+  it('the promotion and handover wait for the platform to be saved', () => {
+    const db = fakeDb({});
+    wrap(
+      <OrderDelivery ctx={ctx(db.client)} orderId="o1" bill={bill()} reload={() => {}} online />,
+    );
+    expect(screen.getByText('Pick the platform and save it first.')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Handed to the rider' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
 });

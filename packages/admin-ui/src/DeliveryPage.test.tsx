@@ -103,6 +103,28 @@ describe('<DeliveryPage>', () => {
     });
   });
 
+  it('shows campaign results and the statements section (round 6)', async () => {
+    const d = db({
+      delivery_campaign_report: {
+        data: [
+          {
+            platform_id: 'p2',
+            name: 'Grab',
+            campaign: 'XMAS',
+            bills: 1,
+            gross: 20000,
+            promo: 2000,
+            net: 12500,
+          },
+        ],
+      },
+    });
+    wrap(<DeliveryPage ctx={ctx(d.client)} />);
+    expect(await screen.findByText('XMAS')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Platform statements' })).toBeTruthy();
+    expect(screen.getByText(/Net = sales − commission/)).toBeTruthy();
+  });
+
   it('adds a platform with the commission in basis points', async () => {
     const d = db();
     wrap(<DeliveryPage ctx={ctx(d.client)} />);

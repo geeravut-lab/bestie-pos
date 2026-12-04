@@ -32,6 +32,7 @@ export function HubPage({ ctx }: { ctx: PageContext }) {
   const { t, lang } = useI18n();
   const [today] = useState(() => bangkokDate(Date.now()));
   const [keyName, setKeyName] = useState('');
+  const [keyDaily, setKeyDaily] = useState(false);
   const [shownKey, setShownKey] = useState<string | null>(null);
   const [hookUrl, setHookUrl] = useState('');
   const [events, setEvents] = useState<string[]>(['order.paid']);
@@ -77,12 +78,17 @@ export function HubPage({ ctx }: { ctx: PageContext }) {
     setShownKey(null);
     if (!keyName.trim()) return setMsg({ kind: 'error', text: t.hubInvalid });
     const r = await ctx.client.rpc('create_api_key', {
-      p: { org_id: ctx.orgId, name: keyName.trim() },
+      p: {
+        org_id: ctx.orgId,
+        name: keyName.trim(),
+        scopes: keyDaily ? ['sales', 'menu', 'daily'] : ['sales', 'menu'],
+      },
     });
     const k = (r.data ?? {}) as { key?: string };
     if (r.error || !k.key) return fail(r.error?.code);
     setShownKey(k.key);
     setKeyName('');
+    setKeyDaily(false);
     reload();
   };
   const revoke = async (id: string) => {
@@ -178,7 +184,24 @@ export function HubPage({ ctx }: { ctx: PageContext }) {
             onChange={(e) => setKeyName(e.target.value)}
           />
         </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={keyDaily}
+            onChange={(e) => setKeyDaily(e.target.checked)}
+          />{' '}
+          {t.hubScopeDaily}
+        </label>
         <AsyncButton onClick={createKey}>{t.hubKeyCreate}</AsyncButton>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => ctx.navigate('/portal')}
+          >
+            {t.pfLink}
+          </button>
+        </div>
       </section>
 
       <section className="card admin-card" aria-label={t.hubHooks}>

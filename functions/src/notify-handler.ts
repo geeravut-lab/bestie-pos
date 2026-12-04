@@ -5,6 +5,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readServerEnv } from './env.js';
 import { sendGuestReminders, sendTourReminders } from './guest-reminders.js';
 import { deliverMarketing, deliverWebhooks } from './growth-deliver.js';
+import { deliverPortal } from './portal-deliver.js';
 import { postPmsCharges } from './pms-sync.js';
 import { lineConfig } from './line-handler.js';
 import { callRpc, createSupabaseNotifyStore, deliverQueue } from './notify-deliver.js';
@@ -110,6 +111,18 @@ export async function notifyTickResponse(
     const pnlNotices = tidyHourNow(now)
       ? await callRpc(supabaseUrl, serviceRoleKey, 'pnl_daily_notices', {}, f).catch(() => 0)
       : 0;
+    // 06:00: a fridge that got fewer readings than it should yesterday tells the managers (once per fridge and day)
+    const fridgeMissed = tidyHourNow(now)
+      ? await callRpc(supabaseUrl, serviceRoleKey, 'fridge_missed_check', {}, f).catch(() => 0)
+      : 0;
+    // a fridge alert nobody acknowledged within 30 minutes goes to the owners (once per alert)
+    const fridgeEscalated = await callRpc(
+      supabaseUrl,
+      serviceRoleKey,
+      'fridge_escalate',
+      {},
+      f,
+    ).catch(() => 0);
     const cfg = lineConfig(env);
     // guests who booked online and left a LINE / e-mail contact get one reminder shortly before the appointment
     const guests = await sendGuestReminders({
@@ -137,6 +150,13 @@ export async function notifyTickResponse(
     const webhooks = await deliverWebhooks({ supabaseUrl, serviceRoleKey, fetchImpl: f }).catch(
       () => ({ claimed: 0, sent: 0, failed: 0 }),
     );
+    // the holding-company portal feed: new versions of closed days (hourly) and the signed pushes that are due (every tick)
+    const portal = await deliverPortal({
+      supabaseUrl,
+      serviceRoleKey,
+      snapshot: new Date(now).getUTCMinutes() < 15,
+      fetchImpl: f,
+    }).catch(() => ({ queued: 0, claimed: 0, sent: 0, failed: 0 }));
     const delivery = cfg
       ? await deliverQueue({
           store: deps.store ?? createSupabaseNotifyStore(supabaseUrl, serviceRoleKey, f),
@@ -196,6 +216,9 @@ export async function notifyTickResponse(
       insights: typeof insights === 'number' ? insights : 0,
       stockNotices: typeof stockNotices === 'number' ? stockNotices : 0,
       pnlNotices: typeof pnlNotices === 'number' ? pnlNotices : 0,
+      fridgeMissed: typeof fridgeMissed === 'number' ? fridgeMissed : 0,
+      fridgeEscalated: typeof fridgeEscalated === 'number' ? fridgeEscalated : 0,
+      portal,
       guestReminders: guests,
       tourReminders: tourGuests,
       marketing,

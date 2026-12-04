@@ -56,7 +56,16 @@ export type DeliveryReportRow = {
   bills: number;
   gross: number;
   commission: number;
+  /** what the shop funded of the platform's promotions (migration 106) */
+  promo: number;
+  /** other fees the platform took */
+  fees: number;
+  /** gross − commission − promo − fees */
   net: number;
+  /** bills handed to a rider with a stamp */
+  handed: number;
+  /** average minutes from food ready to the rider (null when nothing was stamped) */
+  waitMin: number | null;
   paidOut: number;
   owed: number;
 };
@@ -77,7 +86,11 @@ export function parseDeliveryReport(v: unknown): DeliveryReportRow[] {
       bills: num(o.bills),
       gross: num(o.gross),
       commission: num(o.commission),
+      promo: num(o.promo),
+      fees: num(o.fees),
       net: num(o.net),
+      handed: num(o.handed),
+      waitMin: o.wait_min === null || o.wait_min === undefined ? null : num(o.wait_min),
       paidOut: num(o.paid_out),
       owed: num(o.owed),
     });
@@ -88,17 +101,30 @@ export function parseDeliveryReport(v: unknown): DeliveryReportRow[] {
 /** The totals of a report (every platform together). */
 export function deliveryTotals(
   rows: readonly DeliveryReportRow[],
-): Omit<DeliveryReportRow, 'platformId' | 'name' | 'code' | 'commissionBps'> {
+): Omit<DeliveryReportRow, 'platformId' | 'name' | 'code' | 'commissionBps' | 'waitMin'> {
   return rows.reduce(
     (t, r) => ({
       bills: t.bills + r.bills,
       gross: t.gross + r.gross,
       commission: t.commission + r.commission,
+      promo: t.promo + r.promo,
+      fees: t.fees + r.fees,
       net: t.net + r.net,
+      handed: t.handed + r.handed,
       paidOut: t.paidOut + r.paidOut,
       owed: t.owed + r.owed,
     }),
-    { bills: 0, gross: 0, commission: 0, net: 0, paidOut: 0, owed: 0 },
+    {
+      bills: 0,
+      gross: 0,
+      commission: 0,
+      promo: 0,
+      fees: 0,
+      net: 0,
+      handed: 0,
+      paidOut: 0,
+      owed: 0,
+    },
   );
 }
 

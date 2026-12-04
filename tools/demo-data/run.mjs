@@ -62,6 +62,8 @@ const STEP_FILES = {
   stockops: () => ['00_helpers.sql', 'r3_stock_ops.sql'],
   // restaurant ops round 3: shop expenses, targets, time-clock days for the incentive pool (needs migration 102); safe to run again
   pnl: () => ['00_helpers.sql', 'r4_pnl.sql'],
+  // restaurant ops round 6: the fridge log (two fridges, a week of readings, one alert acknowledged), two more LINE MAN orders with a promotion, handover stamps and an imported statement, the holding-company feed (switched off) (needs migration 106); safe to run again
+  ops6: () => ['00_helpers.sql', '20_sim_helpers.sql', 'r7_fridge_delivery.sql'],
   cleanup: () => ['00_helpers.sql', ...files('9')],
 };
 

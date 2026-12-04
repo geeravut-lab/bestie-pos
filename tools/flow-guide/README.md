@@ -15,14 +15,14 @@ Needs `pnpm install` (fonts IBM Plex Sans Thai + Inter from `node_modules/.pnpm`
 
 | File | What it is |
 | --- | --- |
-| `flows/*.mjs` | The flows. Each file exports `FLOWS`; every file in the folder is loaded, flows are sorted by code. |
+| `flows/*.mjs` | The flows. Each file exports `FLOWS`; every file in the folder is loaded. One file per business type: `front.mjs` `back.mjs` `system.mjs` `ops.mjs` (restaurant / café, R), `salon-spa.mjs` (SP), `retail.mjs` (RT), `karaoke.mjs` (KR), `resort.mjs` (RS), `tours.mjs` (TR). |
 | `planned.mjs` | Codes of flows of a later round that a flow may already link to (`flow:` of a link node, `related`). |
-| `vocab.mjs` | Lanes (who acts, column order, colour recipe), node kinds, business types. |
+| `vocab.mjs` | Lanes (who acts, column order, colour recipe), node kinds, business types, and `SECTIONS`: the code letters of each business-type section in reading order (cover, table of contents, flow order and appendix B follow it). |
 | `theme.mjs` | Reads the colour tokens from `packages/ui/src/theme.css` (no colour is typed in the generator). |
 | `layout.mjs` | Swimlane layout (rows, columns) and orthogonal arrow routing, SVG drawing. |
 | `paginate.mjs` | Runs in Chromium: measures text, lays blocks on fixed A4 pages, page numbers, TOC numbers. |
 | `validate.mjs` | The checks below; also knows every route of the apps. |
-| `content.mjs` | Fixed text: cover, how to read, appendix notes. |
+| `content.mjs` | Fixed text: cover, how to read, appendix notes, `BASE_FLOWS` (the restaurant / café flows every other type uses as they are, listed per type in appendix B). |
 
 ## A flow
 
@@ -39,6 +39,8 @@ Needs `pnpm install` (fonts IBM Plex Sans Thai + Inter from `node_modules/.pnpm`
 }
 ```
 
+- Codes: section letters + two digits (`R12`, `SP03`, `RT01`); the document is ordered by section, then by number. In
+  service shops the front desk and the stylist / therapist are the `cashier` lane, retail stock work the `stock` lane.
 - Lanes: `guest cashier waiter kitchen manager owner stock platform system external`. Kinds: `start step decision system link end`.
 - Node numbers run 1..n across the parts of a flow; `to` points at a node of the SAME part (end a part with an end node
   "ไปแผนภาพ 2" instead of an arrow into the next part). Every decision exit has a label.
@@ -49,7 +51,7 @@ Needs `pnpm install` (fonts IBM Plex Sans Thai + Inter from `node_modules/.pnpm`
 
 ## Checks (`validate.mjs`)
 
-Unique codes · nodes numbered without gaps · `to` targets exist in the part · lanes / kinds / business types from the
+Unique codes · code letters are a section of `SECTIONS` (R, SP, RT, KR, RS, TR) · nodes numbered without gaps · `to` targets exist in the part · lanes / kinds / business types from the
 vocabulary · every non-end node has an exit, ends have none · decisions have ≥ 2 labelled exits · link nodes name an
 existing or planned flow · related codes exist · every route in `screen` exists (`ctx.path === '…'` in the routers, nav.ts
 items, path regexes of guest pages, files under `apps/pos/api`).

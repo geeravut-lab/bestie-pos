@@ -409,6 +409,25 @@ describe('<OrderPage>', () => {
     expect((await getOrder(ID))?.lines).toHaveLength(1);
   });
 
+  it('a handheld scanner with the search closed shows its answer above the bottom row', async () => {
+    bindTablet();
+    await seed();
+    mount();
+    await screen.findByRole('button', { name: /Pad Thai/ });
+    const wedge = (code: string) => {
+      for (const key of [...code, 'Enter'])
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+    wedge('pad-0001');
+    await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(1));
+    const toast = () => document.querySelector('.till-scan-toast');
+    await waitFor(() => expect(toast()?.textContent).toContain('Added: Pad Thai · code pad-0001'));
+    wedge('NOPE-9999');
+    await waitFor(() =>
+      expect(toast()?.textContent).toContain('No item has the barcode NOPE-9999.'),
+    );
+  });
+
   it('a variant barcode adds the item with that option chosen and priced in', async () => {
     bindTablet();
     await seed();

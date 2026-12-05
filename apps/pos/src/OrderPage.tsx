@@ -221,6 +221,13 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
 
   const [scan, setScan] = useState('');
   const [scanNote, setScanNote] = useState<{ kind: 'info' | 'success'; text: string } | null>(null);
+  // a handheld scanner's answer also shows above the bottom row (the search drawer is closed then); it fades after 6 s
+  const [wedgeToast, setWedgeToast] = useState(false);
+  useEffect(() => {
+    if (!wedgeToast || !scanNote) return;
+    const id = window.setTimeout(() => setWedgeToast(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [wedgeToast, scanNote]);
   const scanBox = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState<{ item: Item; groups: OrderGroupInput[] } | null>(null);
   const [paying, setPaying] = useState(false);
@@ -392,6 +399,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
 
   // A barcode scanner types the code and presses Enter; the same box works for typing a code by hand. Works offline (the cached menu).
   const doScan = async (typed?: string) => {
+    if (typed === undefined) setWedgeToast(false);
     const code = (typed ?? scan).trim();
     setScan('');
     setScanNote(null);
@@ -608,7 +616,14 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
   return (
     <div className="till" data-panel={panelOpen ? 'open' : 'closed'}>
       <DisplayFeed msg={displayMsg} />
-      {canEdit ? <ScannerWedge onCode={(c) => void doScan(c)} /> : null}
+      {canEdit ? (
+        <ScannerWedge
+          onCode={(c) => {
+            setWedgeToast(true);
+            void doScan(c);
+          }}
+        />
+      ) : null}
       <header className="till-bar">
         <BarButton
           icon="back"
@@ -835,6 +850,13 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
         </aside>
       </div>
 
+      {scanNote && wedgeToast && tool !== 'search' ? (
+        // a handheld scanner works with the search closed: its answer (item + code, or the code not found) shows here,
+        // above the bottom row, so a scan is never silent (5 Dec 2026)
+        <div className="till-scan-toast">
+          <Notice kind={scanNote.kind}>{scanNote.text}</Notice>
+        </div>
+      ) : null}
       {actionRow('till-paybar')}
 
       <TillDrawer open={tool === 'search'} title={t.tillSearch} onClose={close} wide>
@@ -863,7 +885,16 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             }}
           />
           {scanNote ? <Notice kind={scanNote.kind}>{scanNote.text}</Notice> : null}
-          {canEdit ? <ScanButton field={t.scanLabel} continuous onCode={(c) => doScan(c)} /> : null}
+          {canEdit ? (
+            <ScanButton
+              field={t.scanLabel}
+              continuous
+              onCode={(c) => {
+                setWedgeToast(false);
+                return doScan(c);
+              }}
+            />
+          ) : null}
         </form>
         <SearchResults
           items={menu.items.filter((i) => cats.some((c) => c.id === i.category_id))}

@@ -74,6 +74,12 @@ const { job, scrollToLoc } = require('./ops-lib.cjs');
         await page.keyboard.press('Escape');
         await page.waitForTimeout(1200);
         await snap('f06-retail-order');
+        // a handheld scanner types the code + Enter with the search closed: the answer shows above the bottom row
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.keyboard.type('SUN-0001', { delay: 15 });
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(900);
+        await snap('s-till-wedge');
       });
     },
   );

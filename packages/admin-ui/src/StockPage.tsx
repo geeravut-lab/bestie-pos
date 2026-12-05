@@ -772,6 +772,7 @@ function ItemsTab({
             prepLines={d.prepLines}
             canEdit={canEdit}
             money={money}
+            shop={d.shop}
             onClose={closePanel}
             onDone={saved}
             onOpenDish={(dish) => onOpenDish(dish, detailItem.id)}
@@ -799,11 +800,10 @@ function ItemsTab({
           packs={d.packs}
           {...(receive.pack ? { initialPack: receive.pack } : {})}
           money={money}
+          shop={d.shop}
           onClose={closePanel}
-          onDone={() => {
-            closePanel();
-            done();
-          }}
+          onDone={closePanel}
+          onSaved={saved}
           fail={fail}
         />
       );
@@ -1262,6 +1262,7 @@ function ItemsTab({
           ctx={ctx}
           storeId={storeId}
           items={d.items}
+          shop={d.shop}
           onClose={() => setBatch(false)}
           onDone={done}
         />

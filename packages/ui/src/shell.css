@@ -2460,6 +2460,63 @@ fieldset.form-row > legend {
 .label-copies {
   width: 5rem;
 }
+/* lot labels (5 Dec 2026): the date the lot came in is the biggest thing, so the kitchen takes the oldest first */
+.lot-label .price-label-name {
+  font-size: 3.2mm;
+  max-height: 7.4mm;
+}
+.lot-label-date {
+  font-size: 4.2mm;
+  line-height: 1.1;
+}
+.lot-label-date strong {
+  font-weight: 800;
+}
+.lot-label-line {
+  font-size: 2.6mm;
+}
+.lot-label .barcode-svg {
+  height: 6mm;
+}
+.lot-label-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.lot-label-box > summary {
+  cursor: pointer;
+  margin: 0.5rem 0;
+}
+.lot-batch-list {
+  margin: 0.25rem 0 0.75rem;
+  padding-inline-start: 1.2rem;
+}
+.lot-ref,
+.lot-ref .badge {
+  white-space: nowrap;
+}
+tr.lot-first > td:first-child {
+  border-inline-start: 3px solid var(--bp-gold);
+}
+.lot-report {
+  margin-top: 1.5rem;
+}
+/* many columns: one line per cell, the table scrolls sideways inside its wrapper instead of squeezing */
+.lot-report-table th,
+.lot-report-table td {
+  white-space: nowrap;
+}
+.lot-report-item th,
+.lot-report-item td {
+  background: var(--bp-bg);
+}
+.lot-report-item th {
+  text-align: start;
+}
+.lot-expired {
+  color: var(--bp-danger-fg);
+  font-weight: 700;
+}
 .count-sheet {
   color: var(--bp-ink);
   font-size: 11pt;

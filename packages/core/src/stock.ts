@@ -219,6 +219,8 @@ export type StockLot = {
   supplierId: string | null;
   /** A place (cost centre) holding the lot; null = the shop's main store. */
   placeId?: string | null;
+  /** The lot code typed at goods in (the supplier's lot / batch number), if any. */
+  code?: string | null;
 };
 
 /** What the lots on hand are worth and their weighted cost per 1,000 (null when the shelf is empty). */
@@ -403,6 +405,7 @@ export function parseStockLots(raw: unknown): StockLot[] {
       packId: typeof r.pack_id === 'string' ? r.pack_id : null,
       supplierId: typeof r.supplier_id === 'string' ? r.supplier_id : null,
       placeId: typeof r.place_id === 'string' ? r.place_id : null,
+      code: typeof r.code === 'string' && r.code.trim() ? r.code.trim() : null,
     }));
 }
 

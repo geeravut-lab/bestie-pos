@@ -103,3 +103,4 @@ export * from './addonsRatings';
 export * from './rateLink';
 export * from './fridgeKpi';
 export * from './barcodeLookup';
+export * from './lotReport';

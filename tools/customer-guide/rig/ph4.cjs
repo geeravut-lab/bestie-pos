@@ -10,8 +10,8 @@ const { login } = require('./st3.cjs');
   });
   await page.goto(BASE + '/customers');
   await page.waitForTimeout(2200);
-  await page.getByLabel('ค้นหาสมาชิก').fill('Anna Berg');
-  await page.getByRole('button', { name: 'ค้นหา' }).click();
+  await page.getByRole('textbox', { name: 'ค้นหาสมาชิก' }).fill('Anna Berg');
+  await page.getByRole('button', { name: 'ค้นหา', exact: true }).click();
   await page.waitForTimeout(1200);
   await shot(page, 'z01-search');
   await page

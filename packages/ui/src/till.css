@@ -432,6 +432,20 @@
 .till {
   --till-paybar-h: calc(3.9rem + env(safe-area-inset-bottom));
 }
+.till-scan-toast {
+  position: fixed;
+  /* over the menu, never over the bill column of a landscape till */
+  left: max(0.75rem, env(safe-area-inset-left));
+  bottom: calc(var(--till-paybar-h) + 0.5rem);
+  z-index: 60;
+  width: min(30rem, calc(100vw - 1.5rem));
+  box-shadow: var(--bp-shadow-lift);
+  border-radius: 0.6rem;
+  pointer-events: none;
+}
+.till-scan-toast .notice {
+  margin: 0;
+}
 .till-paybar {
   position: relative;
   z-index: 51;

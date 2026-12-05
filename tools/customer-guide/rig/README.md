@@ -54,3 +54,11 @@ normal and of a blind plan (`window.print` is stubbed; the sheet's HTML is shown
 Shrink `n-reorder-btn`, `n-reorder-draft`, `n-count-plans` to `tools/staff-guide/shots` (900 px, quality 76) and crop
 `n-count-print` / `n-count-print-blind` to 1.9 : 1 from the top before shrinking, then run
 `node tools/quick-guides/build-staff.mjs`. The page also uses `n-stock-sister` from `ops-new.cjs`.
+
+## Lot labels and stock by lot (5 Dec 2026)
+
+`node lot-shots.cjs` (helper `sg.cjs`, account `stockkeeper.demo`, tablet) writes `l-lot-table`, `l-lot-label-settings`,
+`l-lot-labels`, `l-receive-saved` (it books one goods in of prawns on the local demo), `l-lot-report` and
+`l-lot-report-find` to `/tmp/cm/sg`; shrink to 900 px JPEGs (quality 78) in `tools/staff-guide/shots`, then run
+`node tools/staff-guide/build.mjs`, `node tools/e2e-guide/build.mjs` and `node tools/accounts-guide/build.mjs`.
+

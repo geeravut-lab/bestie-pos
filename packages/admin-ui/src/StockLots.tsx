@@ -4,6 +4,8 @@ import {
   formatPctX10,
   inputUnitsFor,
   localizedName,
+  fifoOrder,
+  lotRef,
   lotsOnHand,
   normalizeBarcode,
   packReceipt,
@@ -20,6 +22,8 @@ import { AsyncButton, Spinner, ScanButton } from '@bestie/ui';
 import { Notice } from '@bestie/auth';
 import type { PageContext } from '@bestie/auth';
 import { bigUnit, fromCost1000, tx } from './stockInput';
+import { LotLabelOptions, useLotLabels } from './LotLabels';
+import type { LotLabel } from './LotLabels';
 import { useRemote } from './useRemote';
 
 type MenuRow = { id: string; name: { th: string; en?: string } };
@@ -44,6 +48,8 @@ const qtyText = (t: Record<string, string>, q: number, unit: StockItem['unit']) 
 /** Goods in by pack (or by base units) with what was paid: the database converts and makes a lot (restaurant plan round 1a). */
 export function ReceiveForm({
   ctx,
+  shop,
+  onSaved,
   item,
   packs,
   initialPack,
@@ -57,8 +63,12 @@ export function ReceiveForm({
   packs: StockPack[];
   initialPack?: string;
   money: (n: number) => string;
+  /** the shop's name, printed on the lot label */
+  shop?: string;
   onClose: () => void;
   onDone: () => void;
+  /** after a save the form stays open with the lot label to print; without it the form closes (onDone) */
+  onSaved?: () => void;
   fail: (code?: string) => void;
 }) {
   const { t, lang } = useI18n();
@@ -72,6 +82,8 @@ export function ReceiveForm({
   const [lotCode, setLotCode] = useState('');
   const [bad, setBad] = useState(false);
   const [clientId] = useState(() => crypto.randomUUID());
+  const [savedLot, setSavedLot] = useState<LotLabel | null>(null);
+  const labels = useLotLabels(shop ?? '', 1);
   const picked = mine.find((p) => p.id === pack);
   const paidSatang = parsePriceInput(paid);
   const n = /^\d{1,6}$/.test(count.trim()) ? Number(count.trim()) : NaN;
@@ -90,7 +102,7 @@ export function ReceiveForm({
   const save = async () => {
     setBad(false);
     if (!preview || paidSatang === null || (picked && !(n >= 1))) return setBad(true);
-    const { error } = await ctx.client.rpc('receive_stock', {
+    const { data, error } = await ctx.client.rpc('receive_stock', {
       p: {
         item_id: item.id,
         ...(picked ? { pack_id: picked.id, packs: n } : { quantity: preview.quantity }),
@@ -101,8 +113,50 @@ export function ReceiveForm({
       },
     });
     if (error) return error.code === '22023' ? setBad(true) : fail(error.code);
-    onDone();
+    if (!onSaved) return onDone();
+    // the lot this goods in made, for its label (the label still prints from the form's own values if the read fails)
+    const moveId = (data as { move_id?: string } | null)?.move_id;
+    const lot = moveId
+      ? await ctx.client.from('stock_lots').select('*').eq('move_id', moveId).maybeSingle()
+      : null;
+    const row = lot?.data ? parseStockLots([lot.data])[0] : undefined;
+    labels.setCopies(picked && n >= 1 ? n : 1);
+    setSavedLot({
+      id: row?.id ?? clientId,
+      ref: row ? lotRef(row) : lotCode.trim() || lotRef({ id: clientId }),
+      name: item.name,
+      receivedAt: row?.receivedAt || new Date().toISOString(),
+      expiresOn: row?.expiresOn ?? (expires || null),
+      qtyIn: row?.qtyIn ?? preview.quantity,
+      unit: item.unit,
+    });
+    onSaved();
   };
+
+  if (savedLot)
+    return (
+      <section
+        className="card admin-card"
+        aria-label={fmt(t.slReceiveTitle, { name: localizedName(item.name, lang) })}
+      >
+        <h2>{fmt(t.slReceiveTitle, { name: localizedName(item.name, lang) })}</h2>
+        <Notice kind="success">
+          {fmt(t.lotReceivedSaved, {
+            qty: qtyText(t, savedLot.qtyIn, item.unit),
+            ref: savedLot.ref,
+          })}
+        </Notice>
+        <p className="muted">{t.lotLabelHint}</p>
+        <LotLabelOptions {...labels} />
+        <div className="actions">
+          <AsyncButton onClick={() => labels.print([savedLot])}>{t.lotLabelPrint}</AsyncButton>
+          <button type="button" className="btn btn-secondary" onClick={onDone}>
+            {t.slClose}
+          </button>
+        </div>
+        {labels.portal}
+      </section>
+    );
 
   return (
     <form
@@ -258,6 +312,7 @@ export function StockItemDetail({
   prepLines,
   canEdit,
   money,
+  shop,
   onClose,
   onDone,
   onOpenDish,
@@ -265,6 +320,8 @@ export function StockItemDetail({
 }: {
   ctx: PageContext;
   storeId: string;
+  /** the shop's name, printed on lot labels */
+  shop?: string;
   item: StockItem;
   packs: StockPack[];
   recipes: RecipeLine[];
@@ -307,6 +364,17 @@ export function StockItemDetail({
   const mine = packs.filter((p) => p.itemId === item.id);
   const used = whereUsed(item.id, recipes);
   const onHand = detail.data ? lotsOnHand(detail.data.lots) : null;
+  const order = detail.data ? fifoOrder(detail.data.lots) : new Map<string, number>();
+  const labels = useLotLabels(shop ?? '', 1);
+  const labelOf = (l: StockLot): LotLabel => ({
+    id: l.id,
+    ref: lotRef(l),
+    name: item.name,
+    receivedAt: l.receivedAt,
+    expiresOn: l.expiresOn,
+    qtyIn: l.qtyIn,
+    unit: item.unit,
+  });
   const per = tx(t, `stockPer_${item.unit}`);
   const simple = item.kind === 'prep' && item.prepMode === 'simple';
   const recipeCost = costed.find((c) => c.id === item.id)?.costPer1000 ?? item.costPer1000;
@@ -592,16 +660,27 @@ export function StockItemDetail({
               <table className="table tabular">
                 <thead>
                   <tr>
+                    <th>{t.lotColOrder}</th>
+                    <th>{t.lotColRef}</th>
                     <th>{t.slColReceived}</th>
                     <th>{t.slColLeft}</th>
                     <th>{fmt(t.slColCost, { unit: per })}</th>
                     <th>{t.slColExpires}</th>
                     <th>{t.slColSource}</th>
+                    <th>{t.lotColLabel}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {detail.data.lots.map((l) => (
-                    <tr key={l.id}>
+                    <tr key={l.id} className={order.get(l.id) === 1 ? 'lot-first' : undefined}>
+                      <td className="lot-ref">
+                        {order.get(l.id) === 1 ? (
+                          <span className="badge">{t.lotUseFirst}</span>
+                        ) : (
+                          (order.get(l.id) ?? '—')
+                        )}
+                      </td>
+                      <td className="lot-ref">{lotRef(l)}</td>
                       <td>{l.receivedAt ? day(l.receivedAt) : '—'}</td>
                       <td>
                         {qtyText(t, l.qtyLeft, item.unit)} / {qtyText(t, l.qtyIn, item.unit)}
@@ -609,12 +688,36 @@ export function StockItemDetail({
                       <td>{money(fromCost1000(l.costPer1000, item.unit))}</td>
                       <td>{l.expiresOn ? day(`${l.expiresOn}T00:00:00+07:00`) : '—'}</td>
                       <td>{tx(t, `slSource_${l.source}`)}</td>
+                      <td>
+                        <AsyncButton
+                          variant="secondary"
+                          aria-label={fmt(t.lotLabelPrintOf, { ref: lotRef(l) })}
+                          onClick={() => labels.print([labelOf(l)])}
+                        >
+                          {t.lotLabelShort}
+                        </AsyncButton>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : null}
+          {detail.data && detail.data.lots.length > 0 ? (
+            <details className="lot-label-box">
+              <summary>{t.lotLabelSettings}</summary>
+              <LotLabelOptions {...labels} />
+              <div className="actions">
+                <AsyncButton
+                  variant="secondary"
+                  onClick={() => labels.print(detail.data!.lots.map(labelOf))}
+                >
+                  {fmt(t.lotLabelPrintAll, { n: detail.data.lots.length })}
+                </AsyncButton>
+              </div>
+            </details>
+          ) : null}
+          {labels.portal}
           {onHand && onHand.qty > 0 ? (
             <p className="muted tabular">{fmt(t.slLotsValue, { amount: money(onHand.value) })}</p>
           ) : null}

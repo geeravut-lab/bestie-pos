@@ -37,7 +37,7 @@ const step = async (name, fn) => {
     await page.waitForTimeout(600);
     await page.getByRole('button', { name: 'ใส่ลูกค้าในบิล' }).click();
     await page.waitForTimeout(800);
-    await page.getByLabel('ค้นหาสมาชิก').fill('Anna Berg');
+    await page.getByRole('textbox', { name: 'ค้นหาสมาชิก' }).fill('Anna Berg');
     await page
       .locator('.till-drawer.is-open')
       .getByRole('button', { name: 'ค้นหา', exact: true })
@@ -51,16 +51,19 @@ const step = async (name, fn) => {
     await page.waitForTimeout(2000);
     await shot(page, 'y04-attached');
     await page
-      .getByRole('button', { name: 'ปิด ลูกค้าและแต้ม' })
+      .locator('.till-drawer.is-open .till-drawer-head button')
+      .last()
       .click()
       .catch(() => {});
     await page.waitForTimeout(500);
   });
   await step('pay', async () => {
     // on a phone the bill is a bottom sheet: open it with the "Items N" counter first
-    if (await page.locator('.till-count').isVisible()) await page.locator('.till-count').click();
-    await page.waitForTimeout(700);
-    await page.locator('.till-panel').getByRole('button', { name: 'รับเงิน' }).click();
+    // the charge button of the bottom action row carries the amount ("เก็บเงิน ฿…")
+    await page
+      .getByRole('button', { name: /^เก็บเงิน/ })
+      .first()
+      .click();
     await page.waitForTimeout(2000);
     await shot(page, 'y05-pay');
     await page.getByText('แยกจ่าย', { exact: true }).last().click();

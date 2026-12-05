@@ -43,6 +43,7 @@ import type { PageContext } from '@bestie/auth';
 import { PlanCountSheet } from './CountSheet';
 import { bpsToPct, pctToBps } from './StockLots';
 import { bigUnit, tx } from './stockInput';
+import { StockLotReport } from './StockLotReport';
 import { useRemote } from './useRemote';
 
 type Common = {
@@ -1390,7 +1391,7 @@ export function ExpiryTab({ ctx, storeId, canEdit, money, fail, done }: Common) 
 }
 
 // ── reports: the monthly stock report, actual vs theoretical, the prep plan ────
-export function ReportsTab({ ctx, storeId, money, fail }: Common) {
+export function ReportsTab({ ctx, storeId, items, money, fail }: Common) {
   const { t, lang } = useI18n();
   const qtyText = useQtyText();
   const day = today();
@@ -1684,6 +1685,14 @@ export function ReportsTab({ ctx, storeId, money, fail }: Common) {
           </li>
         ))}
       </ul>
+      <StockLotReport
+        ctx={ctx}
+        storeId={storeId}
+        items={items}
+        places={places.data ?? []}
+        money={money}
+        fail={fail}
+      />
     </>
   );
 }

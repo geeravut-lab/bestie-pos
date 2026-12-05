@@ -3,9 +3,11 @@ import {
   classifyFailure,
   formatTHB,
   localizedName,
+  lotRef,
   noteRows,
   parsePriceInput,
   parseQty,
+  parseStockLots,
   parseStockPacks,
   RECEIVE_BATCH_MAX_LINES,
   receiveLine,
@@ -31,6 +33,8 @@ import {
 } from '@bestie/offline';
 import { readDeliveryNote } from './aiApi';
 import { LabelTester } from './LabelTester';
+import { LotLabelOptions, useLotLabels } from './LotLabels';
+import type { LotLabel } from './LotLabels';
 import { preparePicture } from './imagePrep';
 import { bigUnit, fromCost1000, tx } from './stockInput';
 import { useRemote } from './useRemote';
@@ -69,16 +73,21 @@ export function ReceiveBatch({
   ctx,
   storeId,
   items,
+  shop = '',
   onClose,
   onDone,
 }: {
   ctx: PageContext;
   storeId: string;
   items: StockItem[];
+  /** the shop's name, printed on the lot labels */
+  shop?: string;
   onClose: () => void;
   onDone: () => void;
 }) {
   const { t, lang } = useI18n();
+  const labels = useLotLabels(shop, 1);
+  const [saved, setSaved] = useState<{ number: string; lots: LotLabel[] } | null>(null);
   const [supplierId, setSupplierId] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [scan, setScan] = useState('');
@@ -245,11 +254,13 @@ export function ReceiveBatch({
     };
     if (!online) return queue();
     let e: { code?: string; message?: string } | null;
+    let res: { id?: string; number?: string } | null = null;
     try {
       const r = await ctx.client.rpc('receive_batch', {
         p: { ...p, ...(photo ? { photo: { mime: photo.mime, data: photo.base64 } } : {}) },
       });
       e = r.error;
+      res = r.data as { id?: string; number?: string } | null;
     } catch {
       e = { message: 'network' };
     }
@@ -259,7 +270,34 @@ export function ReceiveBatch({
       return setError(e.code === '42501' ? 'err_forbidden' : 'err_save_failed');
     }
     onDone();
-    onClose();
+    // stay open with the lot labels of this batch (one lot per line), so the boxes are labelled before they go on the shelf
+    setSaved({ number: res?.number ?? '', lots: res?.id ? await batchLots(res.id) : [] });
+  };
+  const batchLots = async (receiptId: string): Promise<LotLabel[]> => {
+    try {
+      const mv = await ctx.client.from('stock_moves').select('id').eq('receipt_id', receiptId);
+      const ids = ((mv.data ?? []) as { id: string }[]).map((m) => m.id);
+      if (ids.length === 0) return [];
+      const lots = await ctx.client.from('stock_lots').select('*').in('move_id', ids);
+      return parseStockLots(lots.data ?? []).flatMap((l) => {
+        const it = itemOf(l.itemId);
+        return it
+          ? [
+              {
+                id: l.id,
+                ref: lotRef(l),
+                name: it.name,
+                receivedAt: l.receivedAt,
+                expiresOn: l.expiresOn,
+                qtyIn: l.qtyIn,
+                unit: it.unit,
+              },
+            ]
+          : [];
+      });
+    } catch {
+      return [];
+    }
   };
   const saveTemplate = async () => {
     if (!tplName.trim() || lines.length === 0) return setProblem(t.rbTemplateNeeds);
@@ -295,6 +333,40 @@ export function ReceiveBatch({
     data.reload();
   };
   const sup = d?.suppliers.find((s) => s.id === supplierId);
+
+  if (saved)
+    return (
+      <section className="card admin-card" aria-label={t.rbTitle}>
+        <h2>{t.rbTitle}</h2>
+        <Notice kind="success">
+          {fmt(t.lotBatchSaved, { number: saved.number, n: String(saved.lots.length) })}
+        </Notice>
+        {saved.lots.length > 0 ? (
+          <>
+            <p className="muted">{t.lotLabelHint}</p>
+            <ul className="lot-batch-list">
+              {saved.lots.map((l) => (
+                <li key={l.id}>
+                  <strong>{l.ref}</strong> · {localizedName(l.name, lang)}
+                </li>
+              ))}
+            </ul>
+            <LotLabelOptions {...labels} />
+          </>
+        ) : null}
+        <div className="actions">
+          {saved.lots.length > 0 ? (
+            <AsyncButton onClick={() => labels.print(saved.lots)}>
+              {fmt(t.lotLabelPrintAll, { n: saved.lots.length })}
+            </AsyncButton>
+          ) : null}
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {t.slClose}
+          </button>
+        </div>
+        {labels.portal}
+      </section>
+    );
 
   return (
     <section className="card admin-card" aria-label={t.rbTitle}>

@@ -38,7 +38,10 @@ const step = async (name, fn) => {
       .first()
       .click();
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'รับเงิน' }).click();
+    await page
+      .getByRole('button', { name: /^เก็บเงิน/ })
+      .first()
+      .click();
     await page.waitForTimeout(1500);
     await page.getByText('ลงห้องพัก', { exact: true }).last().click();
     await page.waitForTimeout(1500);

@@ -46,6 +46,7 @@ export function fakeDb(
       'or',
       'order',
       'limit',
+      'range',
     ])
       chain[m] = () => chain;
     chain.delete = () => {

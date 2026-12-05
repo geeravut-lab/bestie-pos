@@ -510,7 +510,7 @@ export function ReceiveBatch({
         </form>
       ) : null}
 
-      <form className="filters" onSubmit={(e) => e.preventDefault()}>
+      <form className="filters rb-scan-bar" onSubmit={(e) => e.preventDefault()}>
         <div className="form-row">
           <label className="label" htmlFor="rb-scan">
             {t.rbScan}

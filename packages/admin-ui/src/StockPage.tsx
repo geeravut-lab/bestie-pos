@@ -550,6 +550,15 @@ function ItemsTab({
   const [suggest, setSuggest] = useState<{ qty: number; unit: StockUnit; on: boolean } | null>(
     null,
   );
+  // what the LAST lookup wrote into the form (owner report 5 Dec 2026): scanning a second product must not leave the first
+  // product's name behind. A field still holding exactly what the lookup put there belongs to that product and is cleared
+  // by the next lookup; a field the person typed or changed is theirs and is kept.
+  const autoFill = useRef<{
+    code: string;
+    th: string;
+    en: string;
+    unit: StockUnit | null;
+  } | null>(null);
   const [scan, setScan] = useState('');
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [mv, setMv] = useState<{
@@ -583,6 +592,7 @@ function ItemsTab({
     setWarn(false);
     setLookupNote(null);
     setSuggest(null);
+    autoFill.current = null;
   };
   /** Open one panel (and close any other). Changes not saved yet keep the open panel and say so instead. */
   const openPanel = (next: NonNullable<typeof panel>, apply: () => void) => {
@@ -617,6 +627,21 @@ function ItemsTab({
     setSuggest(null);
     const code = normalizeBarcode(raw ?? form.barcode);
     if (!code) return setLookupNote({ kind: 'bad' });
+    // another product: take back what the previous lookup filled in (unless the person changed it since)
+    const prev = autoFill.current;
+    if (prev && prev.code !== code) {
+      autoFill.current = null;
+      setForm((f) =>
+        f
+          ? {
+              ...f,
+              th: f.th === prev.th ? '' : f.th,
+              en: f.en === prev.en ? '' : f.en,
+              unit: prev.unit && f.unit === prev.unit ? 'g' : f.unit,
+            }
+          : f,
+      );
+    }
     const low = code.toLowerCase();
     const pack = d.packs.find((p) => p.active && p.barcode?.toLowerCase() === low);
     const mine =
@@ -629,17 +654,23 @@ function ItemsTab({
       const r = await lookupBarcode(ctx.client, storeId, code);
       if (!r.found) return setLookupNote({ kind: r.unavailable ? 'unavailable' : 'none' });
       const p = r.product;
-      setForm((f) =>
-        f
-          ? {
-              ...f,
-              barcode: code,
-              th: f.th.trim() ? f.th : (p.name?.th ?? '').slice(0, 80),
-              en: f.en.trim() ? f.en : (p.name?.en ?? '').slice(0, 80),
-              unit: p.unit ?? f.unit,
-            }
-          : f,
-      );
+      setForm((f) => {
+        if (!f) return f;
+        const next = {
+          ...f,
+          barcode: code,
+          th: f.th.trim() ? f.th : (p.name?.th ?? '').slice(0, 80),
+          en: f.en.trim() ? f.en : (p.name?.en ?? '').slice(0, 80),
+          unit: p.unit ?? f.unit,
+        };
+        autoFill.current = {
+          code,
+          th: next.th !== f.th ? next.th : '\u0000',
+          en: next.en !== f.en ? next.en : '\u0000',
+          unit: p.unit ? next.unit : null,
+        };
+        return next;
+      });
       setSuggest(p.packQty && p.unit ? { qty: p.packQty, unit: p.unit, on: true } : null);
       setLookupNote(
         p.source === 'org'

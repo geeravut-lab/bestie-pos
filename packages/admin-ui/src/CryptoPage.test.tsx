@@ -376,3 +376,66 @@ describe('<CryptoPage>', () => {
     expect((URL.createObjectURL as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1);
   });
 });
+
+describe('the camera writes the scanned wallet address into its box (5 Dec 2026, E2E flow T73)', () => {
+  let codes: string[] = [];
+  const fakeCamera = () => {
+    codes = [];
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: () => {} }] })) },
+    });
+    class FakeDetector {
+      static getSupportedFormats = async () => ['qr_code', 'code_128', 'ean_13'];
+      async detect() {
+        const c = codes.shift();
+        return c ? [{ rawValue: c }] : [];
+      }
+    }
+    vi.stubGlobal('BarcodeDetector', FakeDetector);
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', {
+      configurable: true,
+      get: () => 4,
+    });
+  };
+  afterEach(() => {
+    delete (navigator as unknown as { mediaDevices?: unknown }).mediaDevices;
+    vi.restoreAllMocks();
+  });
+  const scan = async (button: HTMLElement, code: string) => {
+    await userEvent.click(button);
+    codes = [code];
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 });
+  };
+
+  it("the customer's own wallet (KYC T2): a payment-link QR gives the address only", async () => {
+    fakeCamera();
+    const { client: c } = client();
+    mount(<CryptoPanel ctx={ctx(c)} card={CARD} />);
+    await screen.findByText('Identity check (KYC)');
+    await userEvent.click(screen.getByRole('checkbox'));
+    await scan(
+      await screen.findByRole('button', {
+        name: 'Scan Customer’s own wallet address (proved to be theirs) with the camera',
+      }),
+      `tron:${TRON}?amount=5`,
+    );
+    expect(
+      (screen.getByRole('textbox', { name: /Customer’s own wallet address/ }) as HTMLInputElement)
+        .value,
+    ).toBe(TRON);
+  });
+
+  it("the company's wallet on the crypto page", async () => {
+    fakeCamera();
+    const { client: c } = client({ tables: { stores: [{ id: 's1' }], crypto_wallets: [] } });
+    mount(<CryptoPage ctx={ctx(c, { permissions: ['credit.adjust'] })} />);
+    const tron = await screen.findByLabelText('Wallet address (tron)');
+    await scan(
+      screen.getAllByRole('button', { name: 'Scan Wallet address with the camera' })[0]!,
+      TRON,
+    );
+    expect((tron as HTMLInputElement).value).toBe(TRON);
+  });
+});

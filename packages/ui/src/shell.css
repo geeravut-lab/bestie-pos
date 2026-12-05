@@ -2500,6 +2500,10 @@ tr.lot-first > td:first-child {
 }
 .lot-report {
   margin-top: 1.5rem;
+  min-width: 0; /* a grid item: without this the wide table widens the page instead of scrolling in its box */
+}
+.lot-report .filters {
+  align-items: end;
 }
 /* many columns: one line per cell, the table scrolls sideways inside its wrapper instead of squeezing */
 .lot-report-table th,

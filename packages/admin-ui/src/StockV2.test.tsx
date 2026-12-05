@@ -138,7 +138,7 @@ describe('stock v2: value and barcode', () => {
     mount(ctx(fakeDb(tables()).client));
     const box = await screen.findByLabelText('Scan or type a barcode');
     await userEvent.type(box, '0000000000{Enter}');
-    expect(await screen.findByText('No item has this barcode')).toBeTruthy();
+    expect(await screen.findByText('No item has the barcode 0000000000')).toBeTruthy();
     await userEvent.clear(box);
     await userEvent.type(box, '8851234567890{Enter}');
     expect(await screen.findByText(/Goods in: Milk/)).toBeTruthy();

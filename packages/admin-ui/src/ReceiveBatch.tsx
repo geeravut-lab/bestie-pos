@@ -138,10 +138,16 @@ export function ReceiveBatch({
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   const addScan = (typed?: string) => {
-    const hit = resolveReceiveScan(typed ?? scan, { items, packs: d?.packs ?? [], layouts });
-    if (!hit) return setMsg(t.rbScanNone);
+    const code = (typed ?? scan).trim();
+    const hit = resolveReceiveScan(code, { items, packs: d?.packs ?? [], layouts });
+    // the code that was read is always shown: kept in the box when nothing matched, named in the note when a line
+    // was added (the box is emptied for the next scan) — owner report 5 Dec 2026
+    if (!hit) {
+      setScan(code);
+      return setMsg(fmt(t.rbScanNone, { code }));
+    }
     const it = itemOf(hit.itemId);
-    setMsg(null);
+    setMsg(it ? fmt(t.rbScanAdded, { name: localizedName(it.name, lang), code }) : null);
     setScan('');
     setLines((ls) => [
       ...ls,

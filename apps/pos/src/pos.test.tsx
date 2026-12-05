@@ -402,7 +402,7 @@ describe('<OrderPage>', () => {
     const box = await screen.findByLabelText('Search the menu or scan a barcode');
     await userEvent.type(box, 'pad-0001{Enter}');
     await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(1));
-    expect(await screen.findByText('Added: Pad Thai')).toBeTruthy();
+    expect(await screen.findByText('Added: Pad Thai · code pad-0001')).toBeTruthy();
     expect((box as HTMLInputElement).value).toBe(''); // ready for the next scan
     await userEvent.type(box, 'PAD-0001{Enter}');
     await waitFor(async () => expect((await getOrder(ID))?.lines[0]?.quantity).toBe(2));
@@ -432,9 +432,12 @@ describe('<OrderPage>', () => {
     mount();
     const box = await screen.findByLabelText('Search the menu or scan a barcode');
     await userEvent.type(box, 'NOPE-9999{Enter}');
-    expect(await screen.findByText('No item has this barcode.')).toBeTruthy();
+    expect(await screen.findByText('No item has the barcode NOPE-9999.')).toBeTruthy();
+    // what was read stays in the box (selected, so the next scan replaces it)
+    expect((box as HTMLInputElement).value).toBe('NOPE-9999');
+    await userEvent.clear(box);
     await userEvent.type(box, 'TOM-0001{Enter}');
-    expect(await screen.findByText('This item is switched off.')).toBeTruthy();
+    expect(await screen.findByText('This item is switched off (code TOM-0001).')).toBeTruthy();
     expect((await getOrder(ID))?.lines).toHaveLength(0);
   });
 

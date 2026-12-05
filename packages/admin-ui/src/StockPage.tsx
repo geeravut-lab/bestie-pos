@@ -769,18 +769,27 @@ function ItemsTab({
 
   const findByCode = (typed?: string) => {
     const code = normalizeBarcode(typed ?? scan);
+    // the code read by the camera / scanner stays in the box and every answer names it (owner report 5 Dec 2026: the
+    // box used to empty itself and the goods-in box opened out of sight, so a scan looked like it did nothing)
+    if (typed !== undefined) setScan(typed.trim());
     if (!code) return setScanMsg(t.stockScanBad);
     const low = code.toLowerCase();
     const pack = d.packs.find((p) => p.active && p.barcode?.toLowerCase() === low);
     const it = d.items.find((i) => i.barcode?.toLowerCase() === low || i.id === pack?.itemId);
-    if (!it) return setScanMsg(t.stockScanNone);
-    setScanMsg(null);
-    setScan('');
-    if (canEdit)
+    if (!it) return setScanMsg(fmt(t.stockScanNone, { code }));
+    const name = localizedName(it.name, lang);
+    if (canEdit) {
+      // a box with changes not saved yet stays open (openPanel warns there); then only say what was found
+      setScanMsg(fmt(panel && dirty ? t.stockScanFoundView : t.stockScanFound, { name, code }));
       openPanel({ id: it.id, kind: 'receive' }, () =>
         setReceive({ item: it, ...(pack ? { pack: pack.id } : {}) }),
       );
-    else setScanMsg(localizedName(it.name, lang));
+      // after the camera sheet has closed (it gives the focus back to its button), bring the goods-in box into view
+      window.setTimeout(
+        () => panelRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+        350,
+      );
+    } else setScanMsg(fmt(t.stockScanFoundView, { name, code }));
   };
 
   // ONE panel at a time, opened right under the item it belongs to (owner report 4 Dec 2026); a panel with
@@ -1238,13 +1247,7 @@ function ItemsTab({
               }
             }}
           />
-          <ScanButton
-            field={t.stockScan}
-            onCode={(c) => {
-              setScan(c);
-              findByCode(c);
-            }}
-          />
+          <ScanButton field={t.stockScan} onCode={(c) => findByCode(c)} />
           <button type="submit" className="btn btn-secondary">
             {t.stockScanGo}
           </button>

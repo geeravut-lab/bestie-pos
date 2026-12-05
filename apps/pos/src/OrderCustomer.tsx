@@ -25,6 +25,7 @@ export function OrderCustomer({
   const [error, setError] = useState<ErrorKey | null>(null);
   const canSee = ctx.isOwner || ctx.permissions.includes('customer.view');
   const [passText, setPassText] = useState('');
+  const [passCode, setPassCode] = useState('');
   const [passNote, setPassNote] = useState<'attached' | 'unknown' | 'failed' | null>(null);
 
   const { data, reload } = useRemote(async () => {
@@ -69,6 +70,8 @@ export function OrderCustomer({
   const attachPass = async (raw: string) => {
     setError(null);
     setPassNote(null);
+    // the scanned text stays in the box until the pass is attached, so a failed scan still shows what was read
+    setPassText(raw.trim());
     const code = parsePassScan(raw);
     const store = ctx.storeId ?? ctx.homeStoreId ?? null;
     if (!code || !store) return setPassNote('unknown');
@@ -78,6 +81,7 @@ export function OrderCustomer({
     if (o.ok !== true || typeof o.customer_id !== 'string') return setPassNote('unknown');
     await attach(o.customer_id);
     setPassText('');
+    setPassCode(code);
     setPassNote('attached');
   };
   useEffect(() => {
@@ -119,7 +123,9 @@ export function OrderCustomer({
         />
       ) : null}
       {error ? <Notice kind="error">{errorText(error, t)}</Notice> : null}
-      {passNote === 'attached' ? <Notice kind="success">{t.nwPassAttached}</Notice> : null}
+      {passNote === 'attached' ? (
+        <Notice kind="success">{fmt(t.nwPassAttachedCode, { code: passCode })}</Notice>
+      ) : null}
       {passNote === 'unknown' ? <Notice kind="info">{t.nwPassUnknown}</Notice> : null}
       {passNote === 'failed' ? <Notice kind="error">{t.nwPassLinkFailed}</Notice> : null}
       {picking && open && !data ? (

@@ -392,9 +392,15 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
 
   // A barcode scanner types the code and presses Enter; the same box works for typing a code by hand. Works offline (the cached menu).
   const doScan = async (typed?: string) => {
-    const code = typed ?? scan;
+    const code = (typed ?? scan).trim();
     setScan('');
     setScanNote(null);
+    // what was read stays visible: a success says it in the note (the box is emptied for the next scan), anything else
+    // keeps the code in the box, selected, so the person sees it and the next scan replaces it (owner report 5 Dec 2026)
+    const keep = () => {
+      setScan(code);
+      requestAnimationFrame(() => scanBox.current?.select());
+    };
     // A Tourist Pass QR / code is not a product: hand it to the customer panel (online; it finds or makes the member and puts it on the bill).
     if (parsePassScan(code)) {
       window.dispatchEvent(new CustomEvent('bestie:pass-code', { detail: parsePassScan(code) }));
@@ -413,15 +419,22 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
         await addItem(found[0]);
         setScanNote({
           kind: 'success',
-          text: fmt(t.scanAdded, { name: localizedName(found[0].name, lang) }),
+          text: fmt(t.tillSearchAdded, { name: localizedName(found[0].name, lang) }),
         });
       } else if (found.length > 1) {
         setScan(code);
         setScanNote({ kind: 'info', text: t.tillSearchPick });
-      } else setScanNote({ kind: 'info', text: t.scanNotFound });
-    } else if (r.kind === 'sold_out') setScanNote({ kind: 'info', text: t.scanSoldOut });
-    else if (r.kind === 'ambiguous') setScanNote({ kind: 'info', text: t.scanAmbiguous });
-    else {
+      } else {
+        keep();
+        setScanNote({ kind: 'info', text: fmt(t.scanNotFound, { code }) });
+      }
+    } else if (r.kind === 'sold_out') {
+      keep();
+      setScanNote({ kind: 'info', text: fmt(t.scanSoldOut, { code }) });
+    } else if (r.kind === 'ambiguous') {
+      keep();
+      setScanNote({ kind: 'info', text: fmt(t.scanAmbiguous, { code }) });
+    } else {
       const item = menu.items.find((i) => i.id === r.itemId);
       if (item) {
         const groups = item.modifier_group_ids
@@ -443,7 +456,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
           );
           setScanNote({
             kind: 'success',
-            text: fmt(t.scanAdded, { name: localizedName(item.name, lang) }),
+            text: fmt(t.scanAdded, { name: localizedName(item.name, lang), code }),
           });
         }
       }
@@ -862,7 +875,7 @@ export function OrderPage({ ctx, orderId }: { ctx: PageContext; orderId: string 
             void addItem(i);
             setScanNote({
               kind: 'success',
-              text: fmt(t.scanAdded, { name: localizedName(i.name, lang) }),
+              text: fmt(t.tillSearchAdded, { name: localizedName(i.name, lang) }),
             });
           }}
         />

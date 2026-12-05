@@ -113,7 +113,13 @@ describe('receiving several items at once (round 2c)', () => {
     mount(ctx(db.client));
     const panel = await open();
     await userEvent.type(within(panel).getByLabelText('Scan or type a code'), 'nothing{Enter}');
-    expect(await within(panel).findByText('No item of this shop has that code')).toBeTruthy();
+    expect(
+      await within(panel).findByText('No item of this shop has the code nothing'),
+    ).toBeTruthy();
+    // the code stays in the box so the person sees what was read
+    expect((within(panel).getByLabelText('Scan or type a code') as HTMLInputElement).value).toBe(
+      'nothing',
+    );
   });
 
   it('AI lines from the note photo must be ticked before the delivery is saved', async () => {
